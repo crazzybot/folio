@@ -1,8 +1,13 @@
-/* What waits on the user stands out; what's done fades (docs/design/sending-notes.md §2) */
+/* What the agent waits on the user for stands out; what's done fades (docs/design/sending-notes.md §2) */
 .needsYou {
   color: var(--color-accent);
 }
 
 .done {
   opacity: 0.5;
+}
+
+/* An unsent note: the user's to send, but no one waits on it, so not in the accent colour */
+.yours {
+  color: var(--color-text);
 }

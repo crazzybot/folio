@@ -67,7 +67,7 @@ export function DocumentCard({
       {marks.length > 0 && <div className={styles.detail}>{marks.join(" · ")}</div>}
       {questionCount > 0 && (
         <div className={styles.questions}>
-          <NoteStateIcon kind="question" size={12} /> {plural(questionCount, "question", "questions")} for you
+          <NoteStateIcon kind="question" size={14} /> {plural(questionCount, "question", "questions")} for you
         </div>
       )}
       {note !== undefined && <NoteSummary note={note} status={status} />}
@@ -114,7 +114,7 @@ function NoteSummary({ note, status }: { note: DocumentNote; status: string | nu
 function LoopLine({ kind, sent, pickedBy = null }: { kind: NoteIconKind; sent: string | null; pickedBy?: string | null }): React.ReactElement {
   return (
     <div className={`${styles.loop} ${needsYou(kind) ? styles.loopNeedsYou : ""}`}>
-      <NoteStateIcon kind={kind} size={12} />
+      <NoteStateIcon kind={kind} size={14} />
       {loopSentence(kind, sent, pickedBy)}
     </div>
   );

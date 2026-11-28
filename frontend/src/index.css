@@ -22,6 +22,7 @@
 
   --color-accent:        #0078d4; /* focus rings, sash, active borders */
   --color-accent-dim:    #3c3c3c;
+  --color-on-accent:     #ffffff; /* marks drawn on the accent colour, in every theme */
   /* Document status (status.ts): accepted, proposed; retired and others use text colours */
   --color-status-accepted: #3cb96b;
   --color-git-added:     #81b88b; /* A and M after documents changed on the branch */
@@ -319,10 +320,14 @@ li > .folio-inline-notes,
   vertical-align: -0.1em;
 }
 
-.folio-inline-note-open,
+.folio-inline-note-question,
 .folio-inline-note-answered,
 .folio-inline-note-addressed {
   color: var(--color-accent);
+}
+
+.folio-inline-note-open {
+  color: var(--color-text);
 }
 
 .folio-inline-note-resolved {

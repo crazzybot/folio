@@ -37,8 +37,9 @@ Each idea gets one word, used the same way everywhere.
 
 ## One mark
 
-A question has its own icon: the note bubble with a **?** in it, in the
-accent colour (it waits on the user, as **answered** does). It takes the
+A question has its own icon: a solid note bubble in the accent colour with
+a **?** cut out of it. It's the strongest icon on the page: the agent can't
+go on until the user answers, while **answered** only asks them to read. It takes the
 place of the **answered** icon on those notes only; a user's note the
 agent answered without asking keeps **answered**. The new-dot goes on top as on
 any icon.

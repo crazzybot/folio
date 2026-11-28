@@ -32,7 +32,7 @@ The bottom row of a note's popover says where the note is, with its icon:
 - **Sent**: you sent it, and the agent hasn't answered yet. Editing it
   makes it **Not sent** again, so the new wording goes with the next round.
   **Mark not sent** sends it again as it is, and **Resolve** drops it.
-- **Waiting on your answer**, with a **?** icon: the agent asks you
+- **Waiting on your answer**, with a solid blue **?** icon: the agent asks you
   something, in its own question or decision, or in its reply to your note.
   **Reply** to it, or **Resolve** it. See
   [Questions from the agent](./review-loop#questions-from-the-agent).
