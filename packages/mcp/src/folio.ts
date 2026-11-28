@@ -96,6 +96,8 @@ export interface ReplyRequest {
   passage?: string | undefined;
   /** 2 to 4 options for the user to pick from: a question asked as a decision. */
   options?: string[] | undefined;
+  /** question: the reply asks something, to answer in words (agent-questions.md). */
+  kind?: "question" | undefined;
 }
 
 export interface AddNotesRequest {
@@ -453,11 +455,14 @@ export class Folio {
    * a whole. Resolves to a sentence saying what happened.
    */
   async reply(request: ReplyRequest, client: string): Promise<string> {
-    const { passage, options } = request;
+    const { passage, options, kind } = request;
     if (options !== undefined && request.addressed === true) {
       throw new FolioError("options ask the user to pick: leave addressed out, and set it once you've recorded their choice");
     }
-    const body = { author: { kind: "agent", name: client }, text: request.text, addressed: request.addressed === true, passage, options };
+    if (kind === "question" && request.addressed === true) {
+      throw new FolioError("kind: question asks the user something: leave addressed out, and set it once you've recorded their answer");
+    }
+    const body = { author: { kind: "agent", name: client }, text: request.text, addressed: request.addressed === true, passage, options, kind };
     try {
       if (request.noteId !== undefined) {
         const { file, highlight } = await this.findNote(request.noteId);

@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { NoteChanges } from "../dataSource";
-import { answeredBy, UNRESOLVE_TITLE, type AgentProgress } from "../sending";
+import { answeredBy, loopKind, UNRESOLVE_TITLE, type AgentProgress } from "../sending";
 import { documentNoteUnsent, normaliseStatus, requestPending, statusChoices, statusNew } from "../status";
 import { canReply, newReplies } from "../threads";
 import type { DocumentNote, NoteState } from "../types";
@@ -354,7 +354,15 @@ export default function DocumentNoteEditor({
           )}
           {!locked && answerer !== null && (
             <>
-              <NoteStateIcon kind="answered" size={12} /> Answered by {answerer} ·{" "}
+              {note !== undefined && loopKind(note) === "question" ? (
+                <>
+                  <NoteStateIcon kind="question" size={12} /> Waiting on your answer ·{" "}
+                </>
+              ) : (
+                <>
+                  <NoteStateIcon kind="answered" size={12} /> Answered by {answerer} ·{" "}
+                </>
+              )}
               <button type="button" className={styles.loopBtn} onClick={() => setState("resolved")}>
                 Resolve
               </button>

@@ -23,6 +23,15 @@ turns them into the next release's section.
 
 ### Changed
 
+- The agent's questions waiting on your answer have their own **?** icon,
+  in the margin, the inline note and the **Marks** view, and their popover
+  says **Waiting on your answer**. A document's hover card says "2
+  questions for you". The status bar and the desktop notification name
+  what's new by kind ("Claude Code asked 7 questions and left 2
+  comments"), and the **Marks** view labels a new note **New question**,
+  **New decision** or **New comment**: a comment is no longer called a
+  question. An agent marks a reply that asks you something with
+  `folio_reply`'s new `kind: "question"`.
 - In `/folio:review-loop`, asking the agent for something else no longer
   ends the loop. Type a message while it waits, or press Esc and type one:
   the agent does what you asked, then waits for your notes again. A message

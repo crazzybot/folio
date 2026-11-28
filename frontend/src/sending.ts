@@ -9,7 +9,7 @@
  */
 
 import type { NoteIconKind } from "./noteIcons";
-import { answeredBy, isPrivate, openOptions, optionsBefore, pickedOption, sendableNote } from "../../packages/core/src/reviewNotes";
+import { agentAsks, answeredBy, isPrivate, openOptions, optionsBefore, pickedOption, sendableNote } from "../../packages/core/src/reviewNotes";
 import { newsOf } from "./threads";
 import type { DocumentMeta, DocumentNote, Highlight, NoteKind, NoteState, Round, SendDocument } from "./types";
 
@@ -42,9 +42,14 @@ export const UNRESOLVE_TITLE = "Back to where it was before you resolved it";
 // Shared with the MCP server, which sends the same notes
 export { answeredBy, isPrivate, openOptions, optionsBefore, pickedOption, sendableNote };
 
-/** A note's icon, for a note in the loop: answered when the agent's reply is the latest on a sent note, else its state. */
-export function loopKind(mark: { state?: NoteState | undefined; replies?: Highlight["replies"] }): Exclude<NoteIconKind, "private"> {
-  return answeredBy(mark) === null ? stateOf(mark) : "answered";
+/**
+ * A note's icon, for a note in the loop: a question when the agent spoke
+ * last on a sent note and asks something, answered when it spoke last
+ * without asking, else its state.
+ */
+export function loopKind(mark: Pick<Highlight, "state" | "replies" | "author" | "kind" | "options">): Exclude<NoteIconKind, "private"> {
+  if (answeredBy(mark) === null) return stateOf(mark);
+  return agentAsks(mark) ? "question" : "answered";
 }
 
 const NOTE_KIND_LABELS: Record<NoteKind, string> = { question: "Question", decision: "Decision", comment: "Comment" };
@@ -55,12 +60,13 @@ export function agentNoteLabel(h: Pick<Highlight, "kind" | "author">): string | 
 }
 
 /**
- * A question from the agent waiting on the user's answer, the agent having
- * spoken last: its own note, or any note whose agent reply offers options
- * to pick from.
+ * A question from the agent waiting on the user's answer
+ * (docs/design/agent-questions.md): the agent spoke last on a sent note,
+ * and its message asks, as its own question or decision, or a reply with
+ * options or `kind: "question"`.
  */
-export function isOpenQuestion(h: Highlight): boolean {
-  return answeredBy(h) !== null && (agentNoteLabel(h) !== null || openOptions(h) !== undefined);
+export function isOpenQuestion(h: Pick<Highlight, "state" | "replies" | "author" | "kind" | "options">): boolean {
+  return loopKind(h) === "question";
 }
 
 /**
@@ -130,12 +136,13 @@ export function feedbackSummary(
   note: DocumentNote | undefined,
   status: string | null | undefined,
 ): string {
-  const counts: Record<Exclude<NoteIconKind, "private">, number> = { open: 0, sent: 0, answered: 0, addressed: 0, resolved: 0 };
+  const counts: Record<Exclude<NoteIconKind, "private">, number> = { open: 0, sent: 0, question: 0, answered: 0, addressed: 0, resolved: 0 };
   for (const h of highlights) if (!isPrivate(h)) counts[loopKind(h)]++;
   if (note !== undefined && sendableNote(note, status) !== null) counts[loopKind(note)]++;
   return [
     counts.open > 0 && `${counts.open} unsent`,
     counts.sent > 0 && `${counts.sent} sent`,
+    counts.question > 0 && `${counts.question} ${counts.question === 1 ? "question" : "questions"}`,
     counts.answered > 0 && `${counts.answered} answered`,
     counts.addressed > 0 && `${counts.addressed} addressed`,
   ]
@@ -222,6 +229,8 @@ export function loopSentence(kind: NoteIconKind, sent: string | null = null, pic
       return "Not sent yet";
     case "sent":
       return `Sent${sent === null ? "" : ` ${sent}`} · ${pickedBy === null ? "waiting for the agent" : `${pickedBy} is working on it`}`;
+    case "question":
+      return `${pickedBy ?? "The agent"} asks · waiting on your answer`;
     case "answered":
       return `Answered by ${pickedBy ?? "the agent"} · reply or resolve it`;
     case "addressed":
@@ -231,9 +240,9 @@ export function loopSentence(kind: NoteIconKind, sent: string | null = null, pic
   }
 }
 
-/** Whether a note waits on the user: not sent yet, answered and to be replied to, or addressed and to be checked. */
+/** Whether a note waits on the user: not sent yet, a question or answered and to be replied to, or addressed and to be checked. */
 export function needsYou(kind: NoteIconKind): boolean {
-  return kind === "open" || kind === "answered" || kind === "addressed";
+  return kind === "open" || kind === "question" || kind === "answered" || kind === "addressed";
 }
 
 // ─── The Send dialog ─────────────────────────────────────────────────────────

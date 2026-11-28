@@ -587,6 +587,18 @@ describe("threads", () => {
     expect(await refusal(() => store.reply(PLAIN, question?.id ?? "", { author: user, text: "x", choice: 0 }))).toBe(400);
   });
 
+  it("takes an agent's reply that asks a question, and keeps the note waiting on the user", async () => {
+    const a = await store.addHighlight(PLAIN, highlight({ note: "Shorten this?" }));
+    const asked = await store.reply(PLAIN, a.id, { author: CLAUDE, text: "Down to how many lines?", kind: "question" });
+    expect([asked.replies?.[0]?.kind, asked.state]).toEqual(["question", "sent"]);
+    const answered = await store.reply(PLAIN, a.id, { author: CLAUDE, text: "Shortened." });
+    expect(answered.replies?.[1]?.kind).toBeUndefined();
+    // Only the agent asks, and not with addressed; question is the only kind
+    expect(await refusal(() => store.reply(PLAIN, a.id, { author: { kind: "user" }, text: "x", kind: "question" }))).toBe(400);
+    expect(await refusal(() => store.reply(PLAIN, a.id, { author: CLAUDE, text: "x", kind: "question", addressed: true }))).toBe(400);
+    expect(await refusal(() => store.reply(PLAIN, a.id, { author: CLAUDE, text: "x", kind: "comment" }))).toBe(400);
+  });
+
   it("takes an agent's reply that offers options, and the user's pick of them", async () => {
     const a = await store.addHighlight(PLAIN, highlight({ note: "Add more examples?" }));
     const asked = await store.reply(PLAIN, a.id, { author: CLAUDE, text: "Which ones?", options: ["TypeScript", " Shell "] });

@@ -65,6 +65,16 @@
   color: var(--color-text-subtle);
 }
 
+/* The agent's questions waiting on the user: in the accent colour, as the list's ? pill */
+.questions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--color-accent);
+}
+
 /* A document's change on the git branch and the last commit that touched it,
    set apart below a rule */
 .git {

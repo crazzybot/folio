@@ -1583,7 +1583,9 @@ function LoopRow({
   const locked = isPrivate(highlight);
   const state = stateOf(highlight);
   const answered = answeredBy(highlight);
-  // The agent's own note, not answered yet: who's asking, rather than who answered
+  // The agent asks: the thread says who, the row that it waits on the user (agent-questions.md)
+  const question = answered !== null && loopKind(highlight) === "question";
+  // The agent's own comment: who wrote it, rather than that it's addressed
   const asked = (highlight.replies?.length ?? 0) === 0 ? agentNoteLabel(highlight) : null;
   const when = state === "sent" ? lastSent(rounds, highlight.id) : null;
   const pickedBy = state === "sent" && progress === null ? pickedUpBy(rounds, highlight.id) : null;
@@ -1611,9 +1613,14 @@ function LoopRow({
             <NoteStateIcon kind="open" size={12} /> Not sent
           </>
         )}
-        {!locked && answered !== null && (
+        {!locked && question && (
           <>
-            <NoteStateIcon kind="answered" size={12} /> {asked ?? `Answered by ${answered}`} · {link("Resolve", { state: "resolved" })}
+            <NoteStateIcon kind="question" size={12} /> Waiting on your answer · {link("Resolve", { state: "resolved" })}
+          </>
+        )}
+        {!locked && answered !== null && !question && (
+          <>
+            <NoteStateIcon kind="answered" size={12} /> Answered by {answered} · {link("Resolve", { state: "resolved" })}
           </>
         )}
         {!locked && state === "sent" && answered === null && (

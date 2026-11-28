@@ -3,14 +3,15 @@
  * them something, when they're not looking at Folio: the Dock badge counts
  * the workspace's notes with replies the user hasn't seen, and the agent's
  * own notes not opened yet (agent-notes.md); a system notification says when
- * new ones arrive ("Claude Code replied to 4 notes", "Claude Code asked 2
- * questions").
+ * new ones arrive, in the status bar's words (agentNews.ts): "Claude Code
+ * replied to 4 notes", "Claude Code asked 2 questions and left a comment".
  *
  * A reply is unseen as in the frontend's threads.ts: an agent wrote it after
  * the user last saw the thread. An agent's note is, until the user opens it.
  */
 
 import path from "node:path";
+import { newsOn, newsSentence, type News } from "../../packages/core/src/agentNews";
 import type { MarksRecord } from "../../packages/core/src/marks";
 import type { NoteKind, Thread } from "../../packages/core/src/markTypes";
 
@@ -24,28 +25,31 @@ export interface UnseenNote {
   replyIds: string[];
   /** Who replied or asked, each once, in order. */
   agents: string[];
-  /** The agent's own note, not opened yet. */
-  asked: boolean;
+  /** What's new: a question for the user, a comment, or replies. */
+  news: News;
 }
 
-function unseen(thread: Thread & { id?: string; kind?: NoteKind }): { ids: string[]; agents: string[]; asked: boolean } {
+type AgentThread = Thread & { id?: string; kind?: NoteKind; options?: string[] };
+
+function unseen(thread: AgentThread): { ids: string[]; agents: string[]; news: News | null } {
   const ids: string[] = [];
   const agents: string[] = [];
   // The agent's own note, not opened yet: new, as a reply is
   const asker = thread.kind !== undefined && thread.author?.kind === "agent" && thread.seen === undefined ? thread.author.name : null;
-  const asked = asker !== null && thread.id !== undefined;
   if (asker !== null && thread.id !== undefined) {
     ids.push(thread.id);
     agents.push(asker);
   }
   // As times: a seen with milliseconds sorts before the same second without them as text
   const seen = thread.seen === undefined ? null : Date.parse(thread.seen);
+  let fresh = 0;
   for (const r of thread.replies ?? []) {
     if (r.author.kind !== "agent" || (seen !== null && Date.parse(r.at) <= seen)) continue;
+    fresh++;
     ids.push(r.id);
     if (!agents.includes(r.author.name)) agents.push(r.author.name);
   }
-  return { ids, agents, asked };
+  return { ids, agents, news: ids.length === 0 ? null : newsOn(thread, fresh) };
 }
 
 /** The notes of documents in `workspace` with agent replies the user hasn't seen. */
@@ -54,11 +58,11 @@ export function unseenNotes(workspace: string, records: Iterable<MarksRecord>): 
   for (const record of records) {
     const document = path.relative(workspace, record.path);
     if (document === "" || document.startsWith("..") || path.isAbsolute(document)) continue;
-    const threads: [string, Thread & { id?: string; kind?: NoteKind }][] = record.highlights.map((h) => [h.id, h]);
+    const threads: [string, AgentThread][] = record.highlights.map((h) => [h.id, h]);
     if (record.documentNote !== undefined) threads.push(["", record.documentNote]);
     for (const [id, thread] of threads) {
-      const { ids, agents, asked } = unseen(thread);
-      if (ids.length > 0) notes.push({ key: `${record.path}#${id}`, document, replyIds: ids, agents, asked });
+      const { ids, agents, news } = unseen(thread);
+      if (news !== null) notes.push({ key: `${record.path}#${id}`, document, replyIds: ids, agents, news });
     }
   }
   return notes;
@@ -66,15 +70,11 @@ export function unseenNotes(workspace: string, records: Iterable<MarksRecord>): 
 
 /** What a notification about `notes` says, or null when there's nothing new. */
 export function alertText(notes: readonly UnseenNote[]): { title: string; body: string } | null {
-  if (notes.length === 0) return null;
-  const agents = [...new Set(notes.flatMap((n) => n.agents))];
-  const who = agents.length === 1 ? (agents[0] as string) : "Agents";
-  const asked = notes.filter((n) => n.asked).length;
-  const count = notes.length === 1 ? "1 note" : `${notes.length} notes`;
+  const title = newsSentence(notes.map((n) => ({ authors: n.agents, news: n.news })));
+  if (title === null) return null;
   const documents = [...new Set(notes.map((n) => n.document))];
   const body = documents.length === 1 ? (documents[0] as string) : `In ${documents.length} documents`;
-  if (asked === notes.length) return { title: `${who} asked ${asked === 1 ? "1 question" : `${asked} questions`}`, body };
-  return { title: `${who} ${asked === 0 ? "replied to" : "wrote on"} ${count}`, body };
+  return { title, body };
 }
 
 /**

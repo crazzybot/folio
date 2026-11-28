@@ -67,12 +67,12 @@ describe("alertText", () => {
     expect(alertText([])).toBeNull();
   });
 
-  it("counts documents and says Agents when several replied", () => {
+  it("counts documents and names both agents when two replied", () => {
     const notes = unseenNotes(work, [
       record(path.join(work, "a.md"), [highlight("h1", [reply("r1", "t")])]),
       record(path.join(work, "b.md"), [highlight("h2", [reply("r2", "t", "Cursor")])]),
     ]);
-    expect(alertText(notes)).toEqual({ title: "Agents replied to 2 notes", body: "In 2 documents" });
+    expect(alertText(notes)).toEqual({ title: "Claude Code and Cursor replied to 2 notes", body: "In 2 documents" });
   });
 });
 
@@ -91,17 +91,17 @@ describe("the agent's own notes", () => {
 
   it("are new until the user opens them", () => {
     const notes = unseenNotes(work, [record(path.join(work, "a.md"), [asked("h1"), asked("h2", { seen: "2026-11-14T10:02:00Z" })])]);
-    expect(notes.map((n) => [n.replyIds, n.asked])).toEqual([[["h1"], true]]);
+    expect(notes.map((n) => [n.replyIds, n.news])).toEqual([[["h1"], "question"]]);
   });
 
-  it("are questions the agent asked, or notes it wrote on along with replies", () => {
+  it("are questions the agent asked or comments it left, named by kind", () => {
     const questions = unseenNotes(work, [
       record(path.join(work, "a.md"), [asked("h1")]),
       record(path.join(work, "b.md"), [asked("h2")]),
     ]);
     expect(alertText(questions)).toEqual({ title: "Claude Code asked 2 questions", body: "In 2 documents" });
-    const mixed = unseenNotes(work, [record(path.join(work, "a.md"), [asked("h1"), highlight("h2", [reply("r1", "t")])])]);
-    expect(alertText(mixed)).toEqual({ title: "Claude Code wrote on 2 notes", body: "a.md" });
+    const mixed = unseenNotes(work, [record(path.join(work, "a.md"), [asked("h1"), asked("h2", { kind: "comment" }), highlight("h3", [reply("r1", "t")])])]);
+    expect(alertText(mixed)).toEqual({ title: "Claude Code replied to a note, asked a question and left a comment", body: "a.md" });
   });
 });
 

@@ -40,9 +40,9 @@ describe("repliedNotes and repliesSummary", () => {
 
   it("lists the notes with new replies, the document's note first", () => {
     expect(repliedNotes(byDoc)).toEqual([
-      { docId: "a", highlightId: null, authors: ["Claude Code"] },
-      { docId: "a", highlightId: "h1", authors: ["Claude Code"] },
-      { docId: "b", highlightId: "h3", authors: ["Codex"] },
+      { docId: "a", highlightId: null, authors: ["Claude Code"], news: "reply" },
+      { docId: "a", highlightId: "h1", authors: ["Claude Code"], news: "reply" },
+      { docId: "b", highlightId: "h3", authors: ["Codex"], news: "reply" },
     ]);
   });
 
@@ -56,12 +56,12 @@ describe("repliedNotes and repliesSummary", () => {
 
   it("splits who from the notes, for the status bar's pill", () => {
     const notes = repliedNotes(byDoc);
-    expect(repliesParts(notes)).toEqual({ who: "Claude Code and Codex", did: "replied to", notes: "3 notes" });
-    expect(repliesParts(notes.slice(2))).toEqual({ who: "Codex", did: "replied to", notes: "a note" });
+    expect(repliesParts(notes)).toEqual({ who: "Claude Code and Codex", did: "replied to", count: "3 notes", rest: "" });
+    expect(repliesParts(notes.slice(2))).toEqual({ who: "Codex", did: "replied to", count: "a note", rest: "" });
     expect(repliesParts([])).toBeNull();
   });
 
-  it("counts the agent's own notes as questions until they're opened", () => {
+  it("counts the agent's own notes by kind until they're opened", () => {
     const author = { kind: "agent" as const, name: "Claude Code" };
     const asked: [string, { highlights: (Thread & { id: string; kind?: NoteKind })[] }][] = [
       ["a", { highlights: [{ id: "q1", author, kind: "question" as const }, { id: "q2", author, kind: "decision" as const, seen: "2026-11-12T10:00:00Z" }] }],
@@ -69,11 +69,12 @@ describe("repliedNotes and repliesSummary", () => {
     ];
     const notes = repliedNotes(asked);
     expect(notes).toEqual([
-      { docId: "a", highlightId: "q1", authors: ["Claude Code"], asked: true },
-      { docId: "b", highlightId: "q3", authors: ["Claude Code"], asked: true },
+      { docId: "a", highlightId: "q1", authors: ["Claude Code"], news: "question" },
+      { docId: "b", highlightId: "q3", authors: ["Claude Code"], news: "comment" },
     ]);
-    expect(repliesSummary(notes)).toBe("Claude Code asked 2 questions");
-    expect(repliesSummary([...notes, ...repliedNotes(byDoc).slice(0, 1)])).toBe("Claude Code wrote on 3 notes");
+    expect(repliesSummary(notes)).toBe("Claude Code asked a question and left a comment");
+    expect(repliesSummary([...notes, ...repliedNotes(byDoc).slice(0, 1)])).toBe("Claude Code replied to a note, asked a question and left a comment");
+    expect(newsOf({ author, kind: "comment" })).toBe("a new comment");
     expect([newsOf({ author, kind: "question" }), newsOf({ author, kind: "question", replies: [claude("x", "t")] })]).toEqual([
       "a new question",
       "a new question, a reply",

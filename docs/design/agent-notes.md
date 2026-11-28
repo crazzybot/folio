@@ -103,8 +103,10 @@ choice: …".
 - The note is the first message of its thread, with the agent's name, and
   can't be edited (the bin still deletes it). **Reply** shows at once: the
   agent spoke last.
-- The loop row says **Question from Claude Code** (or Decision, Comment)
-  until someone replies, then the usual states.
+- The loop row says **Waiting on your answer**, with the **?** icon, while
+  a question or decision waits on the user
+  ([agent-questions.md](agent-questions.md)); a comment's says **Comment
+  from Claude Code** until someone replies. Then the usual states.
 - A decision's options are buttons under the thread, the pick pressed,
   with **Reply** under them in place of the thread's: the decision has one
   reply box. An option or **Reply** opens it; the answer is a pick, a
@@ -126,19 +128,21 @@ An agent's note the user hasn't opened is new, as an agent's reply is
 sets `seen`, as it does for new replies. So the existing paths for new
 replies carry the questions too:
 
-- The status bar's link (`repliedNotes`): "Claude Code asked 3
-  questions" when all the new notes are the agent's own, "Claude Code
-  wrote on 4 notes" when replies are mixed in. Each click opens the next.
+- The status bar's link (`repliedNotes`), worded by kind
+  ([agent-questions.md](agent-questions.md)): "Claude Code asked 3
+  questions and left a comment". Each click opens the next.
 - The desktop's Dock badge and notification (replyAlerts.ts), with the
   same wording; a click opens the first.
-- The margin marker's dot and labels ("a new question"), and **New
-  question** in the Marks view.
+- The margin marker's dot and labels ("a new question", "a new comment"),
+  and **New question**, **New decision** or **New comment** in the Marks
+  view.
 
 Besides those:
 
 - The **Documents** list counts each document's open questions
-  (`isOpenQuestion`: the agent spoke last, on its own note or with options
-  in its reply) in a pill before the highlight count.
+  (`isOpenQuestion`: the agent spoke last, and its message asks, see
+  [agent-questions.md](agent-questions.md)) in a pill before the highlight
+  count.
 - The **Marks** view's filter has a **From** section, shown while the
   agent has notes: **You** (bookmarks, highlights and notes the user made)
   and **The agent** (its own notes). None picked shows both.
