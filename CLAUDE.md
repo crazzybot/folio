@@ -34,9 +34,10 @@ CONTRIBUTING.md has the checks and commit conventions.
   you work on.
 - macOS is the main dev platform. Google Chrome is used by
   `scripts/media/`; `cwebp` (`brew install webp`) for images.
-- `gh` isn't installed: push the branch and give the user the compare URL
-  (`https://github.com/crazzybot/folio/compare/<branch>?expand=1`) instead of
-  opening the PR yourself.
+- `gh` is installed and signed in: open the PR with `gh pr create` after
+  pushing. Merge only when the user asks, with `gh pr merge --squash
+  --delete-branch`. `main` requires an up-to-date branch: if it moved, run
+  `gh pr update-branch` (no force-push) and merge with `--auto`.
 - If a tool sets `ELECTRON_RUN_AS_NODE=1`, unset it before launching Electron.
 
 | Task | Command |
