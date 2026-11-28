@@ -20,6 +20,23 @@ turns them into the next release's section.
   (owner, ticket, links…), or switch to **YAML** to see it as written. A
   document whose front matter has no status, date or tags shows the button
   on its own.
+- The status bar names the open folder, beside its git branch. Click the
+  name to open another folder, reveal it in Finder, copy its path, or switch
+  to a recent folder. The document's path is no longer repeated in the
+  status bar: the breadcrumb shows it.
+- Clicking a highlight in the **Marks** view opens its popover, as
+  clicking it in the document does. While the popover is open, its passage
+  is underlined, so you can tell it from the highlights around it.
+- A highlight's popover, and the note on a document, can be dragged out of
+  the way of the text: by the popover's top row, or the note's title.
+- Collapsed folders in the **Documents** list show how many of the agent's
+  questions wait on you inside them, in a blue pill (such as **?2**), so you
+  can find them with the tree collapsed. A folder's hover card counts them
+  too, and so does the bar of the folder you focus on.
+- **Needs your attention** in the **Marks** view's filter lists the notes
+  that wait on you: the agent's questions, decisions and comments, and its
+  answers to your notes, that you haven't answered or resolved yet. Unlike
+  the **New question** label, a note stays in the list after you open it.
 
 ### Changed
 
@@ -36,26 +53,8 @@ turns them into the next release's section.
   ends the loop. Type a message while it waits, or press Esc and type one:
   the agent does what you asked, then waits for your notes again. A message
   typed while it waits reaches it within a minute.
-
-- The status bar names the open folder, beside its git branch. Click the
-  name to open another folder, reveal it in Finder, copy its path, or switch
-  to a recent folder. The document's path is no longer repeated in the
-  status bar: the breadcrumb shows it.
-- Clicking a highlight in the **Marks** view opens its popover, as
-  clicking it in the document does. While the popover is open, its passage
-  is underlined, so you can tell it from the highlights around it.
-- A highlight's popover, and the note on a document, can be dragged out of
-  the way of the text: by the popover's top row, or the note's title.
-- Collapsed folders in the **Documents** list show how many of the agent's
-  questions wait on you inside them, in a blue pill (such as **?2**), so you
-  can find them with the tree collapsed. A folder's hover card counts them
-  too, and so does the bar of the folder you focus on.
 - Expanded folders no longer show their unread count: the documents below
   them already show which are unread.
-- **Needs your attention** in the **Marks** view's filter lists the notes
-  that wait on you: the agent's questions, decisions and comments, and its
-  answers to your notes, that you haven't answered or resolved yet. Unlike
-  the "New question" mark, a note stays in the list after you open it.
 - The filter's **From** section picks **You** or **The agent** (it was
   **The agent's notes**), so you can also list only your own notes.
 
@@ -76,8 +75,9 @@ turns them into the next release's section.
 - A status you ask for in the note on a document reaches the agent as your
   decision, in your word. Before, an agent could read it as its own idea:
   in a project whose rules leave approving documents to a person, it
-  declined the change, or wrote `approved` for `accepted`. This comes with
-  the next MCP server release and the Claude Code plugin 0.4.1.
+  declined the change, or wrote `approved` for `accepted`. This needs
+  Folio's MCP server 0.5.2 or later and the Claude Code plugin 0.4.1 or
+  later.
 - While the document doesn't have the status you asked for, the note says
   so under the **Status** list ("Asked for **Accepted** · the document is
   **Draft**"), and **Send** sends the request again once the agent has
