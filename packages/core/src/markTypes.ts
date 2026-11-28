@@ -48,6 +48,11 @@ export interface Reply {
   choice?: number;
   /** An agent's reply that asks the user to pick: 2 to 4 options, as a decision's. */
   options?: string[];
+  /**
+   * An agent's reply that asks something, to answer in words (agent-questions.md).
+   * A reply with options asks too, without it. Absent: an answer.
+   */
+  kind?: "question";
 }
 
 /** A note's thread (agent-integration): absent fields mean none yet. */

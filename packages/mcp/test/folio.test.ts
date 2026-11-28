@@ -332,6 +332,15 @@ describe("reply", () => {
     await expect(folio.reply({ noteId: h.id, text: "Done.", addressed: true, options: ["A", "B"] }, "X")).rejects.toThrow(/leave addressed out/);
   });
 
+  it("marks a reply that asks a question in words", async () => {
+    const h = await note("Shorten this?");
+    await folio.reviewNotes({}, "Claude Code");
+    const said = await folio.reply({ noteId: h.id, text: "Down to how many lines?", kind: "question" }, "Claude Code");
+    expect(said).toContain("waits for the user to answer");
+    expect((await records())[0]?.highlights.find((x) => x.id === h.id)?.replies?.[0]?.kind).toBe("question");
+    await expect(folio.reply({ noteId: h.id, text: "Done.", addressed: true, kind: "question" }, "X")).rejects.toThrow(/leave addressed out/);
+  });
+
   it("answers the note on a document as a whole by its path", async () => {
     await store.setNote(adr(), { text: "Overall fine.", requestedStatus: null });
     await folio.reply({ path: adr(), text: "Thanks.", addressed: true }, "Claude Code");

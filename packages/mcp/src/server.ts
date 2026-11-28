@@ -195,7 +195,7 @@ export function createServer(folio: Folio): McpServer {
       description:
         "Answer one of the user's review notes in Folio, where they read it next to the passage. " +
         "Say what you changed and set addressed: true, or explain why you didn't change it, or ask a question (addressed left out: the note waits for the user's answer). " +
-        "When the question is a choice, give 2 to 4 options: the user picks one with a click, or answers in words. " +
+        "When your reply asks the user something, set kind: question, so Folio marks the note as a question waiting on them; when the question is a choice, give 2 to 4 options instead: the user picks one with a click, or answers in words. " +
         "If your edit replaced the quoted text, give the text that now stands in its place as passage, copied exactly from the file as it is now: Folio highlights it and keeps the note on it. " +
         "Recording the user's answer to your question in the document is a change too: set addressed. " +
         "Say what you changed, never that the note is resolved: the user resolves or reopens addressed notes; you can't resolve, edit or delete them. Keep replies short: a sentence or two.",
@@ -216,6 +216,10 @@ export function createServer(folio: Folio): McpServer {
           .max(4)
           .optional()
           .describe("For a question that's a choice: 2 to 4 options, one line each; leave addressed out (a note on a passage only)"),
+        kind: z
+          .enum(["question"])
+          .optional()
+          .describe("question when your reply asks the user something to answer in words; leave addressed out"),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },

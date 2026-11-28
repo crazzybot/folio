@@ -19,6 +19,7 @@ export function DocumentCard({
   bookmarked,
   highlightCount,
   resolvedCount = 0,
+  questionCount = 0,
   note,
   read = null,
   change = null,
@@ -31,6 +32,8 @@ export function DocumentCard({
   highlightCount: number;
   /** Resolved notes: done with, so only mentioned after the rest. */
   resolvedCount?: number;
+  /** The agent's questions waiting on the user's answer (agent-questions.md). */
+  questionCount?: number;
   /** The user's note on the document: its request and the comment's first line. */
   note?: DocumentNote | undefined;
   /** "Changed since you read it on 3 Nov", "New since you last looked"; null when read. */
@@ -62,6 +65,11 @@ export function DocumentCard({
       {people.length > 0 && <div className={styles.detail}>{people.join(", ")}</div>}
       {tags.length > 0 && <div className={styles.detail}>{tags.map((tag) => `#${tag}`).join("  ")}</div>}
       {marks.length > 0 && <div className={styles.detail}>{marks.join(" · ")}</div>}
+      {questionCount > 0 && (
+        <div className={styles.questions}>
+          <NoteStateIcon kind="question" size={12} /> {plural(questionCount, "question", "questions")} for you
+        </div>
+      )}
       {note !== undefined && <NoteSummary note={note} status={status} />}
       {(change !== null || commit !== null) && (
         <div className={styles.git}>

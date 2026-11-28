@@ -1,12 +1,13 @@
 /**
  * threads.ts — A note's replies (docs/design/agent-integration.md): who
  * wrote them, which the user hasn't seen, and the status bar's summary of
- * the agents' new replies.
+ * what agents wrote since (agentNews.ts).
  *
  * A reply is new when someone other than the user wrote it after the user
  * last saw the thread (or never did). The user's own replies are never new.
  */
 
+import { newsOn, newsSentence, newsWords, type News } from "../../packages/core/src/agentNews";
 import type { Author, NoteKind, Reply, Thread } from "./types";
 
 /** Who wrote a reply, as the thread shows it. */
@@ -49,10 +50,16 @@ export function isNewAgentNote(thread: Thread & { kind?: NoteKind | undefined })
   return thread.kind !== undefined && thread.author?.kind === "agent" && thread.seen === undefined;
 }
 
-/** What's new on a note, for its labels: "a new question", "a new reply", "3 new replies"; "" when nothing is. */
+/** An agent's note not opened yet, by its kind: "question", "decision", "comment"; null otherwise. */
+export function newAgentNoteKind(thread: Thread & { kind?: NoteKind | undefined }): NoteKind | null {
+  return isNewAgentNote(thread) ? (thread.kind ?? null) : null;
+}
+
+/** What's new on a note, for its labels: "a new question", "a new comment", "a new reply", "3 new replies"; "" when nothing is. */
 export function newsOf(thread: Thread & { kind?: NoteKind | undefined }): string {
   const fresh = newReplies(thread).length;
-  if (isNewAgentNote(thread)) return fresh === 0 ? "a new question" : `a new question, ${fresh === 1 ? "a reply" : `${fresh} replies`}`;
+  const kind = newAgentNoteKind(thread);
+  if (kind !== null) return fresh === 0 ? `a new ${kind}` : `a new ${kind}, ${fresh === 1 ? "a reply" : `${fresh} replies`}`;
   return fresh === 0 ? "" : fresh === 1 ? "a new reply" : `${fresh} new replies`;
 }
 
@@ -61,21 +68,26 @@ export interface RepliedNote {
   docId: string;
   /** null: the note on the document as a whole. */
   highlightId: string | null;
-  /** Who replied, in order, each once. */
+  /** Who wrote what's new, in order, each once. */
   authors: string[];
-  /** The agent's own note, not opened yet: it asked rather than replied. */
-  asked?: boolean;
+  /** What's new (agentNews.ts): a question for the user, a comment, or replies. */
+  news: News;
 }
 
-/** The workspace's notes with new replies, in document order. */
+type AgentThread = Thread & { kind?: NoteKind | undefined; options?: readonly string[] | undefined };
+
+/** The workspace's notes with something new from an agent, in document order. */
 export function repliedNotes(
-  byDoc: Iterable<[string, { highlights: readonly (Thread & { kind?: NoteKind | undefined })[]; note?: Thread | undefined }]>,
+  byDoc: Iterable<[string, { highlights: readonly AgentThread[]; note?: Thread | undefined }]>,
 ): RepliedNote[] {
   const found: RepliedNote[] = [];
-  const add = (docId: string, highlightId: string | null, thread: Thread & { kind?: NoteKind | undefined }) => {
-    const asked = isNewAgentNote(thread) && thread.author !== undefined;
-    const authors = [...(asked && thread.author !== undefined ? [thread.author] : []), ...newReplies(thread).map((r) => r.author)].map(authorName);
-    if (authors.length > 0) found.push({ docId, highlightId, authors: [...new Set(authors)], ...(asked ? { asked } : {}) });
+  const add = (docId: string, highlightId: string | null, thread: AgentThread) => {
+    const fresh = newReplies(thread);
+    const news = newsOn(thread, fresh.length);
+    if (news === null) return;
+    const asker = isNewAgentNote(thread) && thread.author !== undefined ? [thread.author] : [];
+    const authors = [...asker, ...fresh.map((r) => r.author)].map(authorName);
+    found.push({ docId, highlightId, authors: [...new Set(authors)], news });
   };
   for (const [docId, marks] of byDoc) {
     if (marks.note !== undefined) add(docId, null, marks.note);
@@ -85,23 +97,17 @@ export function repliedNotes(
 }
 
 /**
- * Who wrote, "Claude Code", what they did, "replied to", and to what, "3
- * notes"; null when there's nothing new. The agent's own new notes are
- * questions it asked; with replies too, they're all "new on" notes.
+ * The status bar's sentence in parts (agentNews.ts): who, "Claude Code";
+ * what they did first, "asked"; its count, "7 questions", in a pill; and
+ * the rest, " and left 2 comments". Null when there's nothing new.
  */
-export function repliesParts(notes: readonly RepliedNote[]): { who: string; did: string; notes: string } | null {
-  if (notes.length === 0) return null;
-  const authors = [...new Set(notes.flatMap((n) => n.authors))];
-  const who = authors.length === 1 ? (authors[0] ?? "") : authors.length === 2 ? `${authors[0]} and ${authors[1]}` : "Agents";
-  const asked = notes.filter((n) => n.asked === true).length;
-  if (asked === notes.length) return { who, did: "asked", notes: asked === 1 ? "a question" : `${asked} questions` };
-  return { who, did: asked === 0 ? "replied to" : "wrote on", notes: notes.length === 1 ? "a note" : `${notes.length} notes` };
+export function repliesParts(notes: readonly RepliedNote[]): { who: string; did: string; count: string; rest: string } | null {
+  return newsWords(notes);
 }
 
-/** "Claude Code replied to 3 notes", "Claude Code asked 2 questions", or null when there's nothing new. */
+/** "Claude Code asked 7 questions and left 2 comments", or null when there's nothing new. */
 export function repliesSummary(notes: readonly RepliedNote[]): string | null {
-  const parts = repliesParts(notes);
-  return parts === null ? null : `${parts.who} ${parts.did} ${parts.notes}`;
+  return newsSentence(notes);
 }
 
 const DAY = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });

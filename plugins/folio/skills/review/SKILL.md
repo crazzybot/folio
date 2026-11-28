@@ -26,9 +26,10 @@ Documents to review: $ARGUMENTS
      quoted text, also the text that now stands in its place as `passage`,
      copied exactly from the file;
    - or why you didn't change it, with `addressed` left out;
-   - or a question, with `addressed` left out; the user answers it in
-     Folio, and the note comes back in a later round. When the question
-     is a choice, give 2 to 4 short `options`: the user picks one with a
+   - or a question, with `addressed` left out and `kind: "question"`, so
+     Folio marks it as waiting on the user; the user answers it in Folio,
+     and the note comes back in a later round. When the question is a
+     choice, give 2 to 4 short `options` instead: the user picks one with a
      click.
 
    A question about another passage than the note's goes on that passage,

@@ -688,7 +688,8 @@ function AppInner(): React.ReactElement {
   const selectedDoc = documents.find((doc) => doc.id === selectedId) ?? null;
 
   // ── Agents' new replies (docs/design/agent-integration.md): the status bar
-  // says who replied to how many notes; each click opens the first with its
+  // says who replied to how many notes, asked how many questions or left how
+  // many comments (agent-questions.md); each click opens the first with its
   // thread (a highlight's popover, or the note on the document's editor).
   // Opening it marks the replies seen, so the next click gets the next note.
   // Counted within the focused folder, as the list is; with none there, the
@@ -1526,7 +1527,8 @@ function AppInner(): React.ReactElement {
               }
             >
               {/* The count in a pill, as the app's badge in the Dock: it waits on the user */}
-              {repliedParts.who} {repliedParts.did} <span className={styles.repliedPill}>{repliedParts.notes}</span>
+              {repliedParts.who} {repliedParts.did} <span className={styles.repliedPill}>{repliedParts.count}</span>
+              {repliedParts.rest}
               {repliedElsewhere && " in other folders"}
             </button>
           </span>

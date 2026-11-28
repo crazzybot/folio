@@ -259,6 +259,19 @@ export function openOptions(note: Offering): readonly string[] | undefined {
   return agent === undefined ? noteOptions(note) : agent.options;
 }
 
+/**
+ * Whether the agent's latest message asks the user something
+ * (agent-questions.md): its own question or decision while it hasn't
+ * replied, else its latest reply, with options or `kind: "question"`. The
+ * agent says so; the words aren't read.
+ */
+export function agentAsks(note: Offering): boolean {
+  const replies = note.replies ?? [];
+  const agent = [...replies].reverse().find((r) => r.author.kind === "agent");
+  if (agent !== undefined) return agent.options !== undefined || agent.kind === "question";
+  return note.author?.kind === "agent" && (note.kind === "question" || note.kind === "decision");
+}
+
 /** The option the user has picked from the open options: their latest reply since the agent offered them that picks one. */
 export function pickedOption(note: Offering): number | undefined {
   if (openOptions(note) === undefined) return undefined;

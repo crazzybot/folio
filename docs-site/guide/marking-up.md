@@ -32,12 +32,14 @@ The bottom row of a note's popover says where the note is, with its icon:
 - **Sent**: you sent it, and the agent hasn't answered yet. Editing it
   makes it **Not sent** again, so the new wording goes with the next round.
   **Mark not sent** sends it again as it is, and **Resolve** drops it.
-- **Answered by …**: the agent replied without changing the document, with
-  a question or why it left the text as it was. **Reply** to it, or
-  **Resolve** it. It isn't sent again until you reply.
-- **Question from …**, **Decision from …**, **Comment from …**: the
-  agent's own note, not answered yet. See
+- **Waiting on your answer**, with a **?** icon: the agent asks you
+  something, in its own question or decision, or in its reply to your note.
+  **Reply** to it, or **Resolve** it. See
   [Questions from the agent](./review-loop#questions-from-the-agent).
+- **Answered by …**: the agent replied without changing the document,
+  saying why it left the text as it was. **Reply** to it, or **Resolve**
+  it. It isn't sent again until you reply.
+- **Comment from …**: the agent's own comment, with nothing to answer.
 - **Addressed**: the agent says it changed the document for it.
   **Resolve** it, or **Reply** to say what's still missing: your reply
   goes with the next round.
@@ -96,7 +98,7 @@ the outline how many each section has. Resolved notes aren't counted, as
 the **Marks** view hides them until you pick **Resolved**; a document's
 hover card still mentions them ("2 highlights · 3 resolved"). A blue pill
 before the count, such as **?2**, shows the agent's questions waiting on
-your answer.
+your answer, and the hover card says "2 questions for you".
 
 ## When a passage is deleted
 

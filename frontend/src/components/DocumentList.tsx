@@ -971,6 +971,7 @@ export default function DocumentList({
               bookmarked={bookmarkedIds.has(cardRow.doc.id)}
               highlightCount={highlightCounts.get(cardRow.doc.id) ?? 0}
               resolvedCount={resolvedCounts.get(cardRow.doc.id) ?? 0}
+              questionCount={questionCounts.get(cardRow.doc.id) ?? 0}
               note={documentNotes.get(cardRow.doc.id)}
               read={readSentence(reads.get(cardRow.doc.id))}
               change={branchChanges?.get(cardRow.doc.id) ?? null}

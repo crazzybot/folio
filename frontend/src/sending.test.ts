@@ -244,7 +244,7 @@ describe("answered notes", () => {
   it("include the agent's own questions, which wait on the user until they answer", () => {
     const claude = { kind: "agent" as const, name: "Claude Code" };
     const question = highlight("a", 0, "Postgres?", { state: "sent", author: claude, kind: "question" });
-    expect([loopKind(question), agentNoteLabel(question)]).toEqual(["answered", "Question from Claude Code"]);
+    expect([loopKind(question), agentNoteLabel(question)]).toEqual(["question", "Question from Claude Code"]);
     expect(loopKind({ ...question, replies: [userReply] })).toBe("sent");
     expect(agentNoteLabel(highlight("a", 0, "Why?"))).toBeNull();
     // Open questions, for the Documents list: until the user answers
@@ -253,6 +253,13 @@ describe("answered notes", () => {
     // A choice the agent offers in a reply to the user's note
     const offering = { ...agentReply, options: ["A", "B"] };
     expect(isOpenQuestion(highlight("a", 0, "Why?", { state: "sent", replies: [offering] }))).toBe(true);
+    // A question in words the agent says it asks; an answer without it stays answered
+    const asking = highlight("a", 0, "Why?", { state: "sent", replies: [{ ...agentReply, kind: "question" as const }] });
+    expect([loopKind(asking), isOpenQuestion(asking)]).toEqual(["question", true]);
+    expect(loopKind(highlight("a", 0, "Why?", { state: "sent", replies: [agentReply] }))).toBe("answered");
+    // The agent's own question, answered by the user and then by the agent without asking again
+    expect(loopKind({ ...question, replies: [userReply, agentReply] })).toBe("answered");
+    expect(needsYou("question")).toBe(true);
   });
 
   it("show the agent's Markdown as plain text where it can't be rendered", () => {

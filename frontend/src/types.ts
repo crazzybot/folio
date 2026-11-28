@@ -123,6 +123,8 @@ export interface Reply {
   choice?: number;
   /** An agent's reply that asks the user to pick: 2 to 4 options. */
   options?: string[];
+  /** An agent's reply that asks something, to answer in words (agent-questions.md). */
+  kind?: "question";
 }
 
 /** A note's thread; absent fields mean none yet. */

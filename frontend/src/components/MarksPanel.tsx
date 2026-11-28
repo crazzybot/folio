@@ -3,7 +3,7 @@ import { buildMarkRows, fromOf } from "../marksView";
 import type { Located, MarkFrom, MarkKind, MarkRow } from "../marksView";
 import { answeredBy, noteText, filterOf, isCounted, noteFilterOf, shownStates, STATE_FILTERS } from "../sending";
 import type { StateFilter } from "../sending";
-import { isNewAgentNote, newReplies } from "../threads";
+import { newAgentNoteKind, newReplies } from "../threads";
 import { noteIconOf } from "./MarksLayer";
 import NoteStateIcon from "./NoteStateIcon";
 import type { BookmarkHeading, DocumentMeta, Highlight, MissingMarks } from "../types";
@@ -780,6 +780,7 @@ function MarkRowItem({
 
   const { highlight, unplaced, atSection } = row;
   const detached = atSection === null ? "" : `Passage not found · on “${atSection}”`;
+  const newKind = newAgentNoteKind(highlight);
   return (
     <li
       {...common}
@@ -796,7 +797,8 @@ function MarkRowItem({
             <span className={styles.noteText}>{noteText(highlight) ?? "(no comment)"}</span>
           </span>
         )}
-        {isNewAgentNote(highlight) ? <span className={styles.newReplies}>New question</span> : <NewReplies count={newReplies(highlight).length} />}
+        {/* The agent's note not opened yet, by its kind: New question, New decision, New comment */}
+        {newKind !== null ? <span className={styles.newReplies}>New {newKind}</span> : <NewReplies count={newReplies(highlight).length} />}
         {unplaced && <span className={styles.notFound}>Not found in the current text</span>}
         {detached !== "" && <span className={styles.notFound}>{detached}</span>}
       </span>

@@ -126,8 +126,9 @@ loop, tell the agent to stop, or use **End Review Loop** (below).
 ### Know when the agent replied
 
 While you're in another app, a system notification says when an agent
-answers your notes, such as "Claude Code replied to 4 notes", or asks you
-something, such as "Claude Code asked 2 questions" (desktop). Click it to
+answers your notes, such as "Claude Code replied to 4 notes", or writes
+its own, such as "Claude Code asked 2 questions and left a comment"
+(desktop). Click it to
 come back to Folio with the first of those notes open; if it's outside the
 focused folder, Folio shows all documents again. The Dock icon shows
 how many notes have replies or questions you haven't read yet.
@@ -160,9 +161,10 @@ description.
   listed above the document under **Not found in the current text**. Click
   it to read the agent's reply.
 - **Addressed or answered.** When the agent changed the document for a
-  note, its reply marks the note **Addressed**. A question, or an
-  explanation of why it didn't change anything, marks it **Answered by …**:
-  it waits for you, and isn't sent again until you reply.
+  note, its reply marks the note **Addressed**. An explanation of why it
+  didn't change anything marks it **Answered by …**, and a question marks
+  it **Waiting on your answer**, with a **?** icon. Either way it waits for
+  you, and isn't sent again until you reply.
 - **Reply.** Click **Reply** under the agent's answer, and **Save** (`⌘↩` /
   `Ctrl+Enter`). Your reply opens the note again, so it goes with the next
   round, and the note closes. With an agent Live, **Send** sends it at
@@ -194,7 +196,10 @@ questions on the spec as notes".
 
 - **In the text.** The agent's notes are highlighted like yours. The
   popover and the inline note name it: **Question from Claude Code**,
-  **Decision from Claude Code** or **Comment from Claude Code**.
+  **Decision from Claude Code** or **Comment from Claude Code**. Until you
+  answer, a question or decision has a **?** icon in the margin, in the
+  inline note and in the **Marks** view, and its popover says **Waiting on
+  your answer**.
 - **Questions.** Click **Reply**, write your answer and **Save**: it goes
   with your next notes, and the note closes. While the agent is Live,
   **Send** sends it at once and keeps the note open for the answer.
@@ -212,9 +217,11 @@ questions on the spec as notes".
   conversation, and you answer as on a decision.
 - **Comments** tell you something, such as an assumption the agent made,
   and need no answer. **Resolve** them once read.
-- **Finding them.** The status bar says "Claude Code asked 3 questions";
-  click it to open each in turn. A question you haven't opened has a dot on
-  its margin icon, as a new reply does. The **Documents** list shows how
+- **Finding them.** The status bar says what's new, such as "Claude Code
+  asked 3 questions and left a comment"; click it to open each in turn. A
+  note you haven't opened has a dot on its margin icon, as a new reply
+  does, and a **New question**, **New decision** or **New comment** label
+  in the **Marks** view. The **Documents** list shows how
   many questions wait on you in each document, in a blue pill (such as
   **?2**). In the **Marks** view, the filter's **From** › **The agent**
   lists only them. **Needs your attention** lists every note where the

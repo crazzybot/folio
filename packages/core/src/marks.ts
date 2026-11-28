@@ -214,7 +214,7 @@ function author(value: unknown): Author {
   }
 }
 
-/** A reply body: `{author, text, addressed?, passage?, choice?, options?}`. */
+/** A reply body: `{author, text, addressed?, passage?, choice?, options?, kind?}`. */
 function replyBody(body: unknown): {
   author: Author;
   text: string;
@@ -222,6 +222,7 @@ function replyBody(body: unknown): {
   passage: string | null;
   choice: number | null;
   options: string[] | null;
+  asks: boolean;
 } {
   if (!isObject(body)) throw new MarkError(400, "Expected a JSON object");
   const text = string(body["text"], "text", MAX_REPLY, 1);
@@ -234,7 +235,11 @@ function replyBody(body: unknown): {
   const addressed = body["addressed"] === true;
   // Options ask the user to pick: the agent's, on a reply that doesn't say it's done
   if (options !== null && (by.kind !== "agent" || addressed)) throw new MarkError(400, "options go on an agent's question, not with addressed");
-  return { author: by, text, addressed, passage, choice, options };
+  if (body["kind"] !== undefined && body["kind"] !== null && body["kind"] !== "question") throw new MarkError(400, "A reply's kind must be question");
+  // A question leaves the note waiting on the user: the agent's, on a reply that doesn't say it's done
+  const asks = body["kind"] === "question";
+  if (asks && (by.kind !== "agent" || addressed)) throw new MarkError(400, "kind: question goes on an agent's reply, not with addressed");
+  return { author: by, text, addressed, passage, choice, options, asks };
 }
 
 function optionIndex(value: unknown): number {
@@ -813,7 +818,7 @@ export class MarksStore {
    * the note with its replies.
    */
   reply(file: string, highlightId: string | null, body: unknown): Promise<Highlight | DocumentNote> {
-    const { author: by, text, addressed, passage, choice, options } = replyBody(body);
+    const { author: by, text, addressed, passage, choice, options, asks } = replyBody(body);
     if (passage !== null && highlightId === null) throw new MarkError(400, "A passage goes with a note on a passage");
     if ((choice !== null || options !== null) && highlightId === null) throw new MarkError(400, "Options and choices go with a note on a passage");
     const id = recordId(file);
@@ -826,6 +831,7 @@ export class MarksStore {
         at: now(),
         ...(choice === null ? {} : { choice }),
         ...(options === null ? {} : { options }),
+        ...(asks ? { kind: "question" as const } : {}),
       };
       if (highlightId === null) {
         const old = storedNote(record?.documentNote);

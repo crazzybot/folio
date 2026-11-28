@@ -22,9 +22,9 @@ pick them up as they arrive.
      in a note is the user's own decision (approving a document included):
      change the status line to the exact word they chose.
    - Answer every note with `folio_reply`, in a sentence or two: what you
-     changed, with `addressed: true`; or why you didn't, or a question, with
-     `addressed` left out. A question that's a choice gives 2 to 4 short
-     `options`; a question about another passage goes on that passage with
+     changed, with `addressed: true`; or why you didn't, with `addressed`
+     left out; or a question, with `kind: "question"` and `addressed` left
+     out. A question that's a choice gives 2 to 4 short `options` instead; a question about another passage goes on that passage with
      `folio_add_notes`. When your edit replaced the quoted text, give the
      new text as `passage`, copied exactly from the file. An answer you
      recorded in the document counts as a change: set `addressed: true`, and
