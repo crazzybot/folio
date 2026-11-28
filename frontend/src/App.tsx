@@ -690,19 +690,31 @@ function AppInner(): React.ReactElement {
   // ── Agents' new replies (docs/design/agent-integration.md): the status bar
   // says who replied to how many notes; each click opens the first with its
   // thread (a highlight's popover, or the note on the document's editor).
-  // Opening it marks the replies seen, so the next click gets the next note
-  const replied = useMemo(() => repliedNotes(marks.byDoc), [marks.byDoc]);
+  // Opening it marks the replies seen, so the next click gets the next note.
+  // Counted within the focused folder, as the list is; with none there, the
+  // other folders' count, "in other folders", whose click ends the focus so
+  // the note's document is listed
+  const allReplied = useMemo(() => repliedNotes(marks.byDoc), [marks.byDoc]);
+  const repliedInFocus = useMemo(() => {
+    if (focus === null) return allReplied;
+    const ids = new Set(focusedDocuments.map((doc) => doc.id));
+    return allReplied.filter((note) => ids.has(note.docId));
+  }, [allReplied, focusedDocuments, focus]);
+  const repliedElsewhere = repliedInFocus.length === 0 && allReplied.length > 0;
+  const replied = repliedElsewhere ? allReplied : repliedInFocus;
   const repliedText = repliesSummary(replied);
   const repliedParts = repliesParts(replied);
   const showNextReplied = useCallback(() => {
     const note = replied[0];
     if (note === undefined) return;
+    if (repliedElsewhere) setFocus(null);
     if (note.highlightId !== null) {
       setMarkFocus({ docId: note.docId, target: { highlight: note.highlightId }, open: true, nonce: Date.now() });
       if (note.docId !== selectedId) navigate("/doc/" + encodeURIComponent(note.docId));
     } else openMark(note.docId, { documentNote: true });
-  }, [replied, selectedId, navigate, openMark]);
-  // A click on the desktop's reply notification does the same
+  }, [replied, repliedElsewhere, setFocus, selectedId, navigate, openMark]);
+  // A click on the desktop's reply notification does the same: it counts the
+  // whole workspace, so it too ends the focus when the note is outside it
   const showRepliedRef = useRef(showNextReplied);
   useEffect(() => {
     showRepliedRef.current = showNextReplied;
@@ -1504,11 +1516,18 @@ function AppInner(): React.ReactElement {
               type="button"
               className={styles.statusAction}
               onClick={showNextReplied}
-              aria-label={repliedText}
-              title={replied.length === 1 ? "Open the note" : "Open the first of them"}
+              aria-label={repliedElsewhere ? `${repliedText} in other folders` : repliedText}
+              title={
+                repliedElsewhere
+                  ? "Show All Documents and open the first of them"
+                  : replied.length === 1
+                    ? "Open the note"
+                    : "Open the first of them"
+              }
             >
               {/* The count in a pill, as the app's badge in the Dock: it waits on the user */}
               {repliedParts.who} {repliedParts.did} <span className={styles.repliedPill}>{repliedParts.notes}</span>
+              {repliedElsewhere && " in other folders"}
             </button>
           </span>
         )}

@@ -128,7 +128,8 @@ loop, tell the agent to stop, or use **End Review Loop** (below).
 While you're in another app, a system notification says when an agent
 answers your notes, such as "Claude Code replied to 4 notes", or asks you
 something, such as "Claude Code asked 2 questions" (desktop). Click it to
-come back to Folio with the first of those notes open. The Dock icon shows
+come back to Folio with the first of those notes open; if it's outside the
+focused folder, Folio shows all documents again. The Dock icon shows
 how many notes have replies or questions you haven't read yet.
 
 ## Replies
@@ -143,7 +144,10 @@ description.
 - **New replies.** A note with replies you haven't read has a dot on its
   margin icon, and a **New reply** label in the **Marks** view. The status
   bar says who replied, such as "Claude Code replied to 3 notes"; click it to
-  go to each note in turn. Opening a note marks its replies as read.
+  go to each note in turn. With **Focus on Folder**, it counts only the notes
+  in that folder; when only other folders have new replies, it says so, such
+  as "Claude Code replied to 2 notes in other folders", and a click shows all
+  documents again. Opening a note marks its replies as read.
 - **Inline notes.** With notes shown in the text (`⌥⌘N` / `Ctrl+Alt+N`),
   a note with replies has one line under it: how many, who wrote the latest
   and when, and **New** if some are unread. Click it to read the thread.

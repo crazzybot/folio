@@ -67,7 +67,13 @@ it goes with the next round.
   `seen`. Until then, its margin icon has a dot and its Marks view row a
   **New reply** label.
 - **Status bar**: "Claude Code replied to 3 notes" while any note in the
-  workspace has new replies; each click goes to the next of them.
+  workspace has new replies; each click goes to the next of them. With a
+  folder focused, it counts only that folder's notes, as the document list
+  does; when only other folders have new replies, "Claude Code replied to 2
+  notes in other folders". The Dock badge and the system notification count
+  the whole workspace. A click that opens a note outside the focused folder
+  (the status bar's or the notification's) ends the focus, so the note's
+  document is listed.
 - The live demo keeps replies in the page, as its other marks.
 - **Settings → Coding agents** (desktop only: the demo's marks are in the
   page, out of an agent's reach): the plugin's two install lines and the

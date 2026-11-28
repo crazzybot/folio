@@ -52,6 +52,10 @@ turns them into the next release's section.
 
 ### Fixed
 
+- With a folder focused, the status bar's "Claude Code replied to 3 notes"
+  counts only the notes in that folder. When only other folders have new
+  replies, it says "in other folders", and a click on it, or on the reply
+  notification, shows all documents before opening the note.
 - Moving the pointer over a highlight's popover no longer makes the
   highlights under it flicker.
 - With inline notes shown (`⌥⌘N` / `Ctrl+Alt+N`), opening a note with a
