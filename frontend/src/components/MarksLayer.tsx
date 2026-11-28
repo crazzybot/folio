@@ -46,7 +46,7 @@ const NOTE_BUTTON_ROOM = 26;
 // Between a highlight and its popover
 const POPOVER_GAP = 6;
 // Notes kept on one heading sit one under another, this far apart
-const MARKER_STEP = 22;
+const MARKER_STEP = 24;
 const DETACHED_LABEL = "The passage isn't in the text any more";
 const REPLACED_LABEL = "Before the edit";
 
@@ -1136,7 +1136,7 @@ export default function MarksLayer({
                 aria-label={`${about}. On: ${h.quote.exact}${news}`}
                 title={`${about}${news}`}
               >
-                {note !== null && <NoteStateIcon kind={kind} size={12} />}
+                {note !== null && <NoteStateIcon kind={kind} size={14} />}
                 <span className={styles.unplacedQuote}>{h.quote.exact}</span>
                 {note !== null && <span className={styles.unplacedNote}>{note.split("\n")[0]}</span>}
               </button>
@@ -1610,22 +1610,22 @@ function LoopRow({
       <span className={styles.loopStatus}>
         {!locked && state === "open" && (
           <>
-            <NoteStateIcon kind="open" size={12} /> Not sent
+            <NoteStateIcon kind="open" size={14} /> Not sent
           </>
         )}
         {!locked && question && (
           <>
-            <NoteStateIcon kind="question" size={12} /> Waiting on your answer · {link("Resolve", { state: "resolved" })}
+            <NoteStateIcon kind="question" size={14} /> Waiting on your answer · {link("Resolve", { state: "resolved" })}
           </>
         )}
         {!locked && answered !== null && !question && (
           <>
-            <NoteStateIcon kind="answered" size={12} /> Answered by {answered} · {link("Resolve", { state: "resolved" })}
+            <NoteStateIcon kind="answered" size={14} /> Answered by {answered} · {link("Resolve", { state: "resolved" })}
           </>
         )}
         {!locked && state === "sent" && answered === null && (
           <>
-            <NoteStateIcon kind="sent" size={12} /> Sent{when === null ? "" : ` · ${when}`}
+            <NoteStateIcon kind="sent" size={14} /> Sent{when === null ? "" : ` · ${when}`}
             {pickedBy === null ? "" : ` · ${pickedBy} has it`} ·{" "}
             {link("Mark not sent", { state: "open" }, "It will be sent again next time")} ·{" "}
             {link("Resolve", { state: "resolved" })}
@@ -1633,12 +1633,12 @@ function LoopRow({
         )}
         {!locked && state === "addressed" && (
           <>
-            <NoteStateIcon kind="addressed" size={12} /> {asked ?? "Addressed"} · {link("Resolve", { state: "resolved" })}
+            <NoteStateIcon kind="addressed" size={14} /> {asked ?? "Addressed"} · {link("Resolve", { state: "resolved" })}
           </>
         )}
         {!locked && state === "resolved" && (
           <>
-            <NoteStateIcon kind="resolved" size={12} /> Resolved ·{" "}
+            <NoteStateIcon kind="resolved" size={14} /> Resolved ·{" "}
             {link("Unresolve", { state: highlight.resolvedFrom ?? "open" }, UNRESOLVE_TITLE)}
           </>
         )}

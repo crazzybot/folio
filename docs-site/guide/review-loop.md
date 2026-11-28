@@ -197,7 +197,7 @@ questions on the spec as notes".
 - **In the text.** The agent's notes are highlighted like yours. The
   popover and the inline note name it: **Question from Claude Code**,
   **Decision from Claude Code** or **Comment from Claude Code**. Until you
-  answer, a question or decision has a **?** icon in the margin, in the
+  answer, a question or decision has a solid blue **?** icon in the margin, in the
   inline note and in the **Marks** view, and its popover says **Waiting on
   your answer**.
 - **Questions.** Click **Reply**, write your answer and **Save**: it goes

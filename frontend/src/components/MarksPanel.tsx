@@ -373,7 +373,7 @@ export default function MarksPanel({
                     options: STATE_FILTERS.map(({ value, label }) => ({
                       value,
                       label,
-                      icon: <NoteStateIcon kind={value} />,
+                      icon: <NoteStateIcon kind={value} size={14} />,
                       count: stateCounts.get(value) ?? 0,
                       checked: picked.has(value),
                     })),
@@ -387,11 +387,11 @@ export default function MarksPanel({
                     id: "from",
                     heading: "From",
                     options: [
-                      { value: "you", label: "You", icon: <NoteStateIcon kind="open" />, count: kindCounts.you, checked: from.has("you") },
+                      { value: "you", label: "You", icon: <NoteStateIcon kind="open" size={14} />, count: kindCounts.you, checked: from.has("you") },
                       {
                         value: "agent",
                         label: "The agent",
-                        icon: <NoteStateIcon kind="answered" />,
+                        icon: <NoteStateIcon kind="answered" size={14} />,
                         count: kindCounts.agent,
                         checked: from.has("agent"),
                       },
@@ -409,7 +409,7 @@ export default function MarksPanel({
                       {
                         value: "waiting",
                         label: "Needs your attention",
-                        icon: <NoteStateIcon kind="answered" />,
+                        icon: <NoteStateIcon kind="answered" size={14} />,
                         count: kindCounts.waiting,
                         checked: waitingOnly,
                       },
@@ -747,7 +747,7 @@ function MarkRowItem({
           )}
           {note.text !== null && (
             <span className={styles.note}>
-              <NoteStateIcon kind={noteFilterOf(note, row.doc.meta?.status)} size={12} />
+              <NoteStateIcon kind={noteFilterOf(note, row.doc.meta?.status)} size={14} />
               <span className={styles.docNoteText}>{note.text}</span>
             </span>
           )}
@@ -793,7 +793,7 @@ function MarkRowItem({
         {/* A note, or a bare highlight sent to the agent as "(no comment)" */}
         {(highlight.note !== null || highlight.private === false) && (
           <span className={styles.note}>
-            <NoteStateIcon kind={noteIconOf(highlight)} size={12} />
+            <NoteStateIcon kind={noteIconOf(highlight)} size={14} />
             <span className={styles.noteText}>{noteText(highlight) ?? "(no comment)"}</span>
           </span>
         )}

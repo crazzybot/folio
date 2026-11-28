@@ -354,6 +354,12 @@
   justify-content: center;
 }
 
+/* A note's icon is bigger than the other margin icons, so its state can be told at a glance */
+.noteMarker {
+  width: 22px;
+  height: 22px;
+}
+
 .noteMarker:hover,
 .noteMarkerHovered,
 .headingBookmark:hover,

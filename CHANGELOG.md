@@ -8,6 +8,14 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Changed
+
+- Note icons are bigger and bolder, so a note's state can be told at a
+  glance. A question waiting on your answer is a solid blue bubble with a
+  **?**, the strongest icon on the page. A note you haven't sent is solid
+  in the text colour, no longer blue: blue now means the agent wants
+  something from you.
+
 ## [0.13.0] — 2026-11-28
 
 ### Added

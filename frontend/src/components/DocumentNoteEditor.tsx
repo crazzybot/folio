@@ -349,18 +349,18 @@ export default function DocumentNoteEditor({
           {/* Only once saved: a new note isn't anything yet */}
           {!locked && note !== undefined && state === "open" && (
             <>
-              <NoteStateIcon kind="open" size={12} /> Not sent
+              <NoteStateIcon kind="open" size={14} /> Not sent
             </>
           )}
           {!locked && answerer !== null && (
             <>
               {note !== undefined && loopKind(note) === "question" ? (
                 <>
-                  <NoteStateIcon kind="question" size={12} /> Waiting on your answer ·{" "}
+                  <NoteStateIcon kind="question" size={14} /> Waiting on your answer ·{" "}
                 </>
               ) : (
                 <>
-                  <NoteStateIcon kind="answered" size={12} /> Answered by {answerer} ·{" "}
+                  <NoteStateIcon kind="answered" size={14} /> Answered by {answerer} ·{" "}
                 </>
               )}
               <button type="button" className={styles.loopBtn} onClick={() => setState("resolved")}>
@@ -371,7 +371,7 @@ export default function DocumentNoteEditor({
           {!locked && state === "sent" && answerer === null && (
             <>
               {/* Said by the thread's waiting row while it shows */}
-              <NoteStateIcon kind="sent" size={12} /> Sent{pickedBy === null || progress !== null ? "" : ` · ${pickedBy} has it`} ·{" "}
+              <NoteStateIcon kind="sent" size={14} /> Sent{pickedBy === null || progress !== null ? "" : ` · ${pickedBy} has it`} ·{" "}
               <button type="button" className={styles.loopBtn} onClick={() => setState("open")}>
                 Mark not sent
               </button>{" "}
@@ -383,7 +383,7 @@ export default function DocumentNoteEditor({
           )}
           {!locked && state === "addressed" && (
             <>
-              <NoteStateIcon kind="addressed" size={12} /> Addressed ·{" "}
+              <NoteStateIcon kind="addressed" size={14} /> Addressed ·{" "}
               <button type="button" className={styles.loopBtn} onClick={() => setState("resolved")}>
                 Resolve
               </button>
@@ -391,7 +391,7 @@ export default function DocumentNoteEditor({
           )}
           {!locked && state === "resolved" && (
             <>
-              <NoteStateIcon kind="resolved" size={12} /> Resolved ·{" "}
+              <NoteStateIcon kind="resolved" size={14} /> Resolved ·{" "}
               <button
                 type="button"
                 className={styles.loopBtn}

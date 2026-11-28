@@ -78,19 +78,26 @@ record, [marks.md](marks.md) §2; see As built):
 ## 2. How marks look
 
 The highlight's colour belongs to the user, so state can't use colour. It
-uses the margin icon's shape and the paint. What needs the user (unsent,
-answered, addressed) is loud; what's waiting (sent) or done (resolved) is quiet.
+uses the margin icon's shape and the paint. What needs the user is loud,
+in steps: a question the agent waits on is a solid bubble in the accent
+colour; what the agent answered or addressed is an accent outline; an
+unsent note, the user's own to send, is solid in the text colour. What's
+waiting (sent) or done (resolved) is quiet.
 
 | | Margin icon | Highlight |
 |---|---|---|
 | Private | Plain note icon (none for a bare highlight) | As before |
-| Open (unsent) | Solid note icon | Full paint |
+| Open (unsent) | Solid note icon, in the text colour | Full paint |
 | Sent | Outline note icon with a small arrow | Full paint, dashed underline |
 | Answered | Note icon with lines of text | Full paint |
+| Question ([agent-questions.md](agent-questions.md)) | Solid note icon with a **?** cut out | Full paint |
 | Addressed | Note icon with a check | Full paint |
 | Resolved | Faded note icon | Lighter paint |
 
 - Shapes differ, so the states read without colour and in both themes.
+- The margin icon is 16px, in a 22px button; elsewhere 14px. Strokes are
+  1.5 wide, and the bubble fills the icon's box, so the mark inside it
+  (lines, check, **?**) reads at those sizes.
 - With inline notes on ([inline-notes.md](inline-notes.md)), the same
   icon is shown beside each note in the text.
 - **Popover**: a status line under the note, beside the lock:
