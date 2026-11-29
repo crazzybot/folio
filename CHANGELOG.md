@@ -16,6 +16,13 @@ turns them into the next release's section.
   in the text colour, no longer blue: blue now means the agent wants
   something from you.
 
+### Fixed
+
+- A note, reply or answer you saved without sending can now be sent as it
+  is, with an agent Live on the document. It opens in its editor with
+  **Send** ready, and the note's "Not sent" row has **Send** too. **Save**
+  waits for a change.
+
 ## [0.13.0] — 2026-11-28
 
 ### Added

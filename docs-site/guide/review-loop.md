@@ -105,9 +105,10 @@ loop, tell the agent to stop, or use **End Review Loop** (below).
 - **Send from the note** (desktop). With an agent Live on the document,
   the note editor and the reply box have **Send** (`⇧⌘↩` /
   `Ctrl+Shift+Enter`): that one note goes to the agent at once, without the
-  dialog. On the note on the document, it's there while the note has
-  changes or hasn't been sent. **Save** beside it keeps the note for the
-  next round.
+  dialog. It's there while the note has changes or hasn't been sent.
+  **Save** beside it keeps the note for the next round. A note you saved
+  but haven't sent opens with your latest message in its editor, so
+  **Send** is one click away; its "Not sent" row has **Send** too.
 - **Wait for the answer.** After **Send**, the popover stays open, as in a
   chat. A pulsing dot shows the note waiting for the agent, then dots while
   the agent works on it, and its reply takes their place when it comes. If
