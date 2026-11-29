@@ -321,6 +321,11 @@ export default function MarksLayer({
   const [draft, setDraft] = useState<string | null>(null);
   // A reply being written in the popover's thread
   const [replying, setReplying] = useState(false);
+  // The answer to an agent's decision being written: an option picked (or
+  // none) and a comment. It's the user's reply, saved or sent as any is;
+  // the decision's one reply box
+  // `withPopover`: opened with it (an answer not sent yet), so focused once it's placed
+  const [pick, setPick] = useState<{ id: string; choice: number | null; comment: string; withPopover?: boolean } | null>(null);
   const [lastColor, setLastColor] = useState<HighlightColor>(loadColor);
   // detached: kept on its section's heading, its passage not found
   const [noteSpots, setNoteSpots] = useState<(Spot & { id: string; detached: boolean })[]>([]);
@@ -667,10 +672,17 @@ export default function MarksLayer({
       const container = containerRef.current;
       if (container === null) return;
       setPopover({ ...placeBy(container, rect, true), id });
-      setDraft(note);
+      setDraft(note ?? unsentNote(highlights.find((h) => h.id === id)));
+      // A saved answer to a decision not sent yet: its editor, with Save and Send
+      const h = highlights.find((h) => h.id === id);
+      const answer = h === undefined ? null : unsentAnswer(h);
+      if (note === null && answer !== null) {
+        setPick({ id, ...answer, withPopover: true });
+        setReplying(true);
+      }
       resetDrag();
     },
-    [containerRef, resetDrag],
+    [containerRef, resetDrag, highlights],
   );
 
   // ── Scroll to a mark (Marks view) ──────────────────────────────────────────
@@ -998,11 +1010,6 @@ export default function MarksLayer({
   // Replied to, or the agent's own: the note is part of the conversation, and stays as it was written
   const answered = (current?.replies?.length ?? 0) > 0 || current?.author?.kind === "agent";
 
-  // The answer to an agent's decision being written: an option picked (or
-  // none) and a comment. It's the user's reply, saved or sent as any is;
-  // the decision's one reply box
-  const [pick, setPick] = useState<{ id: string; choice: number | null; comment: string } | null>(null);
-
   /** Close the popover, keeping a note being written. */
   const closePopover = useCallback(() => {
     if (current !== undefined && draft !== null && draft.trim() !== (current.note ?? "")) {
@@ -1025,13 +1032,22 @@ export default function MarksLayer({
     onSaveAndSend !== undefined &&
     current !== undefined &&
     !isPrivate({ note: draft ?? current.note, private: current.private });
+  // Save waits for a change; Send also sends a saved note that hasn't gone yet
+  const noteChanged = current !== undefined && draft !== null && draft.trim() !== (current.note ?? "");
+  const noteSendable = canSend && (noteChanged || stateOf(current) === "open");
   const saveAndSend = () => {
-    if (!canSend || draft === null) return;
+    if (!noteSendable || draft === null) return;
     const note = draft.trim() === "" ? null : draft;
-    onSaveAndSend(current.id, draft.trim() === (current.note ?? "") ? undefined : note);
+    onSaveAndSend(current.id, noteChanged ? note : undefined);
     sentFrom.current = current.id;
     setDraft(null);
     setReplying(false);
+  };
+  /** Send the saved note as it is, from the loop row: the popover stays open for the answer. */
+  const sendSaved = () => {
+    if (current === undefined || sendTo === null || onSaveAndSend === undefined || isPrivate(current)) return;
+    onSaveAndSend(current.id, undefined);
+    sentFrom.current = current.id;
   };
   // The options the agent offers now: its decision's, or those of its latest
   // reply. Once it answers without any, the thread is an ordinary one
@@ -1050,6 +1066,9 @@ export default function MarksLayer({
   const pickReady =
     picking !== null && answerText !== "" && (mine === null || answerText !== mine.text || picking.choice !== (mine.choice ?? null));
   const canSendPick = sendTo !== null && onReplyAndSend !== undefined && current !== undefined && !isPrivate(current);
+  // Send also sends a saved answer that hasn't gone yet, unchanged
+  const pickSendable =
+    picking !== null && current !== undefined && answerText !== "" && (pickReady || (mine !== null && stateOf(current) === "open"));
   const startPick = (choice: number | null) => {
     if (current === undefined) return;
     // Editing the answer: its comment, not the option's text standing in for one
@@ -1058,11 +1077,12 @@ export default function MarksLayer({
     setReplying(true);
   };
   const savePick = (send: boolean) => {
-    if (picking === null || current === undefined || !pickReady) return;
+    if (picking === null || current === undefined || !(send ? pickSendable : pickReady)) return;
     const { choice } = picking;
     if (send) {
       if (!canSendPick) return;
-      onReplyAndSend(current.id, { text: answerText, replyId: mine?.id ?? null, choice });
+      if (pickReady) onReplyAndSend(current.id, { text: answerText, replyId: mine?.id ?? null, choice });
+      else sendSaved();
       sentFrom.current = current.id;
     } else if (mine === null) onReply(current.id, answerText, choice ?? undefined);
     else onEditReply(current.id, mine.id, answerText, choice);
@@ -1106,7 +1126,10 @@ export default function MarksLayer({
   // The popover takes keyboard focus, so its buttons are reachable
   useEffect(() => {
     if (draft !== null) return; // the note field focuses itself
-    popoverRef.current?.querySelector<HTMLButtonElement>("button[aria-pressed=true]")?.focus();
+    // A reply or answer not sent yet opens in its editor: its field, so Escape cancels it
+    const field = popoverRef.current?.querySelector("textarea");
+    if (field != null) field.focus({ preventScroll: true });
+    else popoverRef.current?.querySelector<HTMLButtonElement>("button[aria-pressed=true]")?.focus();
   }, [popover?.id, draft]);
 
   // Keep the toolbar and popover inside the viewer by their actual width
@@ -1468,7 +1491,7 @@ export default function MarksLayer({
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && canSend) {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && noteSendable) {
                     e.preventDefault();
                     saveAndSend();
                   } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -1494,6 +1517,7 @@ export default function MarksLayer({
                   type="button"
                   className={canSend ? styles.secondaryBtn : styles.primaryBtn}
                   onClick={closePopover}
+                  disabled={!noteChanged}
                   title={canSend ? `Save, to send with the next round (${SAVE_SHORTCUT})` : undefined}
                 >
                   Save
@@ -1503,6 +1527,7 @@ export default function MarksLayer({
                     type="button"
                     className={styles.primaryBtn}
                     onClick={saveAndSend}
+                    disabled={!noteSendable}
                     title={`Save, and send this note to ${sendTo} now (${SEND_SHORTCUT})`}
                   >
                     Send
@@ -1531,6 +1556,9 @@ export default function MarksLayer({
                       sentFrom.current = current.id;
                     }
               }
+              onSend={sendSaved}
+              // Not sent yet: the user's latest reply opens in its editor, with Save and Send
+              startEditing={!deciding && unsent(current)}
               progress={progress}
               // A decision being made has its own reply box, under its options
               onSaved={closePopover}
@@ -1574,7 +1602,7 @@ export default function MarksLayer({
                 value={picking.comment}
                 onChange={(e) => setPick({ ...picking, comment: e.target.value })}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && canSendPick) {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && canSendPick && pickSendable) {
                     e.preventDefault();
                     savePick(true);
                   } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -1591,7 +1619,8 @@ export default function MarksLayer({
                 placeholder={picking.choice === null ? "Reply… or pick an option above" : "Add a comment (optional)…"}
                 rows={3}
                 maxLength={10_000}
-                autoFocus
+                // Opened with the popover: focused once it's placed, so the view doesn't scroll to it
+                autoFocus={picking.withPopover !== true}
               />
               <div className={styles.noteActions}>
                 <span className={styles.noteHint}>
@@ -1612,7 +1641,7 @@ export default function MarksLayer({
                     type="button"
                     className={styles.primaryBtn}
                     onClick={() => savePick(true)}
-                    disabled={!pickReady}
+                    disabled={!pickSendable}
                     title={`Save, and send your answer to ${sendTo} now (${SEND_SHORTCUT})`}
                   >
                     Send
@@ -1627,6 +1656,8 @@ export default function MarksLayer({
               highlight={current}
               rounds={rounds}
               progress={progress}
+              // Only without an editor open, which has its own Send
+              onSend={sendTo !== null && onSaveAndSend !== undefined && !replying && picking === null ? sendSaved : undefined}
               onSetLoop={(changes) => {
                 onSetLoop(current.id, changes);
                 // Resolving, unresolving or marking not sent is done with the note, as on the document's note
@@ -1640,6 +1671,26 @@ export default function MarksLayer({
   );
 }
 
+/** In the loop and not sent yet: the user's latest message opens in its editor. */
+function unsent(h: Highlight): boolean {
+  return !isPrivate(h) && stateOf(h) === "open";
+}
+
+/** An unsent note's own text, to open in the note editor: the user's note before anyone replied. */
+function unsentNote(h: Highlight | undefined): string | null {
+  if (h === undefined || !unsent(h) || (h.replies?.length ?? 0) > 0 || h.author?.kind === "agent") return null;
+  return h.note;
+}
+
+/** An unsent answer to a decision, to open in the decision's editor: the user's pick and comment. */
+function unsentAnswer(h: Highlight): { choice: number | null; comment: string } | null {
+  const offered = openOptions(h);
+  const last = h.replies?.[h.replies.length - 1];
+  if (!unsent(h) || offered === undefined || last?.author.kind !== "user") return null;
+  const option = last.choice === undefined ? undefined : offered[last.choice];
+  return { choice: last.choice ?? null, comment: last.text === option ? "" : last.text };
+}
+
 /**
  * The popover's last row: where the note is in the review loop, what can
  * be done about it, and the lock that keeps it to the user
@@ -1649,12 +1700,15 @@ function LoopRow({
   highlight,
   rounds,
   progress,
+  onSend,
   onSetLoop,
 }: {
   highlight: Highlight;
   rounds: readonly Round[] | undefined;
   /** Shown above it: who has the note is said there. */
   progress: AgentProgress | null;
+  /** With an agent in a review loop on the document: send the saved note to it now. */
+  onSend?: (() => void) | undefined;
   onSetLoop: (changes: { state?: NoteState; private?: boolean | null }) => void;
 }): React.ReactElement {
   const bare = highlight.note === null;
@@ -1689,6 +1743,14 @@ function LoopRow({
         {!locked && state === "open" && (
           <>
             <NoteStateIcon kind="open" size={14} /> Not sent
+            {onSend !== undefined && (
+              <>
+                {" "}·{" "}
+                <button type="button" className={styles.loopBtn} onClick={onSend} title="Send this note to the agent now, as it is">
+                  Send
+                </button>
+              </>
+            )}
           </>
         )}
         {!locked && question && (

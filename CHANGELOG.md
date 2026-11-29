@@ -44,6 +44,13 @@ turns them into the next release's section.
   stayed listed once the document had the new status. So did a resolved
   note you kept to yourself.
 
+### Fixed
+
+- A note, reply or answer you saved without sending can now be sent as it
+  is, with an agent Live on the document. It opens in its editor with
+  **Send** ready, and the note's "Not sent" row has **Send** too. **Save**
+  waits for a change.
+
 ## [0.13.0] — 2026-11-28
 
 ### Added

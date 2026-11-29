@@ -11,7 +11,7 @@
  * HTML, links that open or images that load.
  */
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { progressSentence, type AgentProgress } from "../sending";
 import { authorName, canReply, newReplies, replyTime } from "../threads";
 import type { Author, NoteState, Reply, Thread } from "../types";
@@ -38,6 +38,10 @@ interface NoteThreadProps {
   sendTo?: string | null | undefined;
   /** Save a new reply (replyId null) or the edit of the latest, and send the note to `sendTo` on its own. */
   onSaveAndSend?: ((reply: { text: string; replyId: string | null }) => void) | undefined;
+  /** Send the note to `sendTo` as it is: an edit of the latest reply that changed nothing, while the note isn't sent. */
+  onSend?: (() => void) | undefined;
+  /** Open with the user's latest reply in its editor: the note isn't sent yet. */
+  startEditing?: boolean;
   /** The agent the note was sent to, while the user waits on its answer: shown after the last message. */
   progress?: AgentProgress | null | undefined;
   /** A reply saved (not sent): the panel around the thread closes, as Save on a note does. */
@@ -61,6 +65,8 @@ export default function NoteThread({
   onWritingChange,
   sendTo = null,
   onSaveAndSend,
+  onSend,
+  startEditing = false,
   progress = null,
   onSaved,
   offerReply = true,
@@ -68,9 +74,22 @@ export default function NoteThread({
   openFrom = null,
   noteOptions,
 }: NoteThreadProps): React.ReactElement | null {
-  // A new reply (replyId null), or the user's latest one being edited
-  const [draft, setDraft] = useState<{ text: string; replyId: string | null } | null>(null);
   const replies = thread.replies ?? [];
+  // The store refuses an edit once someone has answered, so only the last reply offers it
+  const last = replies[replies.length - 1];
+  const editable = last?.author.kind === "user" ? last.id : null;
+  // A new reply (replyId null), or the user's latest one being edited
+  const [draft, setDraft] = useState<{ text: string; replyId: string | null } | null>(() =>
+    startEditing && last !== undefined && editable !== null ? { text: last.text, replyId: last.id } : null,
+  );
+  // Opened editing, the field is focused by the popover once it's placed:
+  // autoFocus would scroll the view to it first. Editors opened later focus themselves
+  const [autoFocus, setAutoFocus] = useState(draft === null);
+  // Opened editing: the popover keeps Escape for the editor
+  useEffect(() => {
+    if (draft !== null) onWritingChange?.(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Captured when shown, so the replies stay marked new while the thread is open
   const [fresh] = useState(() => new Set(newReplies(thread).map((r) => r.id)));
   // As in a messaging app: the latest message in view on opening, and when a reply comes
@@ -79,9 +98,6 @@ export default function NoteThread({
     const list = listRef.current;
     if (list !== null) list.scrollTop = list.scrollHeight;
   }, [replies.length]);
-  // The store refuses an edit once someone has answered, so only the last reply offers it
-  const last = replies[replies.length - 1];
-  const editable = last?.author.kind === "user" ? last.id : null;
   // Open: not sent yet, so the agent hasn't seen it
   const deletable = (thread.state ?? "open") === "open";
 
@@ -93,6 +109,7 @@ export default function NoteThread({
 
   const write = (next: { text: string; replyId: string | null } | null) => {
     setDraft(next);
+    setAutoFocus(true);
     onWritingChange?.(next !== null);
   };
   const send = () => {
@@ -114,10 +131,14 @@ export default function NoteThread({
   // Send: with an agent in a loop on the document, the reply goes to it at
   // once instead of with the next round
   const canSend = sendTo !== null && onSaveAndSend !== undefined;
+  // A saved reply not sent yet can be sent as it is, without a change to save
+  const sendAsIs = unchanged && deletable && onSend !== undefined && draft !== null && draft.replyId !== null;
+  const sendable = !unchanged || sendAsIs;
   const saveAndSend = () => {
     const text = draft?.text.trim() ?? "";
-    if (!canSend || draft === null || unchanged) return;
-    onSaveAndSend({ text, replyId: draft.replyId });
+    if (!canSend || draft === null || !sendable) return;
+    if (sendAsIs) onSend?.();
+    else onSaveAndSend({ text, replyId: draft.replyId });
     write(null);
   };
 
@@ -153,7 +174,7 @@ export default function NoteThread({
           placeholder="Reply… it goes with the next round"
           rows={3}
           maxLength={10_000}
-          autoFocus
+          autoFocus={autoFocus}
         />
         <div className={styles.actions}>
           <span className={styles.hint}>
@@ -174,7 +195,7 @@ export default function NoteThread({
               type="button"
               className={styles.primaryBtn}
               onClick={saveAndSend}
-              disabled={unchanged}
+              disabled={!sendable}
               title={`Save, and send it to ${sendTo} now (${SEND_NOW_SHORTCUT})`}
             >
               Send

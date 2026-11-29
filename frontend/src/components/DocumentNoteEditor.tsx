@@ -319,6 +319,7 @@ export default function DocumentNoteEditor({
                 ? undefined
                 : (reply) => onReplyAndSend(reply)
             }
+            onSend={canSend ? saveAndSend : undefined}
             progress={progress}
           />
         </div>
