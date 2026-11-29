@@ -91,6 +91,13 @@ interface MarkdownViewerProps {
   showOutline?: boolean;
   /** Show notes in the text under their passages, not only as margin icons (docs/design/inline-notes.md). */
   inlineNotes?: boolean;
+  /**
+   * Show notes in a column beside the text (docs/design/notes-column.md);
+   * inline instead while the view is too narrow for it, which
+   * `onNotesShownInline` tells.
+   */
+  notesBeside?: boolean;
+  onNotesShownInline?: (inline: boolean) => void;
   /** In a narrow window, the outline is a drawer over the document instead (whatever `showOutline`). */
   outlineDrawer?: { open: boolean; onClose: () => void };
   /** The shown document's highlights and bookmarks. */
@@ -514,6 +521,11 @@ type PluginList = NonNullable<MarkdownOptions["remarkPlugins"]>;
 const baseRemarkPlugins: PluginList = [remarkGfm, [remarkFrontmatter, ["yaml", "toml"]], remarkMath, remarkMathDollars];
 
 const NO_ATTACHMENTS: string[] = [];
+// The narrowest view the notes column is shown in: the narrowest text (560 px),
+// the column and the gap before it (340 px, --notes-column-room), and the
+// article's side padding (2 × 32 px)
+const NOTES_COLUMN_MIN_VIEW = 560 + 340 + 64;
+
 const NO_HIGHLIGHTS: readonly Highlight[] = [];
 const NO_BOOKMARKS: readonly Bookmark[] = [];
 
@@ -561,6 +573,8 @@ export default function MarkdownViewer({
   searchFocus = null,
   showOutline = false,
   inlineNotes = false,
+  notesBeside = false,
+  onNotesShownInline,
   outlineDrawer,
   highlights = NO_HIGHLIGHTS,
   bookmarks = NO_BOOKMARKS,
@@ -569,6 +583,22 @@ export default function MarkdownViewer({
   onLocatedChange,
 }: MarkdownViewerProps): React.ReactElement {
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // The notes column, when the view has room for it and the narrowest text
+  // beside it; else notes are shown inline (notes-column.md §4)
+  const [roomForColumn, setRoomForColumn] = useState(true);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!notesBeside || el === null) return;
+    const observer = new ResizeObserver(() => setRoomForColumn(el.clientWidth >= NOTES_COLUMN_MIN_VIEW));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [notesBeside]);
+  const notesColumn = notesBeside && roomForColumn;
+  const notesInline = inlineNotes || (notesBeside && !roomForColumn);
+  useEffect(() => {
+    onNotesShownInline?.(notesBeside && !roomForColumn);
+  }, [onNotesShownInline, notesBeside, roomForColumn]);
   const articleRef = useRef<HTMLElement>(null);
   // The shown document's listing, for its metadata header
   const currentDoc = documents.find((doc) => doc.id === (contentId ?? selectedId));
@@ -1130,7 +1160,7 @@ export default function MarkdownViewer({
           />
         )}
         <div
-          className={`${styles.viewerRoot} ${hasPinnedSummary(currentDoc, documentNote, changes, notFound) ? styles.withPinnedBar : ""}`}
+          className={`${styles.viewerRoot} ${hasPinnedSummary(currentDoc, documentNote, changes, notFound) ? styles.withPinnedBar : ""} ${notesColumn ? styles.withNotesColumn : ""}`}
           ref={scrollRef}
           tabIndex={-1}
         >
@@ -1220,7 +1250,8 @@ export default function MarkdownViewer({
               ready={ready}
               docKey={contentId}
               renderKey={content}
-              inlineNotes={inlineNotes}
+              inlineNotes={notesInline}
+              notesColumn={notesColumn}
               highlights={highlights}
               bookmarks={bookmarks}
               focus={markFocus !== null && markFocus.docId === contentId ? markFocus : null}

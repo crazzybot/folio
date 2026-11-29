@@ -10,7 +10,7 @@
 
 import type { NoteIconKind } from "./noteIcons";
 import { agentAsks, answeredBy, isPrivate, openOptions, optionsBefore, pickedOption, sendableNote } from "../../packages/core/src/reviewNotes";
-import { newsOf } from "./threads";
+import { latestMessage, newsOf, type LatestMessage } from "./threads";
 import type { DocumentMeta, DocumentNote, Highlight, NoteKind, NoteState, Round, SendDocument } from "./types";
 
 /** What the Marks view's state filter tells apart: the four states, and private marks. */
@@ -86,6 +86,12 @@ export function plainMarkdown(text: string): string {
 /** A highlight's note as shown in one line: the agent's Markdown as plain text, the user's as written. */
 export function noteText(h: Pick<Highlight, "note" | "kind" | "author">): string | null {
   return h.note !== null && agentNoteLabel(h) !== null ? plainMarkdown(h.note) : h.note;
+}
+
+/** A highlight's thread as a note in the text shows it: its latest message, as plain text when someone else wrote it. */
+export function latestShown(h: Pick<Highlight, "note" | "kind" | "author" | "replies" | "seen">, now?: Date): LatestMessage | null {
+  const latest = latestMessage(h, noteText(h) ?? "", now);
+  return latest !== null && latest.fromOthers ? { ...latest, text: plainMarkdown(latest.text) } : latest;
 }
 
 /** Where a highlight falls in the state filter. */

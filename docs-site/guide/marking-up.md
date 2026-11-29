@@ -23,6 +23,29 @@ by its title.
 To note a whole section (a paragraph, list item, table or code block), hover
 it and click the note button in the margin.
 
+### Where notes are shown
+
+Choose under **Notes** in the ◐ menu, or press `⌥⌘N` / `Ctrl+Alt+N` to go to
+the next one. In the desktop app, they're also under **View → Notes**.
+
+- **Beside** (the default): each note is a card in a column to the right of
+  the text, level with its passage. Cards that would overlap move down. Click
+  a card, or its highlight, to open the whole conversation in the card, with
+  everything the popover has: colour, edit, reply, send, resolve. `Esc` or a
+  click elsewhere closes it. A new note is written in a card there too. When the window is too narrow for the column,
+  notes are shown inline, and the menu says "Shown inline: widen the window".
+  Hiding the outline or the document list makes room.
+- **Inline**: each note is in the text, under its passage.
+- **Icons**: only an icon in the margin, which shows where the note is in the
+  review. Click it, or the highlight, to read the note. Printing in this mode
+  leaves the notes out; in the other two, they're printed under their
+  passages.
+
+A note with replies shows the latest message, with who wrote it and when.
+The line under it starts with the first message and says how many there are,
+such as "On “Why a folder…” · 4 messages", with **New** while some are
+unread.
+
 ### Where a note is in the review
 
 The bottom row of a note's popover says where the note is, with its icon:

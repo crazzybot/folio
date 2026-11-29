@@ -149,9 +149,10 @@ description.
   in that folder; when only other folders have new replies, it says so, such
   as "Claude Code replied to 2 notes in other folders", and a click shows all
   documents again. Opening a note marks its replies as read.
-- **Inline notes.** With notes shown in the text (`⌥⌘N` / `Ctrl+Alt+N`),
-  a note with replies has one line under it: how many, who wrote the latest
-  and when, and **New** if some are unread. Click it to read the thread.
+- **Notes beside the text or inline.** A note with replies shows the
+  latest message, who wrote it and when, and a line naming the first message
+  with how many there are, and **New** if some are unread. Click it to read
+  the whole thread. See [Where notes are shown](./marking-up#where-notes-are-shown).
 - **Rewritten passages.** When the agent rewrites the passage you noted,
   it can tell Folio which text replaced it. Folio then highlights the new
   text, and the note's popover shows the old one under **Before the edit**,

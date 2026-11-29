@@ -55,6 +55,23 @@
   text-align: center;
 }
 
+/* An option with a line under it saying what it does: "Inline on narrow windows" */
+.labelWithHint {
+  display: flex;
+  flex-direction: column;
+}
+
+.hint {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.item:hover .hint,
+.item:focus-visible .hint {
+  color: inherit;
+  opacity: 0.8;
+}
+
 .separator {
   height: 1px;
   margin: var(--space-1) 0;

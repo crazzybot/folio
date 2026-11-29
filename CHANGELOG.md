@@ -8,8 +8,21 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Added
+
+- Notes can be shown beside the text: each note is a card in a column to
+  the right of the document, level with its passage. Click a card to open
+  the whole conversation in it, with everything the popover has; a new note
+  is written in a card too. Choose **Beside**, **Inline** or **Icons** under
+  **Notes** in the ◐ menu, or press `⌥⌘N` / `Ctrl+Alt+N` to go to the next
+  one. **Beside** is the default, and shows notes inline when the window is
+  too narrow for the column. **Icons** is what **In margin** was.
+
 ### Changed
 
+- A note with replies, inline or in a card, shows the latest message rather
+  than your first one, with a line naming the first message and how many
+  there are.
 - Note icons are bigger and bolder, so a note's state can be told at a
   glance. A question waiting on your answer is a solid blue bubble with a
   **?**, the strongest icon on the page. A note you haven't sent is solid

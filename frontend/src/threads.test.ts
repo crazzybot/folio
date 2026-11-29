@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canReply, newReplies, newsOf, repliedNotes, repliesParts, repliesSummary, replyTime, threadSummary } from "./threads";
+import { canReply, newReplies, newsOf, repliedNotes, repliesParts, repliesSummary, latestMessage, replyTime, threadSummary } from "./threads";
 import type { NoteKind, Reply, Thread } from "./types";
 
 const claude = (text: string, at: string): Reply => ({ id: text, author: { kind: "agent", name: "Claude Code" }, text, at });
@@ -114,5 +114,30 @@ describe("threadSummary", () => {
     const summary = threadSummary(thread, now);
     expect(summary?.text).toBe(`2 replies · latest from You, ${clock("2026-11-12T10:05:00Z")}`);
     expect(summary?.fresh).toBe(0);
+  });
+});
+
+describe("latestMessage", () => {
+  const now = new Date("2026-11-12T10:30:00Z");
+  const clock = (at: string) => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(at));
+
+  it("is null without replies: the note itself is shown", () => {
+    expect(latestMessage({}, "Why?", now)).toBeNull();
+  });
+
+  it("is the latest reply, whoever wrote it, with the first message and the count under it", () => {
+    const thread: Thread = { replies: [claude("Because.", "2026-11-12T10:00:00Z"), mine("Fine, thanks.", "2026-11-12T10:05:00Z")] };
+    const latest = latestMessage(thread, "Why not a single events table?", now);
+    expect(latest?.by).toBe(`You · ${clock("2026-11-12T10:05:00Z")}`);
+    expect(latest?.text).toBe("Fine, thanks.");
+    expect(latest?.fromOthers).toBe(false);
+    expect(latest?.summary).toBe("On “Why not a single events table?” · 3 messages");
+    expect(latest?.fresh).toBe(1);
+  });
+
+  it("quotes the first line of a long first message, cut short", () => {
+    const first = "Explain the trade-off between one table per aggregate and a single table\nMore.";
+    const latest = latestMessage({ replies: [claude("a", "2026-11-12T10:00:00Z")] }, first, now);
+    expect(latest?.summary).toBe("On “Explain the trade-off between one table…” · 2 messages");
   });
 });

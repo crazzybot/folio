@@ -15,6 +15,8 @@ interface DisplayMenuProps {
   docStyle: DocStyle["id"];
   onDocStyleChange: (id: DocStyle["id"]) => void;
   notePlace: NotePlace["id"];
+  /** Beside is chosen, but the window is too narrow for the column. */
+  notesShownInline?: boolean;
   onNotePlaceChange: (id: NotePlace["id"]) => void;
   /** Class for the trigger button, so it matches the header's other icon buttons. */
   buttonClassName?: string | undefined;
@@ -36,6 +38,7 @@ export default function DisplayMenu({
   docStyle,
   onDocStyleChange,
   notePlace,
+  notesShownInline = false,
   onNotePlaceChange,
   buttonClassName,
 }: DisplayMenuProps): React.ReactElement {
@@ -110,7 +113,7 @@ export default function DisplayMenu({
     }
   }
 
-  function option<T extends string>(id: T, label: string, checked: boolean, onPick: (id: T) => void) {
+  function option<T extends string>(id: T, label: string, checked: boolean, onPick: (id: T) => void, hint: string | null = null) {
     return (
       <button
         key={id}
@@ -127,7 +130,14 @@ export default function DisplayMenu({
         <span className={styles.check} aria-hidden="true">
           {checked ? "✓" : ""}
         </span>
-        {label}
+        {hint === null ? (
+          label
+        ) : (
+          <span className={styles.labelWithHint}>
+            {label}
+            <span className={styles.hint}>{hint}</span>
+          </span>
+        )}
       </button>
     );
   }
@@ -187,7 +197,9 @@ export default function DisplayMenu({
             <div id={`${menuId}-notes`} className={styles.heading}>
               Notes
             </div>
-            {NOTE_PLACES.map((n) => option(n.id, n.label, n.id === notePlace, onNotePlaceChange))}
+            {NOTE_PLACES.map((n) =>
+              option(n.id, n.label, n.id === notePlace, onNotePlaceChange, n.id === "beside" && notesShownInline ? "Shown inline: widen the window" : n.hint),
+            )}
           </div>
         </div>
       )}

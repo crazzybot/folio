@@ -26,7 +26,7 @@
 |---|---|---|
 | Highlight in the last colour | `⇧⌘H` | `Ctrl+Shift+H` |
 | Bookmark the document | `⌘D` | `Ctrl+D` |
-| Toggle inline notes | `⌥⌘N` | `Ctrl+Alt+N` |
+| Next way of showing notes: Inline, Beside, Icons | `⌥⌘N` | `Ctrl+Alt+N` |
 | Copy review notes | `⇧⌘C` | `Ctrl+Shift+C` |
 | Save a note, reply or answer | `⌘↩` | `Ctrl+Enter` |
 | Send a note, reply or answer, with an agent Live | `⇧⌘↩` | `Ctrl+Shift+Enter` |
