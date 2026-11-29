@@ -33,6 +33,13 @@ turns them into the next release's section.
   **Send**, and **Save** and **Send** are hidden under an answered thread
   until there's something to save or send.
 
+### Fixed
+
+- The **Marks** view hides resolved notes on a whole document unless
+  **Resolved** is picked, as it does a highlight's. A resolved status change
+  stayed listed once the document had the new status. So did a resolved
+  note you kept to yourself.
+
 ## [0.13.0] — 2026-11-28
 
 ### Added
