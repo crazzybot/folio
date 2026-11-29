@@ -28,7 +28,14 @@
   cursor: grabbing;
 }
 
-/* Close, at the heading's end: saves what changed, as a click elsewhere does */
+/* Remove and Close, at the heading's end */
+.headingActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Close saves what changed, as a click elsewhere does */
 .closeBtn {
   width: 22px;
   height: 22px;

@@ -203,11 +203,31 @@ export default function DocumentNoteEditor({
     >
       <div className={`${styles.heading} ${drag.dragging ? styles.headingDragging : ""}`} onPointerDown={drag.onPointerDown}>
         Note on this document
-        <button type="button" className={styles.closeBtn} onClick={save} aria-label="Close" title="Close: what you changed is saved">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
-            <path d="M4 4l8 8M12 4l-8 8" strokeWidth="1.3" />
-          </svg>
-        </button>
+        <span className={styles.headingActions}>
+          {/* As a highlight's popover: removing the whole note sits apart from Save and Send */}
+          {note !== undefined && (
+            <button
+              type="button"
+              className={styles.closeBtn}
+              onClick={() => {
+                onRemove();
+                onClose();
+              }}
+              aria-label="Remove note"
+              title="Remove note"
+            >
+              {/* A bin */}
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.5 6.5v5M9.5 6.5v5" />
+              </svg>
+            </button>
+          )}
+          <button type="button" className={styles.closeBtn} onClick={save} aria-label="Close" title="Close: what you changed is saved">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M4 4l8 8M12 4l-8 8" strokeWidth="1.3" />
+            </svg>
+          </button>
+        </span>
       </div>
 
       <label className={styles.label} htmlFor={`${id}-status`}>
@@ -304,21 +324,11 @@ export default function DocumentNoteEditor({
         </div>
       )}
 
-      {!replying && (
+      {/* As a highlight's note: Save and Send while the comment can be written, or
+          there's a change to save or a note to send; not under an answered thread */}
+      {!replying && (!answered || changed || (canSend && unsent)) && (
         <div className={styles.actions}>
           <span className={styles.hint}>{canSend ? `${SEND_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`} · Esc to cancel</span>
-          {note !== undefined && (
-            <button
-              type="button"
-              className={styles.secondaryBtn}
-              onClick={() => {
-                onRemove();
-                onClose();
-              }}
-            >
-              Remove
-            </button>
-          )}
           {/* With an agent in the loop, Send is the main action: Save keeps the note for the next round, and closes */}
           <button
             type="button"
