@@ -232,10 +232,8 @@ runs, layout included:
 
 ## Later
 
-- **A notes column** beside the text on wide windows, Google Docs style
-  ([marks.md](marks.md) lists margin notes as not in the first version): the text never
-  reflows and notes sit level with their passages, at the cost of laying
-  out notes that collide. A third option, **Beside**, falling back to
-  inline when the window is narrow.
+- **A notes column** beside the text on wide windows: done, as
+  [notes-column.md](notes-column.md), which also made inline notes show a
+  thread's latest message.
 - Inline notes shown only for a state (say, only unsent and addressed)
   while working through a round.

@@ -43,12 +43,21 @@ describe("placeInlineNotes", () => {
     expect(notesText(root)).toEqual(["on two"]);
   });
 
-  it("adds a line for the note's replies, marked new when some are, outside the text", () => {
+  it("shows a thread's latest message in place of the note, with a line naming the first, outside the text", () => {
     const root = article("<p>One two.</p><p>Three four.</p>");
-    const summary = (fresh: number) => ({ text: "2 replies · latest from Claude Code, 10:02", title: "", fresh });
-    placeInlineNotes(root, [{ ...noteOn(root, "two"), replies: summary(1) }, { ...noteOn(root, "four"), replies: summary(0) }]);
-    const lines = [...root.querySelectorAll(".folio-inline-note-replies")];
-    expect(lines.map((l) => l.textContent)).toEqual(["↳ 2 replies · latest from Claude Code, 10:02 New", "↳ 2 replies · latest from Claude Code, 10:02"]);
+    const latest = (fresh: number) => ({
+      by: "Claude Code · 10:02",
+      text: "Because replays are faster.",
+      fromOthers: true,
+      summary: "On “on two” · 2 messages",
+      title: "",
+      fresh,
+    });
+    placeInlineNotes(root, [{ ...noteOn(root, "two"), latest: latest(1) }, { ...noteOn(root, "four"), latest: latest(0) }]);
+    expect(notesText(root)).toEqual([
+      "Claude Code · 10:02Because replays are faster.↳ On “on two” · 2 messages New",
+      "Claude Code · 10:02Because replays are faster.↳ On “on two” · 2 messages",
+    ]);
     expect(buildTextModel(root).text).toBe(buildTextModel(article("<p>One two.</p><p>Three four.</p>")).text);
   });
 

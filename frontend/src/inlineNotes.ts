@@ -2,9 +2,10 @@
  * inlineNotes.ts — Notes shown in the text, under the passage they're about
  * (docs/design/inline-notes.md): after the smallest block holding the passage's
  * end, numbered in the order of their passages when a block has several,
- * and in a row of their own under a table row. A note with replies has a
- * line under it saying how many and the latest's author and time; the
- * thread itself is in the popover. Hovering links a note to its
+ * and in a row of their own under a table row. A note with replies shows
+ * the thread's latest message instead, with a line naming the first and
+ * how many there are (docs/design/notes-column.md §1); the thread itself
+ * is in the popover. Hovering links a note to its
  * highlight (MarksLayer); nothing is put inside the text itself.
  *
  * Unlike highlights, this adds to the DOM React rendered, but only beside
@@ -20,7 +21,7 @@
 
 import { NOTE_ICON_LABELS, noteIconMarkup } from "./noteIcons";
 import type { NoteIconKind } from "./noteIcons";
-import type { ThreadSummary } from "./threads";
+import type { LatestMessage } from "./threads";
 
 export interface InlineNote {
   id: string;
@@ -33,8 +34,8 @@ export interface InlineNote {
   by?: string | null;
   /** Its place in the review loop, shown as the margin icon is (noteIcons.ts). */
   icon?: NoteIconKind;
-  /** Its replies in one line, under the note; the whole thread is in the popover. */
-  replies?: ThreadSummary | null;
+  /** With replies: the latest message, shown in place of the note; the whole thread is in the popover. */
+  latest?: LatestMessage | null;
 }
 
 /** Blocks a note goes after; where they nest, the innermost one holding the passage's end. */
@@ -95,7 +96,7 @@ function shownText(cell: Element | undefined): string {
 }
 
 /** The label for a note on a table cell: its column's header, and its row's first cell when outside the row. */
-function cellLabel(range: Range, withRow: boolean): string {
+export function cellLabel(range: Range, withRow: boolean): string {
   const node = range.endContainer;
   const cell = (node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement)?.closest("td, th");
   const row = cell?.closest("tr");
@@ -152,22 +153,29 @@ export function placeInlineNotes(article: HTMLElement, notes: readonly InlineNot
         label.textContent = `${where}: `;
         item.append(label);
       }
-      if (note.by) {
+      if (note.latest) {
+        // The latest message, its author and time on the line with the icon;
+        // the note it answers is named in the line under it
         const by = skipped("strong", "folio-inline-note-by");
-        by.textContent = `${note.by}: `;
-        item.append(by);
-      }
-      item.append(note.note);
-      if (note.replies) {
-        const replies = skipped("div", "folio-inline-note-replies");
-        replies.title = note.replies.title;
-        replies.append(`↳ ${note.replies.text}`);
-        if (note.replies.fresh > 0) {
+        by.textContent = note.latest.by;
+        const text = skipped("div", "folio-inline-note-latest");
+        text.textContent = note.latest.text;
+        const summary = skipped("div", "folio-inline-note-replies");
+        summary.title = note.latest.title;
+        summary.append(`↳ ${note.latest.summary}`);
+        if (note.latest.fresh > 0) {
           const fresh = skipped("span", "folio-inline-note-new");
           fresh.textContent = "New";
-          replies.append(" ", fresh);
+          summary.append(" ", fresh);
         }
-        item.append(replies);
+        item.append(by, text, summary);
+      } else {
+        if (note.by) {
+          const by = skipped("strong", "folio-inline-note-by");
+          by.textContent = `${note.by}: `;
+          item.append(by);
+        }
+        item.append(note.note);
       }
       list.append(item);
     });

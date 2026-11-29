@@ -23,6 +23,7 @@ import {
   useDocStyle,
   useFontSize,
   useGroupByFolder,
+  nextNotePlace,
   useNotePlace,
   useOutlineVisible,
   useReadingWidth,
@@ -303,6 +304,8 @@ function AppInner(): React.ReactElement {
   useCustomCss();
   const [showOutline, setShowOutline] = useOutlineVisible();
   const [notePlace, setNotePlace] = useNotePlace();
+  // Beside chosen, but the view too narrow for the column: notes are shown inline
+  const [notesShownInline, setNotesShownInline] = useState(false);
   const [groupByFolder, setGroupByFolder] = useGroupByFolder();
   const [searchDocumentText, setSearchDocumentText] = useSearchDocumentText();
   const reviewIntro = useReviewIntro();
@@ -894,9 +897,10 @@ function AppInner(): React.ReactElement {
     };
   }, [copyReviewNotes]);
 
-  // ⌥⌘N / Ctrl+Alt+N (or View → Toggle Inline Notes): notes in the margin or in the text
+  // ⌥⌘N / Ctrl+Alt+N (or View → Notes): the next of Inline, Beside and Icons,
+  // or the one picked in the desktop menu
   useEffect(() => {
-    const toggle = () => setNotePlace(notePlace.id === "inline" ? "margin" : "inline");
+    const toggle = () => setNotePlace(nextNotePlace(notePlace.id));
     function onKeyDown(e: KeyboardEvent) {
       // By code: on macOS ⌥N types a dead key
       if ((e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && e.code === "KeyN") {
@@ -907,6 +911,9 @@ function AppInner(): React.ReactElement {
     window.addEventListener("keydown", onKeyDown);
     const unsubscribe = window.markdownApi?.onFindCommand((command) => {
       if (command === "inline-notes") toggle();
+      else if (command === "notes-inline") setNotePlace("inline");
+      else if (command === "notes-beside") setNotePlace("beside");
+      else if (command === "notes-icons") setNotePlace("icons");
     });
     return () => {
       window.removeEventListener("keydown", onKeyDown);
@@ -1277,6 +1284,7 @@ function AppInner(): React.ReactElement {
               docStyle={docStyle.id}
               onDocStyleChange={setDocStyle}
               notePlace={notePlace.id}
+              notesShownInline={notesShownInline}
               onNotePlaceChange={setNotePlace}
               buttonClassName={styles.iconBtn}
             />
@@ -1341,6 +1349,8 @@ function AppInner(): React.ReactElement {
             searchFocus={searchFocus}
             showOutline={showOutline}
             inlineNotes={notePlace.id === "inline"}
+            notesBeside={notePlace.id === "beside"}
+            onNotesShownInline={setNotesShownInline}
             {...(outlineAsDrawer ? { outlineDrawer: { open: drawer === "outline", onClose: closeDrawer } } : {})}
             {...(shownMarks === undefined ? {} : { highlights: shownMarks.highlights, bookmarks: shownMarks.bookmarks })}
             {...(markHandlers === undefined ? {} : { markHandlers })}

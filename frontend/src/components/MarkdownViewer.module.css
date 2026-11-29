@@ -80,9 +80,12 @@
 .article {
   width: 100%;
   /* Width and font size come from the display options menu (readerPrefs.ts) */
-  max-width: var(--reading-width, 880px);
   margin: 0 auto;
   padding: var(--space-6) var(--space-8) var(--space-8);
+  /* Room on the right for the notes column (.withNotesColumn): the text and
+     the column are centred together. With Full width, max-width is none */
+  max-width: calc(var(--reading-width, 880px) + var(--notes-column-room, 0px));
+  padding-right: calc(var(--space-8) + var(--notes-column-room, 0px));
   font-size: var(--reading-font-size, var(--text-content));
   line-height: 1.6;
   color: var(--color-text);
@@ -411,4 +414,12 @@
     white-space: pre-wrap;
     word-break: break-word;
   }
+}
+
+/* The notes column beside the text (docs/design/notes-column.md): 300 px, and
+   40 px from the text, which leaves the note button beside a block its room.
+   The article, header and properties make room for it on their right */
+.withNotesColumn {
+  --notes-column-width: 300px;
+  --notes-column-room: 340px;
 }

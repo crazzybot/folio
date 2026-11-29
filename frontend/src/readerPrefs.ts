@@ -36,10 +36,15 @@ export const DOC_STYLES = [
   { id: "compact", label: "Compact", value: "compact" },
 ] as const;
 
-/** Where notes are shown: as icons in the margin, or in the text under their passage (docs/design/inline-notes.md). */
+/**
+ * Where notes are shown (docs/design/notes-column.md): in the text under
+ * their passage, in a column beside the text (inline when the window is too
+ * narrow for it, which the hint says before it happens), or as icons only.
+ */
 export const NOTE_PLACES = [
-  { id: "margin", label: "In margin" },
-  { id: "inline", label: "Inline" },
+  { id: "inline", label: "Inline", hint: null },
+  { id: "beside", label: "Beside", hint: "Inline on narrow windows" },
+  { id: "icons", label: "Icons", hint: null },
 ] as const;
 
 export type ReadingWidth = (typeof READING_WIDTHS)[number];
@@ -56,10 +61,13 @@ function useStoredOption<T extends Option>(
   options: readonly T[],
   storageKey: string,
   fallback: T,
+  /** Ids an earlier version stored, and the option each now is. */
+  renamed: Readonly<Record<string, T["id"]>> = {},
 ): [T, (id: T["id"]) => void] {
   const [current, setCurrent] = useState<T>(() => {
     const saved = getItem(storageKey);
-    return options.find((o) => o.id === saved) ?? fallback;
+    const id = saved === null ? null : (renamed[saved] ?? saved);
+    return options.find((o) => o.id === id) ?? fallback;
   });
 
   const choose = useCallback(
@@ -200,9 +208,20 @@ export function useReadingWidth(): [ReadingWidth, (id: ReadingWidth["id"]) => vo
   return useStoredOption<ReadingWidth>(READING_WIDTHS, "folio.readingWidth", READING_WIDTHS[1]);
 }
 
-/** Where notes are shown (display options menu, ⌥⌘N). */
+/**
+ * Where notes are shown (display options menu, ⌥⌘N): beside the text by
+ * default. "In margin" showed only the icons, which is **Icons** now.
+ */
 export function useNotePlace(): [NotePlace, (id: NotePlace["id"]) => void] {
-  return useStoredOption<NotePlace>(NOTE_PLACES, "folio.notePlace", NOTE_PLACES[1]);
+  return useStoredOption<NotePlace>(NOTE_PLACES, "folio.notePlace", NOTE_PLACES[1], NOTE_PLACE_RENAMED);
+}
+
+const NOTE_PLACE_RENAMED = { margin: "icons" } as const;
+
+/** The mode after `id`, for ⌥⌘N: Inline, Beside, Icons, and round again. */
+export function nextNotePlace(id: NotePlace["id"]): NotePlace["id"] {
+  const at = NOTE_PLACES.findIndex((n) => n.id === id);
+  return (NOTE_PLACES[(at + 1) % NOTE_PLACES.length] ?? NOTE_PLACES[0]).id;
 }
 
 export function useDocStyle(): [DocStyle, (id: DocStyle["id"]) => void] {

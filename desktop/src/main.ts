@@ -1568,15 +1568,26 @@ function buildMenu(): Menu {
         },
         { label: "Edit Custom CSS…", click: withWindow(editCustomCss) },
         { type: "separator" },
-        // The page keeps the setting and handles the key, as for the Edit menu's commands
+        // Where notes are shown (docs/design/notes-column.md). The page keeps
+        // the setting and handles the key, as for the Edit menu's commands; so
+        // these aren't radio items, which would need the page's choice here
         {
-          label: "Toggle Inline Notes",
-          accelerator: "Alt+CmdOrCtrl+N",
-          registerAccelerator: false,
-          click: withWindow((win) => win.webContents.send("find:command", "inline-notes")),
+          label: "Notes",
+          submenu: [
+            { label: "Inline", click: withWindow((win) => win.webContents.send("find:command", "notes-inline")) },
+            { label: "Beside", click: withWindow((win) => win.webContents.send("find:command", "notes-beside")) },
+            { label: "Icons", click: withWindow((win) => win.webContents.send("find:command", "notes-icons")) },
+            { type: "separator" },
+            {
+              label: "Next Notes Mode",
+              accelerator: "Alt+CmdOrCtrl+N",
+              registerAccelerator: false,
+              click: withWindow((win) => win.webContents.send("find:command", "inline-notes")),
+            },
+          ],
         },
         // The page decides, to start a new session in its focused folder. Not
-        // registerAccelerator: false, as for Inline Notes: the key must work
+        // registerAccelerator: false, as for the notes modes: the key must work
         // from the terminal too, which isn't the page
         {
           label: "Toggle Agent Panel",
