@@ -308,179 +308,237 @@ export default function MarksPanel({
       )}
 
       {/* ── Filter, and Copy review notes on what it shows ── */}
-      <div className={`${listStyles.searchWrapper} ${styles.filterRow}`}>
-        <label htmlFor={filterId} className={listStyles.srOnly}>
-          Filter marks
-        </label>
-        <div className={listStyles.searchInputWrapper}>
-          <svg className={listStyles.searchIcon} width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-            <circle cx="6.5" cy="6.5" r="5" stroke="currentColor" strokeWidth="1.5" fill="none" />
-            <line x1="10.5" y1="10.5" x2="14.5" y2="14.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
-          <input
-            id={filterId}
-            ref={inputRef}
-            type="search"
-            className={listStyles.searchInput}
-            placeholder="Filter marks…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowDown" && tabStop !== undefined) {
-                e.preventDefault();
-                focusRow(tabStop);
+      <div className={listStyles.searchWrapper}>
+        <div className={styles.filterRow}>
+          <label htmlFor={filterId} className={listStyles.srOnly}>
+            Filter marks
+          </label>
+          <div className={listStyles.searchInputWrapper}>
+            <svg className={listStyles.searchIcon} width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <circle cx="6.5" cy="6.5" r="5" stroke="currentColor" strokeWidth="1.5" fill="none" />
+              <line x1="10.5" y1="10.5" x2="14.5" y2="14.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            <input
+              id={filterId}
+              ref={inputRef}
+              type="search"
+              className={listStyles.searchInput}
+              placeholder="Filter marks…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown" && tabStop !== undefined) {
+                  e.preventDefault();
+                  focusRow(tabStop);
+                }
+              }}
+            />
+            {query && (
+              <button type="button" className={listStyles.clearBtn} onClick={() => setQuery("")} aria-label="Clear filter">
+                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
+                  <line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                  <line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+              </button>
+            )}
+          </div>
+          <FilterMenu
+            sections={[
+              {
+                id: "scope",
+                heading: "Scope",
+                options: [
+                  {
+                    value: "open",
+                    label: "Only the open document",
+                    icon: <DocumentIcon />,
+                    count: openCount,
+                    checked: openOnly,
+                  },
+                ],
+              },
+              {
+                id: "kind",
+                heading: "Show",
+                options: [
+                  { value: "bookmarks", label: "Bookmarks", icon: <BookmarkIcon filled />, count: kindCounts.bookmarks },
+                  { value: "highlights", label: "Highlights and notes", icon: <HighlightIcon />, count: kindCounts.highlights },
+                ].map((o) => ({ ...o, checked: kinds.has(o.value === "bookmarks" ? "bookmarks" : "highlights") })),
+              },
+              // Only while highlights and notes show: states don't apply to bookmarks
+              ...(statesApply(kinds)
+                ? [
+                    {
+                      id: "state",
+                      heading: "State",
+                      options: STATE_FILTERS.map(({ value, label }) => ({
+                        value,
+                        label,
+                        icon: <NoteStateIcon kind={value} size={14} />,
+                        count: stateCounts.get(value) ?? 0,
+                        checked: picked.has(value),
+                      })),
+                    },
+                  ]
+                : []),
+              // Only when the agent has written notes, or the filter is on
+              ...(statesApply(kinds) && (kindCounts.agent > 0 || from.size > 0)
+                ? [
+                    {
+                      id: "from",
+                      heading: "From",
+                      options: [
+                        { value: "you", label: "You", icon: <NoteStateIcon kind="open" size={14} />, count: kindCounts.you, checked: from.has("you") },
+                        {
+                          value: "agent",
+                          label: "The agent",
+                          icon: <NoteStateIcon kind="answered" size={14} />,
+                          count: kindCounts.agent,
+                          checked: from.has("agent"),
+                        },
+                      ],
+                    },
+                  ]
+                : []),
+              // Only when a note needs the user, or the filter is on
+              ...(statesApply(kinds) && (kindCounts.waiting > 0 || waitingOnly)
+                ? [
+                    {
+                      id: "waiting",
+                      heading: "Your turn",
+                      options: [
+                        {
+                          value: "waiting",
+                          label: "Needs your attention",
+                          icon: <NoteStateIcon kind="answered" size={14} />,
+                          count: kindCounts.waiting,
+                          checked: waitingOnly,
+                        },
+                      ],
+                    },
+                  ]
+                : []),
+            ]}
+            active={(openOnly ? 1 : 0) + from.size + (waitingOnly ? 1 : 0) + kinds.size + picked.size}
+            onToggle={(section, value) => {
+              if (section === "scope") {
+                setOpenOnly(!openOnly);
+                return;
               }
+              if (section === "from") {
+                const who = value === "you" || value === "agent" ? value : null;
+                if (who === null) return;
+                const next = new Set(from);
+                if (next.has(who)) next.delete(who);
+                else next.add(who);
+                setFrom(next);
+                return;
+              }
+              if (section === "waiting") {
+                setWaitingOnly(!waitingOnly);
+                return;
+              }
+              if (section === "kind") {
+                const kind = value === "bookmarks" || value === "highlights" ? value : null;
+                if (kind === null) return;
+                const next = new Set(kinds);
+                if (next.has(kind)) next.delete(kind);
+                else next.add(kind);
+                setKinds(next);
+                if (!statesApply(next)) {
+                  setPicked(new Set());
+                  setFrom(new Set());
+                  setWaitingOnly(false);
+                }
+                return;
+              }
+              const state = STATE_FILTERS.find((s) => s.value === value)?.value;
+              if (state === undefined) return;
+              const next = new Set(picked);
+              if (next.has(state)) next.delete(state);
+              else next.add(state);
+              setPicked(next);
             }}
+            onClear={() => {
+              setOpenOnly(false);
+              setFrom(new Set());
+              setWaitingOnly(false);
+              setKinds(new Set());
+              setPicked(new Set());
+            }}
+            label="Filter marks"
+            note={picked.size === 0 && statesApply(kinds) ? "Resolved: hidden unless picked" : undefined}
+            buttonClassName={listStyles.toolBtn}
+            activeClassName={listStyles.toolBtnOn}
+            badgeClassName={listStyles.filterBadge}
           />
-          {query && (
-            <button type="button" className={listStyles.clearBtn} onClick={() => setQuery("")} aria-label="Clear filter">
-              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
-                <line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
-            </button>
-          )}
+          <button
+            type="button"
+            className={styles.copyAll}
+            onClick={() => onCopyNotes([...copyable.values()])}
+            disabled={copyable.size === 0}
+            aria-label="Send review notes on the notes shown"
+            title="Send review notes on the notes shown"
+          >
+            <ReviewNotesIcon size={14} />
+          </button>
         </div>
-        <FilterMenu
-          sections={[
-            {
-              id: "scope",
-              heading: "Scope",
-              options: [
-                {
-                  value: "open",
-                  label: "Only the open document",
-                  icon: <DocumentIcon />,
-                  count: openCount,
-                  checked: openOnly,
-                },
-              ],
-            },
-            {
-              id: "kind",
-              heading: "Show",
-              options: [
-                { value: "bookmarks", label: "Bookmarks", icon: <BookmarkIcon filled />, count: kindCounts.bookmarks },
-                { value: "highlights", label: "Highlights and notes", icon: <HighlightIcon />, count: kindCounts.highlights },
-              ].map((o) => ({ ...o, checked: kinds.has(o.value === "bookmarks" ? "bookmarks" : "highlights") })),
-            },
-            // Only while highlights and notes show: states don't apply to bookmarks
-            ...(statesApply(kinds)
-              ? [
-                  {
-                    id: "state",
-                    heading: "State",
-                    options: STATE_FILTERS.map(({ value, label }) => ({
-                      value,
-                      label,
-                      icon: <NoteStateIcon kind={value} size={14} />,
-                      count: stateCounts.get(value) ?? 0,
-                      checked: picked.has(value),
-                    })),
-                  },
-                ]
-              : []),
-            // Only when the agent has written notes, or the filter is on
-            ...(statesApply(kinds) && (kindCounts.agent > 0 || from.size > 0)
-              ? [
-                  {
-                    id: "from",
-                    heading: "From",
-                    options: [
-                      { value: "you", label: "You", icon: <NoteStateIcon kind="open" size={14} />, count: kindCounts.you, checked: from.has("you") },
-                      {
-                        value: "agent",
-                        label: "The agent",
-                        icon: <NoteStateIcon kind="answered" size={14} />,
-                        count: kindCounts.agent,
-                        checked: from.has("agent"),
-                      },
-                    ],
-                  },
-                ]
-              : []),
-            // Only when a note needs the user, or the filter is on
-            ...(statesApply(kinds) && (kindCounts.waiting > 0 || waitingOnly)
-              ? [
-                  {
-                    id: "waiting",
-                    heading: "Your turn",
-                    options: [
-                      {
-                        value: "waiting",
-                        label: "Needs your attention",
-                        icon: <NoteStateIcon kind="answered" size={14} />,
-                        count: kindCounts.waiting,
-                        checked: waitingOnly,
-                      },
-                    ],
-                  },
-                ]
-              : []),
-          ]}
-          active={(openOnly ? 1 : 0) + from.size + (waitingOnly ? 1 : 0) + kinds.size + picked.size}
-          onToggle={(section, value) => {
-            if (section === "scope") {
-              setOpenOnly(!openOnly);
-              return;
-            }
-            if (section === "from") {
-              const who = value === "you" || value === "agent" ? value : null;
-              if (who === null) return;
-              const next = new Set(from);
-              if (next.has(who)) next.delete(who);
-              else next.add(who);
-              setFrom(next);
-              return;
-            }
-            if (section === "waiting") {
-              setWaitingOnly(!waitingOnly);
-              return;
-            }
-            if (section === "kind") {
-              const kind = value === "bookmarks" || value === "highlights" ? value : null;
-              if (kind === null) return;
-              const next = new Set(kinds);
-              if (next.has(kind)) next.delete(kind);
-              else next.add(kind);
-              setKinds(next);
-              if (!statesApply(next)) {
+        {/* The filters picked, each removable (the open document has its bar above) */}
+        {kinds.size + picked.size + from.size + (waitingOnly ? 1 : 0) > 0 && (
+          <div className={listStyles.filterChips} role="group" aria-label="Filters">
+            {KIND_CHIPS.filter((k) => kinds.has(k.value)).map(({ value, label, icon }) => (
+              <FilterChip
+                key={`k:${value}`}
+                label={label}
+                icon={icon}
+                onRemove={() => {
+                  const next = new Set(kinds);
+                  next.delete(value);
+                  setKinds(next);
+                }}
+              />
+            ))}
+            {STATE_FILTERS.filter((s) => picked.has(s.value)).map(({ value, label }) => (
+              <FilterChip
+                key={`s:${value}`}
+                label={label}
+                icon={<NoteStateIcon kind={value} size={12} />}
+                onRemove={() => {
+                  const next = new Set(picked);
+                  next.delete(value);
+                  setPicked(next);
+                }}
+              />
+            ))}
+            {FROM_CHIPS.filter((f) => from.has(f.value)).map(({ value, label, icon }) => (
+              <FilterChip
+                key={`f:${value}`}
+                label={label}
+                icon={icon}
+                onRemove={() => {
+                  const next = new Set(from);
+                  next.delete(value);
+                  setFrom(next);
+                }}
+              />
+            ))}
+            {waitingOnly && (
+              <FilterChip label="Needs your attention" icon={<NoteStateIcon kind="answered" size={12} />} onRemove={() => setWaitingOnly(false)} />
+            )}
+            <button
+              type="button"
+              className={`${listStyles.linkBtn} ${listStyles.chipsClear}`}
+              onClick={() => {
+                setKinds(new Set());
                 setPicked(new Set());
                 setFrom(new Set());
                 setWaitingOnly(false);
-              }
-              return;
-            }
-            const state = STATE_FILTERS.find((s) => s.value === value)?.value;
-            if (state === undefined) return;
-            const next = new Set(picked);
-            if (next.has(state)) next.delete(state);
-            else next.add(state);
-            setPicked(next);
-          }}
-          onClear={() => {
-            setOpenOnly(false);
-            setFrom(new Set());
-            setWaitingOnly(false);
-            setKinds(new Set());
-            setPicked(new Set());
-          }}
-          label="Filter marks"
-          note={picked.size === 0 && statesApply(kinds) ? "Resolved: hidden unless picked" : undefined}
-          buttonClassName={listStyles.toolBtn}
-          activeClassName={listStyles.toolBtnOn}
-          badgeClassName={listStyles.filterBadge}
-        />
-        <button
-          type="button"
-          className={styles.copyAll}
-          onClick={() => onCopyNotes([...copyable.values()])}
-          disabled={copyable.size === 0}
-          aria-label="Send review notes on the notes shown"
-          title="Send review notes on the notes shown"
-        >
-          <ReviewNotesIcon size={14} />
-        </button>
+              }}
+            >
+              Clear
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ── Marks ── */}
@@ -811,6 +869,31 @@ function MarkRowItem({
 function NewReplies({ count }: { count: number }): React.ReactElement | null {
   if (count === 0) return null;
   return <span className={styles.newReplies}>{count === 1 ? "New reply" : `${count} new replies`}</span>;
+}
+
+/** The Show section's options, as chips. */
+const KIND_CHIPS: readonly { value: MarkKind; label: string; icon: React.ReactNode }[] = [
+  { value: "bookmarks", label: "Bookmarks", icon: <BookmarkIcon filled /> },
+  { value: "highlights", label: "Highlights and notes", icon: <HighlightIcon /> },
+];
+
+/** The From section's options, as chips. */
+const FROM_CHIPS: readonly { value: MarkFrom; label: string; icon: React.ReactNode }[] = [
+  { value: "you", label: "You", icon: <NoteStateIcon kind="open" size={12} /> },
+  { value: "agent", label: "The agent", icon: <NoteStateIcon kind="answered" size={12} /> },
+];
+
+/** A filter picked, under the filter box: its label, and × to remove it. */
+function FilterChip({ label, icon, onRemove }: { label: string; icon: React.ReactNode; onRemove: () => void }): React.ReactElement {
+  return (
+    <button type="button" className={listStyles.chip} onClick={onRemove} aria-label={`Remove filter: ${label}`} title="Remove filter">
+      <span className={styles.chipIcon}>{icon}</span>
+      {label}
+      <span className={listStyles.chipRemove} aria-hidden="true">
+        ×
+      </span>
+    </button>
+  );
 }
 
 /** A page: the Scope section's open document. */

@@ -4,20 +4,22 @@ import { findPassage } from "../../../packages/core/src/sourceMap";
 import { describeSpan, locateAnchor } from "../anchoring";
 import { findBookmark, headingIdentities, sameHeading } from "../bookmarks";
 import { getItem, setItem } from "../storage";
-import { watchInlineNotes } from "../inlineNotes";
+import { cellLabel, watchInlineNotes } from "../inlineNotes";
 import type { InlineNote, InlineNotesWatch } from "../inlineNotes";
 import { NOTE_ICON_LABELS } from "../noteIcons";
 import type { NoteIconKind } from "../noteIcons";
-import { agentNoteLabel, noteText, agentProgress, type AgentProgress, answeredBy, openOptions, optionsBefore, pickedOption, isPrivate, lastSent, loopKind, pickedUpBy, stateOf, UNRESOLVE_TITLE, unplacedFirst } from "../sending";
+import { agentNoteLabel, latestShown, noteText, agentProgress, type AgentProgress, answeredBy, openOptions, optionsBefore, pickedOption, isPrivate, lastSent, loopKind, pickedUpBy, stateOf, UNRESOLVE_TITLE, unplacedFirst } from "../sending";
 import { buildTextModel } from "../textModel";
 import { locateSection, sameSection, sectionPath } from "../sectionAnchor";
-import { canReply, newsOf, threadSummary } from "../threads";
+import { canReply, newsOf } from "../threads";
 import { HIGHLIGHT_COLORS } from "../types";
 import { useDragOffset } from "../useDragOffset";
 import type { Bookmark, BookmarkHeading, Highlight, HighlightColor, NoteState, Round, TextAnchor } from "../types";
 import LockIcon from "./LockIcon";
 import NoteStateIcon from "./NoteStateIcon";
 import NoteThread from "./NoteThread";
+import NotesColumn from "./NotesColumn";
+import type { NoteCard } from "./NotesColumn";
 import styles from "./MarksLayer.module.css";
 
 // The colour ⌘⇧H and Add note use: the last one picked
@@ -47,6 +49,8 @@ const NOTE_BUTTON_ROOM = 26;
 const POPOVER_GAP = 6;
 // Notes kept on one heading sit one under another, this far apart
 const MARKER_STEP = 24;
+// From the text to the notes column: room for the note button beside a block (NOTE_MARGIN + NOTE_BUTTON_ROOM) and a little more
+const NOTES_COLUMN_GAP = 40;
 const DETACHED_LABEL = "The passage isn't in the text any more";
 const REPLACED_LABEL = "Before the edit";
 
@@ -85,6 +89,12 @@ function paint(byLayer: ReadonlyMap<string, Range[]>): void {
     highlight.priority = -1;
     CSS.highlights.set(name, highlight);
   }
+}
+
+/** A card's label for a note in a table: its column, as an inline note's under the row. */
+function tableLabel(range: Range | undefined): { where?: string } {
+  const where = range === undefined ? "" : cellLabel(range, false);
+  return where === "" ? {} : { where };
 }
 
 /** Whether a highlight has a marker in the margin: it has a note, or it's sent to the agent without one. */
@@ -198,6 +208,8 @@ interface MarksLayerProps {
   renderKey: unknown;
   /** Show notes in the text under their passages (inlineNotes.ts), besides the margin icons. */
   inlineNotes?: boolean;
+  /** Show notes as cards in a column beside the text, in place of their margin icons (NotesColumn). */
+  notesColumn?: boolean;
   highlights: readonly Highlight[];
   bookmarks: readonly Bookmark[];
   /** A mark of this document to scroll to. */
@@ -256,6 +268,7 @@ export default function MarksLayer({
   docKey,
   renderKey,
   inlineNotes = false,
+  notesColumn = false,
   highlights,
   bookmarks,
   focus,
@@ -316,6 +329,11 @@ export default function MarksLayer({
   const [lastColor, setLastColor] = useState<HighlightColor>(loadColor);
   // detached: kept on its section's heading, its passage not found
   const [noteSpots, setNoteSpots] = useState<(Spot & { id: string; detached: boolean })[]>([]);
+  // In the notes column: where each note's passage starts, and the column's left edge
+  const [cardSpots, setCardSpots] = useState<{ id: string; anchor: number; where?: string }[]>([]);
+  const [columnLeft, setColumnLeft] = useState(0);
+  // The selected card's element, which holds the popover
+  const [cardSlot, setCardSlot] = useState<HTMLElement | null>(null);
   // The headings notes are kept on: no note button beside them
   const [notedHeadings, setNotedHeadings] = useState<Element[]>([]);
   // The text of highlights that have a note: a block with some has no note button
@@ -325,6 +343,9 @@ export default function MarksLayer({
   // The block the pointer is beside, for the note button in the margin
   const [hoveredBlock, setHoveredBlock] = useState<(Spot & { block: Element }) | null>(null);
   const [layoutVersion, setLayoutVersion] = useState(0);
+  // Counts paints: a new highlight is only found once painted, after the
+  // markers and cards were measured, and its card needs placing then
+  const [paintVersion, setPaintVersion] = useState(0);
   // The highlight with a note under the pointer: its passage, inline note or
   // margin icon, which are all shown as hovered
   const [hoveredNote, setHoveredNote] = useState<string | null>(null);
@@ -366,6 +387,7 @@ export default function MarksLayer({
         if (element !== undefined) headings.set(id, element);
       }
       onPainted?.(located.current, headings);
+      setPaintVersion((v) => v + 1);
     };
     if (!ready || article === null) {
       paint(new Map());
@@ -422,6 +444,10 @@ export default function MarksLayer({
     return () => observer.disconnect();
   }, [articleRef, ready, renderKey, unplacedSlot]);
 
+  // A highlight whose note is being written: in the notes column it has a
+  // card already, which holds the form (notes-column.md §3)
+  const writing = popover !== null && draft !== null ? popover.id : null;
+
   // ── Note markers and heading bookmark buttons ──────────────────────────────
   // Measured after painting, so markers appear with the highlights
   useLayoutEffect(() => {
@@ -444,10 +470,31 @@ export default function MarksLayer({
     // don't cover the text after it
     const textRight = article.getBoundingClientRect().right - parseFloat(getComputedStyle(article).paddingRight);
     const elements = [...article.querySelectorAll<HTMLElement>(HEADINGS)];
+
+    // The notes column: a card for each note, level with its passage's first
+    // line (or the heading it's kept on); those notes have no margin icon
+    const top = (rect: DOMRect) => rect.top - box.top + container.scrollTop;
+    setColumnLeft(textRight - box.left + container.scrollLeft + NOTES_COLUMN_GAP);
+    setCardSpots(
+      notesColumn
+        ? highlights
+            .flatMap((h) => {
+              if (h.note === null && h.id !== writing) return [];
+              const at = sectionIds.get(h.id);
+              const heading = at === undefined ? undefined : elements[at];
+              const range = located.current.get(h.id);
+              const first = heading?.getBoundingClientRect() ?? range?.getClientRects()[0];
+              return first === undefined ? [] : [{ id: h.id, anchor: top(first), ...tableLabel(range) }];
+            })
+            .sort((a, b) => a.anchor - b.anchor)
+        : [],
+    );
+
     // Notes kept on a heading: level with it, one under another (the margin has room for one across)
     const onHeading = new Map<number, number>();
     setNoteSpots(
       highlights.flatMap((h): (Spot & { id: string; detached: boolean })[] => {
+        if (notesColumn && h.note !== null) return [];
         const at = sectionIds.get(h.id);
         const heading = at === undefined ? undefined : elements[at];
         if (at !== undefined && heading !== undefined) {
@@ -471,7 +518,7 @@ export default function MarksLayer({
     setHeadingSpots(
       elements.map((el, i) => ({ heading: identities[i] as BookmarkHeading, ...spot(el.getBoundingClientRect(), -HEADING_ICON_OFFSET) })),
     );
-  }, [articleRef, containerRef, ready, renderKey, highlights, layoutVersion, sectionIds]);
+  }, [articleRef, containerRef, ready, renderKey, highlights, layoutVersion, sectionIds, notesColumn, writing, paintVersion]);
 
   // Which heading the pointer is beside, for its bookmark button, and which
   // block, for the note button: anywhere in its row, including the margins
@@ -580,7 +627,7 @@ export default function MarksLayer({
         const range = h.note === null ? undefined : located.current.get(h.id);
         return range === undefined || h.note === null
           ? []
-          : [{ id: h.id, range, color: `var(--mark-${h.color}-swatch)`, note: noteText(h) ?? "", by: agentNoteLabel(h), icon: noteIconOf(h), replies: threadSummary(h) }];
+          : [{ id: h.id, range, color: `var(--mark-${h.color}-swatch)`, note: noteText(h) ?? "", by: agentNoteLabel(h), icon: noteIconOf(h), latest: latestShown(h) }];
       });
     };
     const relayout = () => setLayoutVersion((v) => v + 1);
@@ -1118,9 +1165,10 @@ export default function MarksLayer({
     const above = popover.rectTop - POPOVER_GAP - height;
     const top = below + height <= viewBottom ? below : above >= viewTop ? above : Math.max(viewTop, viewBottom - height);
     el.style.top = `${top}px`;
-    // Once placed, so focusing it doesn't scroll the view (as autoFocus would)
+    // Once placed, so focusing it doesn't scroll the view (as autoFocus would).
+    // Again when it moves into its card in the notes column
     if (editingNote) el.querySelector("textarea")?.focus({ preventScroll: true });
-  }, [containerRef, popover, popoverEditing, editingNote]);
+  }, [containerRef, popover, popoverEditing, editingNote, cardSlot]);
 
   if (!ready) return null;
 
@@ -1181,6 +1229,20 @@ export default function MarksLayer({
     </>
   );
 
+  const byId = new Map(highlights.map((h) => [h.id, h]));
+  const cards = cardSpots.flatMap(({ id, anchor, where }): NoteCard[] => {
+    const h = byId.get(id);
+    if (h === undefined || (h.note === null && id !== writing)) return [];
+    const card = { id, anchor, color: `var(--mark-${h.color}-swatch)`, icon: noteIconOf(h), note: noteText(h) ?? "", by: agentNoteLabel(h), latest: latestShown(h) };
+    return [where === undefined ? card : { ...card, where }];
+  });
+
+  // A note with a card: its popover is the card, grown to the whole thread
+  // with the popover's controls (notes-column.md §3), in place of a bubble
+  // over the text
+  const popoverInCard = notesColumn && popoverId !== null && cardSpots.some((c) => c.id === popoverId);
+  const inCard = (node: React.ReactElement) => (!popoverInCard ? node : cardSlot === null ? null : createPortal(node, cardSlot));
+
   const hovered = hoveredHeading === null ? undefined : headingSpots[hoveredHeading];
   const headingButtons = headingSpots.filter(
     (spot) => findBookmark(bookmarks, spot.heading) !== undefined || spot === hovered,
@@ -1239,6 +1301,18 @@ export default function MarksLayer({
             <NoteIcon />
           </button>
         )}
+
+      {/* ── The notes column: a card for each note, in place of its icon ── */}
+      {notesColumn && (
+        <NotesColumn
+          cards={cards}
+          left={columnLeft}
+          hovered={hoveredNote}
+          selected={popoverInCard ? popoverId : null}
+          onSlot={setCardSlot}
+          onOpen={(id, rect) => openPopover(id, rect)}
+        />
+      )}
 
       {/* ── Highlights with a note ── */}
       {noteSpots.map((spot) => {
@@ -1318,11 +1392,11 @@ export default function MarksLayer({
         </div>
       )}
 
-      {/* ── Highlight popover: colour, note, remove ── */}
-      {popover !== null && current !== undefined && (
+      {/* ── Highlight popover: colour, note, remove. In the notes column, inside the selected card ── */}
+      {popover !== null && current !== undefined && inCard(
         <div
           ref={popoverRef}
-          className={`${styles.bubble} ${styles.popover} ${draft !== null || current.note !== null || (current.replies?.length ?? 0) > 0 ? styles.popoverWide : ""}`}
+          className={`${styles.bubble} ${styles.popover} ${draft !== null || current.note !== null || (current.replies?.length ?? 0) > 0 ? styles.popoverWide : ""} ${popoverInCard ? styles.popoverInCard : ""}`}
           // Its top is set once its height is known (see the layout effect);
           // dragged, it's moved from there
           style={{
@@ -1333,7 +1407,11 @@ export default function MarksLayer({
           aria-label="Highlight"
         >
           {/* Its handle: drag it by the row's space between the buttons */}
-          <div className={`${styles.row} ${styles.handle} ${drag.dragging ? styles.handleDragging : ""}`} onPointerDown={drag.onPointerDown}>
+          {/* In a card it stays put: no handle */}
+          <div
+            className={`${styles.row} ${popoverInCard ? "" : styles.handle} ${drag.dragging ? styles.handleDragging : ""}`}
+            {...(popoverInCard ? {} : { onPointerDown: drag.onPointerDown })}
+          >
             {HIGHLIGHT_COLORS.map((color) => (
               <button
                 key={color}
@@ -1587,7 +1665,7 @@ export default function MarksLayer({
               }}
             />
           )}
-        </div>
+        </div>,
       )}
     </>
   );

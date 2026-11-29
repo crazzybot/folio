@@ -1,9 +1,11 @@
 /* Same column as the article (MarkdownViewer.module.css .article) */
 .properties {
   width: 100%;
-  max-width: var(--reading-width, 880px);
   margin: 0 auto;
   padding: var(--space-5) var(--space-8) 0;
+  /* Lined up with the article's text, beside the notes column (MarkdownViewer.module.css .withNotesColumn) */
+  max-width: calc(var(--reading-width, 880px) + var(--notes-column-room, 0px));
+  padding-right: calc(var(--space-8) + var(--notes-column-room, 0px));
   display: flex;
   flex-wrap: wrap;
   align-items: center;

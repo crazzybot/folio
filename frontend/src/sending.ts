@@ -10,7 +10,7 @@
 
 import type { NoteIconKind } from "./noteIcons";
 import { agentAsks, answeredBy, isPrivate, openOptions, optionsBefore, pickedOption, sendableNote } from "../../packages/core/src/reviewNotes";
-import { newsOf } from "./threads";
+import { latestMessage, newsOf, type LatestMessage } from "./threads";
 import type { DocumentMeta, DocumentNote, Highlight, NoteKind, NoteState, Round, SendDocument } from "./types";
 
 /** What the Marks view's state filter tells apart: the four states, and private marks. */
@@ -88,9 +88,18 @@ export function noteText(h: Pick<Highlight, "note" | "kind" | "author">): string
   return h.note !== null && agentNoteLabel(h) !== null ? plainMarkdown(h.note) : h.note;
 }
 
-/** Where a highlight falls in the state filter. */
+/** A highlight's thread as a note in the text shows it: its latest message, as plain text when someone else wrote it. */
+export function latestShown(h: Pick<Highlight, "note" | "kind" | "author" | "replies" | "seen">, now?: Date): LatestMessage | null {
+  const latest = latestMessage(h, noteText(h) ?? "", now);
+  return latest !== null && latest.fromOthers ? { ...latest, text: plainMarkdown(latest.text) } : latest;
+}
+
+/**
+ * Where a highlight falls in the state filter. A resolved note stays under
+ * Resolved even when kept to yourself, so it hides with the others.
+ */
 export function filterOf(h: Highlight): StateFilter {
-  return isPrivate(h) ? "private" : stateOf(h);
+  return stateOf(h) !== "resolved" && isPrivate(h) ? "private" : stateOf(h);
 }
 
 /**
@@ -127,7 +136,8 @@ export function unplacedFirst(h: Highlight): boolean {
 
 /** Where a document's note falls in the state filter. */
 export function noteFilterOf(note: DocumentNote, status: string | null | undefined): StateFilter {
-  return sendableNote(note, status) === null ? "private" : stateOf(note);
+  // Resolved first: once its status change is made, a note without a comment has nothing to send
+  return stateOf(note) !== "resolved" && sendableNote(note, status) === null ? "private" : stateOf(note);
 }
 
 /** A document's feedback by state, for its row in the Marks view: "3 unsent · 2 sent · 1 answered · 1 addressed". */

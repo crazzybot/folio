@@ -153,3 +153,46 @@ export function threadSummary(thread: Thread, now: Date = new Date()): ThreadSum
     fresh: newReplies(thread).length,
   };
 }
+
+/**
+ * A thread with replies as a note in the text or a card shows it
+ * (docs/design/notes-column.md §1): its latest message, and a line naming
+ * the first one and how many there are. What's new since the user looked
+ * is the latest message, not the note they wrote or already read.
+ */
+export interface LatestMessage {
+  /** Who wrote it and when: "Claude Code · 10:02". */
+  by: string;
+  /** Its text, as written: the caller makes an agent's Markdown plain. */
+  text: string;
+  /** Whether someone other than the user wrote it, so its Markdown is theirs. */
+  fromOthers: boolean;
+  /** "On “Why not a single events table?” · 4 messages". */
+  summary: string;
+  /** The first message in full, and when the latest was written: the summary line's tooltip. */
+  title: string;
+  /** Replies the user hasn't seen. */
+  fresh: number;
+}
+
+/** How much of the first message the summary line quotes. */
+const FIRST_QUOTE = 40;
+
+/** The latest message of a thread with replies, else null; `first` is the note's text, as shown. */
+export function latestMessage(thread: Thread, first: string, now: Date = new Date()): LatestMessage | null {
+  const replies = thread.replies ?? [];
+  const latest = replies[replies.length - 1];
+  if (latest === undefined) return null;
+  const then = new Date(latest.at);
+  const line = first.trim().split("\n", 1)[0] ?? "";
+  const quote = line.length > FIRST_QUOTE ? `${line.slice(0, FIRST_QUOTE - 1).trimEnd()}…` : line;
+  const count = `${replies.length + 1} messages`;
+  return {
+    by: `${authorName(latest.author)} · ${clockTime(then, now)}`,
+    text: latest.text,
+    fromOthers: latest.author.kind !== "user",
+    summary: quote === "" ? count : `On “${quote}” · ${count}`,
+    title: `${first.trim()}\n\nLatest: ${then.toLocaleString()}`,
+    fresh: newReplies(thread).length,
+  };
+}

@@ -1,0 +1,109 @@
+/* The notes column beside the text (docs/design/notes-column.md): cards
+   placed by MarksLayer in the scrolling area, as the margin icons are */
+.column {
+  display: contents;
+}
+
+/* Its width is the column's (--notes-column-width, MarkdownViewer.module.css) */
+.card {
+  position: absolute;
+  z-index: 3;
+  width: var(--notes-column-width, 300px);
+  border-left: 2px solid var(--note-color);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--color-bg);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-text-muted);
+  user-select: none;
+}
+
+.card.hovered,
+.card:hover {
+  color: var(--color-text);
+  background: var(--color-hover-bg);
+}
+
+/* Selected: the whole thread and its controls (the popover, MarksLayer),
+   over the cards around it */
+.card.selected {
+  z-index: 4;
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  user-select: text;
+}
+
+.open {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.open:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.icon {
+  display: inline-flex;
+  vertical-align: -0.15em;
+}
+
+.text > .icon {
+  margin-right: var(--space-1);
+}
+
+.by {
+  font-weight: 600;
+}
+
+.where {
+  font-style: italic;
+}
+
+/* Three lines at most: the whole thread is in the popover */
+.text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  font-size: var(--text-xs);
+  color: var(--color-text-subtle);
+}
+
+/* Replies the user hasn't seen, as an inline note's (index.css) */
+.fresh {
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: #fff;
+  line-height: 1.4;
+}
+
+@media print {
+  .column {
+    display: none;
+  }
+}

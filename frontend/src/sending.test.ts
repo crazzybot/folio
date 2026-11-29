@@ -18,6 +18,7 @@ import {
   progressSentence,
   loopSentence,
   needsYou,
+  noteFilterOf,
   sendableNote,
   sendDocuments,
   sendGroups,
@@ -79,6 +80,14 @@ describe("privacy", () => {
     expect(filterOf(highlight("a", 0, null))).toBe("private");
     expect(filterOf(highlight("a", 0, "Why?", { state: "sent" }))).toBe("sent");
     expect(filterOf(highlight("a", 0, "Why?"))).toBe("open");
+  });
+
+  it("files resolved notes under Resolved, kept to yourself or not", () => {
+    expect(filterOf(highlight("a", 0, "Mine", { private: true, state: "resolved" }))).toBe("resolved");
+    // A status change the document now has leaves nothing to send, but the note stays resolved
+    const done = docNote({ text: null, requestedStatus: "accepted", state: "resolved" });
+    expect(noteFilterOf(done, "accepted")).toBe("resolved");
+    expect(noteFilterOf(docNote({ text: null, requestedStatus: "accepted" }), "accepted")).toBe("private");
   });
 });
 

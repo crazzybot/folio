@@ -6,9 +6,11 @@
 /* What happened to the document: the changes, then the highlights not
    found, each a card of its own, as the note on it is (DocumentProperties) */
 .newsColumn {
-  max-width: var(--reading-width, 880px);
   margin: 0 auto;
   padding: 0 var(--space-8);
+  /* Lined up with the article's text, beside the notes column (MarkdownViewer.module.css .withNotesColumn) */
+  max-width: calc(var(--reading-width, 880px) + var(--notes-column-room, 0px));
+  padding-right: calc(var(--space-8) + var(--notes-column-room, 0px));
 }
 
 .news {
@@ -55,9 +57,11 @@
 }
 
 .row {
-  max-width: var(--reading-width, 880px);
   margin: 0 auto;
   padding: 6px var(--space-8);
+  /* Lined up with the article's text, beside the notes column (MarkdownViewer.module.css .withNotesColumn) */
+  max-width: calc(var(--reading-width, 880px) + var(--notes-column-room, 0px));
+  padding-right: calc(var(--space-8) + var(--notes-column-room, 0px));
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -174,11 +178,13 @@
 
 /* The header's card, under the bar: never over most of the text */
 .details {
-  max-width: var(--reading-width, 880px);
   max-height: 60vh;
   overflow-y: auto;
   margin: 0 auto;
   padding: 0 var(--space-8) var(--space-3);
+  /* Lined up with the article's text, beside the notes column (MarkdownViewer.module.css .withNotesColumn) */
+  max-width: calc(var(--reading-width, 880px) + var(--notes-column-room, 0px));
+  padding-right: calc(var(--space-8) + var(--notes-column-room, 0px));
 }
 
 /* In the details' column rather than their own */

@@ -94,6 +94,20 @@
   width: min(420px, calc(100% - 16px));
 }
 
+/* In the notes column: the selected card itself, as wide as the column and
+   in its flow, so the cards under it move down (NotesColumn). A thread
+   longer than the window scrolls inside it */
+.popover.popoverInCard {
+  position: static;
+  width: 100%;
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+  transform: none;
+  border: none;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  box-shadow: none;
+}
+
 .row {
   display: flex;
   align-items: center;
