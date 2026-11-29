@@ -33,6 +33,10 @@ turns them into the next release's section.
   **Send**, and **Save** and **Send** are hidden under an answered thread
   until there's something to save or send.
 
+- The **Marks** view shows the filters you picked as chips under the
+  filter box, as the **Documents** list does: × on a chip removes it,
+  **Clear** removes them all.
+
 ### Fixed
 
 - The **Marks** view hides resolved notes on a whole document unless
