@@ -15,6 +15,10 @@ turns them into the next release's section.
   **?**, the strongest icon on the page. A note you haven't sent is solid
   in the text colour, no longer blue: blue now means the agent wants
   something from you.
+- The note on the whole document works as a highlight's note does:
+  **Remove note** is a bin at the top of the note, apart from **Save** and
+  **Send**, and **Save** and **Send** are hidden under an answered thread
+  until there's something to save or send.
 
 ## [0.13.0] — 2026-11-28
 
