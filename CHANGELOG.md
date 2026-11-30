@@ -70,6 +70,13 @@ turns them into the next release's section.
   text you were reading in the middle of the view. So does resizing the
   window, which can switch **Beside** to inline and back. The document
   used to jump to another place, as notes make it longer or shorter.
+- In the dark theme, a note's popover and the open card beside the text
+  stand out from the page: they're lighter than it, with a clearer border
+  and shadow. **Reply**, **Resolve** and the other actions in them are
+  easier to read.
+
+### Fixed
+
 - A note, reply or answer you saved without sending can now be sent as it
   is, with an agent Live on the document. It opens in its editor with
   **Send** ready, and the note's "Not sent" row has **Send** too. **Save**
