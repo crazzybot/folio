@@ -27,13 +27,12 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** A clipboard with lines of notes: the Copy review notes buttons. */
+/** A paper plane: the buttons that send review notes, to the agent or the clipboard. */
 export function ReviewNotesIcon({ size = 16 }: { size?: number }): React.ReactElement {
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5.5 2.5h-2v12h9v-12h-2" />
-      <rect x="5.5" y="1.5" width="5" height="2" rx="0.5" />
-      <path d="M5.5 7h5M5.5 9.5h5M5.5 12h3" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+      <path d="M14.5 1.5L1.5 6.5l5.5 2.5 2.5 5.5z" />
+      <path d="M14.5 1.5L7 9" />
     </svg>
   );
 }

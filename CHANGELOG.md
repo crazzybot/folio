@@ -20,6 +20,10 @@ turns them into the next release's section.
 
 ### Changed
 
+- **Send** is a labelled button at the right end of the document's header,
+  filled and showing how many notes aren't sent yet. It opens the Send
+  dialog, as the clipboard button did. **Print…** moved to the header's
+  **⋯** menu; `⌘P` / `Ctrl+P` still prints.
 - A note with replies, inline or in a card, shows the latest message rather
   than your first one, with a line naming the first message and how many
   there are.

@@ -47,6 +47,7 @@ import { useMarkReadWhenShown, useReads } from "./useReads";
 import { IS_DEMO, openReviewLoopDocs } from "./demo/links";
 import DemoBanner from "./components/DemoBanner";
 import DisplayMenu from "./components/DisplayMenu";
+import MoreMenu from "./components/MoreMenu";
 import { sectionChanges } from "../../packages/core/src/sections";
 import { slugify } from "./slug";
 import { BranchIcon, WorktreeIcon } from "./components/GitIcons";
@@ -56,7 +57,7 @@ import { branchSentence, changesById, folderName, isOnBase, repositoryOf, status
 import SettingsPanel from "./components/SettingsPanel";
 import SendNotesDialog, { ReviewNotesIcon, copyText } from "./components/SendNotesDialog";
 import { formatReviewNotes, reviewPath } from "./reviewNotes";
-import { agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, picked, pickedUpBy, sendDocuments, sendGroups } from "./sending";
+import { agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, picked, pickedUpBy, sendDocuments, sendGroups, unsentCount } from "./sending";
 import { newReplies, repliedNotes, repliesParts, repliesSummary } from "./threads";
 import type { Picked, SendItem, StateFilter } from "./sending";
 import type { Located } from "./marksView";
@@ -104,6 +105,7 @@ const BACK_SHORTCUT = IS_MAC_DESKTOP ? "⌘[" : "Alt+←";
 const EDITOR_SHORTCUT = IS_MAC_DESKTOP ? "⌘E" : "Ctrl+E";
 const FORWARD_SHORTCUT = IS_MAC_DESKTOP ? "⌘]" : "Alt+→";
 const REVIEW_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⇧⌘C" : "Ctrl+Shift+C";
+const PRINT_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⌘P" : "Ctrl+P";
 
 /** What the Send dialog is opened on: a document, its source, and which of its notes. */
 interface SendScope {
@@ -817,6 +819,12 @@ function AppInner(): React.ReactElement {
     return { doc: selectedDoc, source: contentValue, withNote: true };
   }, [contentId, contentValue, selectedDoc]);
 
+  // The open document's notes the dialog would tick: the count on the header's Send button
+  const unsent = useMemo(() => {
+    const scope = openScope();
+    return scope === null ? 0 : unsentCount(groupsFor([scope]));
+  }, [openScope, groupsFor]);
+
   const openSendDialog = useCallback(() => {
     const scope = openScope();
     if (scope !== null && canCopyReview) setSending({ title: scope.doc.filename, docs: [scope] });
@@ -1224,22 +1232,6 @@ function AppInner(): React.ReactElement {
               />
             )}
 
-            {/* Shown even with nothing to copy (disabled), so it's found and the toolbar keeps its place */}
-            <button
-              className={styles.iconBtn}
-              onClick={openSendDialog}
-              disabled={!canCopyReview}
-              aria-label={`Send review notes (${REVIEW_SHORTCUT})`}
-              title={
-                canCopyReview
-                  ? `Send review notes: ${REVIEW_SHORTCUT} copies the unsent ones`
-                  : "Send review notes: highlight a passage, or add a note on the document, first"
-              }
-              type="button"
-            >
-              <ReviewNotesIcon />
-            </button>
-
             {editorName !== undefined && (
               <button
                 className={styles.iconBtn}
@@ -1256,6 +1248,8 @@ function AppInner(): React.ReactElement {
                 </svg>
               </button>
             )}
+
+            <span className={styles.toolbarDivider} aria-hidden="true" />
 
             <button
               className={`${styles.iconBtn} ${outlinePressed ? styles.iconBtnPressed : ""}`}
@@ -1274,6 +1268,8 @@ function AppInner(): React.ReactElement {
               </svg>
             </button>
 
+            <span className={styles.toolbarDivider} aria-hidden="true" />
+
             <DisplayMenu
               theme={theme}
               onThemeChange={setTheme}
@@ -1289,27 +1285,53 @@ function AppInner(): React.ReactElement {
               buttonClassName={styles.iconBtn}
             />
 
+            <MoreMenu
+              buttonClassName={styles.iconBtn}
+              items={[
+                {
+                  id: "print",
+                  label: "Print…",
+                  shortcut: PRINT_SHORTCUT,
+                  disabled: contentValue === null,
+                  onSelect: handlePrint,
+                  icon: (
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4.5 6V1.5h7V6" />
+                      <path d="M4.5 12h-2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-2" />
+                      <rect x="4.5" y="9.5" width="7" height="5" />
+                    </svg>
+                  ),
+                },
+              ]}
+            />
+
+            {/* The main action, at the end and filled while there are notes to send. Shown even
+                with nothing to send (disabled), so it's found and the toolbar keeps its place */}
             <button
-              className={styles.iconBtn}
-              onClick={handlePrint}
-              disabled={contentValue === null}
-              aria-label="Print document"
-              title="Print document"
+              className={`${styles.sendBtn} ${unsent > 0 ? styles.sendBtnReady : ""}`}
+              onClick={openSendDialog}
+              disabled={!canCopyReview}
+              aria-label={
+                !canCopyReview
+                  ? "Send review notes"
+                  : unsent > 0
+                    ? `Send review notes: ${unsent} not sent yet`
+                    : "Send review notes: nothing new to send"
+              }
+              title={
+                canCopyReview
+                  ? `Send review notes: ${REVIEW_SHORTCUT} copies the unsent ones`
+                  : "Send review notes: highlight a passage, or add a note on the document, first"
+              }
               type="button"
             >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4.5 6V1.5h7V6" />
-                <path d="M4.5 12h-2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-2" />
-                <rect x="4.5" y="9.5" width="7" height="5" />
-              </svg>
+              <ReviewNotesIcon size={14} />
+              <span className={styles.sendLabel}>Send</span>
+              {unsent > 0 && (
+                <span className={styles.sendCount} aria-hidden="true">
+                  {unsent}
+                </span>
+              )}
             </button>
           </header>
 

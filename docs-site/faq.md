@@ -44,7 +44,7 @@ as they do in Obsidian. See [Markdown support](./reference/markdown).
 Not directly. Folio has no sync or shared workspace: your marks stay on your
 computer. To share a review, send your notes as text:
 
-1. Open the Send dialog with the header's clipboard button, or press `⇧⌘C` /
+1. Open the Send dialog with **Send** at the right of the header, or press `⇧⌘C` /
    `Ctrl+Shift+C` to copy the unsent notes straight away.
 2. Paste the text wherever the review happens: a pull request comment, an
    issue, a chat message or a coding agent.

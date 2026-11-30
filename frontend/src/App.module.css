@@ -193,6 +193,85 @@
   background: transparent;
 }
 
+/* Between the header's groups of buttons: the document, its layout, display */
+.toolbarDivider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--space-1);
+  background: var(--color-input-border);
+}
+
+/* ─── Send review notes ───────────────────────────────────────────────────── */
+/* The header's main action: labelled, at its end, outlined until there are
+   notes to send, then filled with the accent and their count. */
+.sendBtn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2) 0 7px;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: 600 var(--text-sm) var(--font-sans);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.sendBtn:hover {
+  background: var(--color-hover-bg);
+  color: var(--color-text);
+}
+
+.sendBtn:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.sendBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.sendBtnReady,
+.sendBtnReady:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.sendBtnReady:hover {
+  background: color-mix(in srgb, var(--color-accent) 85%, black);
+}
+
+.sendCount {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-on-accent) 24%, transparent);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  text-align: center;
+}
+
+/* On a phone the icon and the count are enough */
+@media (max-width: 480px) {
+  .sendLabel {
+    display: none;
+  }
+
+  .sendBtn {
+    padding: 0 6px;
+  }
+}
+
 /* ─── Status bar ──────────────────────────────────────────────────────────── */
 /* Room for the desktop app's agent panel, a view of its own laid over this
    space by the main process (desktop/src/agentPanel.ts sets the height, or
