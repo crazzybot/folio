@@ -60,16 +60,16 @@ turns them into the next release's section.
   stayed listed once the document had the new status. So did a resolved
   note you kept to yourself.
 - Resizing the agent panel on the right no longer makes the page flicker.
-- In the dark theme, a note's popover and the open card beside the text
-  stand out from the page: they're lighter than it, with a clearer border
-  and shadow. **Reply**, **Resolve** and the other actions in them are
-  easier to read.
   With notes **Beside**, the notes column kept opening and closing while
   you dragged.
 - Switching notes between **Inline**, **Beside** and **Icons** keeps the
   text you were reading in the middle of the view. So does resizing the
   window, which can switch **Beside** to inline and back. The document
   used to jump to another place, as notes make it longer or shorter.
+- In the dark theme, a note's popover and the open card beside the text
+  stand out from the page: they're lighter than it, with a clearer border
+  and shadow. **Reply**, **Resolve** and the other actions in them are
+  easier to read.
 
 ### Fixed
 
