@@ -71,7 +71,21 @@ docs: explain the skipDirs setting
 
 Keep pull requests focused on one change; small PRs get reviewed faster.
 
-## License
+## Contributor License Agreement
 
-By contributing, you agree that your contributions are licensed under the
-project's [MIT License](LICENSE).
+Before we can merge your first pull request, you need to sign the
+[Contributor License Agreement](CLA.md). You sign it once, from your pull
+request: a bot posts a comment with a link, and the check passes when
+you've signed.
+
+The agreement says that you keep the copyright in your work, and that you
+give the project a broad license to use it, including under licenses other
+than MIT. Folio's code is released under the [MIT License](LICENSE), and your
+contribution will always be available under the license Folio used when you
+contributed it.
+
+If you write the code for an employer, or your employment contract gives it
+rights to code you write, check with your employer before you sign.
+
+Bug reports, ideas and feedback don't need the agreement. Anything you
+share in issues and discussions can be used freely to improve Folio.
