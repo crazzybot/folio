@@ -158,6 +158,13 @@ beside the text: there's nothing to put in a card.
   inline: widen the window". A label like "Beside on wide windows" was
   considered; it's long for a menu item and still doesn't say what
   happens otherwise.
+- Inline notes make the document longer, so the same scroll position
+  shows another part of it. When notes are shown another way (the menu,
+  or a resize that brings the column or takes it away), and on any resize,
+  the text at the middle of the view stays there (`viewAnchor.ts`). That
+  text is noted as the reader scrolls, since the layout has already changed
+  by the time React or the resize tells of it; a scroll that comes with a
+  resize is the text reflowing and doesn't move it.
 
 ## 5. Icons
 

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useHref } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -16,6 +16,8 @@ const desktopApi = window.markdownApi;
 import { resolveImageSrc, resolveLink } from "../links";
 import type { ImageSource, LinkTarget } from "../links";
 import { saveScrollPosition } from "../scrollHistory";
+import { restoreViewAnchor, viewAnchor } from "../viewAnchor";
+import type { ViewAnchor } from "../viewAnchor";
 import rehypeHeadingIds from "../headingIds";
 import { clearMatches, findMatches, showMatches } from "../searchHighlight";
 import MarksLayer from "./MarksLayer";
@@ -600,6 +602,67 @@ export default function MarkdownViewer({
     onNotesShownInline?.(notesBeside && !roomForColumn);
   }, [onNotesShownInline, notesBeside, roomForColumn]);
   const articleRef = useRef<HTMLElement>(null);
+
+  // Showing notes another way (the menu, or a resize that brings the column
+  // or takes it away) makes the document longer or shorter, and so does
+  // resizing the window: the text at the middle of the view is kept there.
+  // It's noted as the reader scrolls, as the layout has already changed by
+  // the time React or the resize tells of it
+  const notesShown = notesColumn ? "column" : notesInline ? "inline" : "icons";
+  const shownAnchor = useRef<ViewAnchor | null>(null);
+  const keepingAnchor = useRef(false);
+  const restoreShownAnchor = useCallback(() => {
+    const container = scrollRef.current;
+    const article = articleRef.current;
+    const anchor = shownAnchor.current;
+    if (container !== null && article !== null && anchor !== null) restoreViewAnchor(container, article, anchor);
+  }, []);
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (container === null) return;
+    let size = `${container.clientWidth}x${container.clientHeight}`;
+    let frame = 0;
+    // Once a frame: a new size brings the anchor back (the scrolling that
+    // came with it is the text reflowing, not the reader); else the reader
+    // scrolled, and the anchor follows
+    const onChange = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const article = articleRef.current;
+        const sized = `${container.clientWidth}x${container.clientHeight}`;
+        if (sized !== size) {
+          size = sized;
+          restoreShownAnchor();
+        } else if (!keepingAnchor.current && article !== null) {
+          shownAnchor.current = viewAnchor(container, article);
+        }
+      });
+    };
+    const observer = new ResizeObserver(onChange);
+    observer.observe(container);
+    container.addEventListener("scroll", onChange, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      container.removeEventListener("scroll", onChange);
+    };
+  }, [restoreShownAnchor]);
+  const notesShownBefore = useRef(notesShown);
+  // Once for the column coming or going, before it's painted, and again once
+  // inline notes are placed (MarksLayer's effects run before these); scrolling
+  // meanwhile doesn't move the anchor
+  useLayoutEffect(() => {
+    if (notesShownBefore.current === notesShown) return;
+    notesShownBefore.current = notesShown;
+    keepingAnchor.current = true;
+    restoreShownAnchor();
+  }, [notesShown, restoreShownAnchor]);
+  useEffect(() => {
+    if (!keepingAnchor.current) return;
+    restoreShownAnchor();
+    keepingAnchor.current = false;
+  }, [notesShown, restoreShownAnchor]);
+
   // The shown document's listing, for its metadata header
   const currentDoc = documents.find((doc) => doc.id === (contentId ?? selectedId));
 
