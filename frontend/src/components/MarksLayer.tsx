@@ -12,6 +12,7 @@ import { agentNoteLabel, latestShown, noteText, agentProgress, type AgentProgres
 import { buildTextModel } from "../textModel";
 import { locateSection, sameSection, sectionPath } from "../sectionAnchor";
 import { canReply, newsOf } from "../threads";
+import { mostUrgent, passagesOf, samePassages, threadToOpen } from "../passageThreads";
 import { HIGHLIGHT_COLORS } from "../types";
 import { useDragOffset } from "../useDragOffset";
 import type { Bookmark, BookmarkHeading, Highlight, HighlightColor, NoteState, Round, TextAnchor } from "../types";
@@ -315,6 +316,20 @@ export default function MarksLayer({
   const stripRef = useRef<HTMLDivElement>(null);
   // Their text positions, to find a highlight that already covers a block
   const spans = useRef(new Map<string, { start: number; end: number }>());
+  // The highlights at the same text as each one, its threads (passage-threads.md); the ref as just painted
+  const [passages, setPassages] = useState<ReadonlyMap<string, readonly string[]>>(() => new Map());
+  const passagesNow = useRef<ReadonlyMap<string, readonly string[]>>(new Map());
+  /** The threads on `id`'s passage: its highlights with a note, oldest first; `id` alone if none. */
+  const threadsOn = useCallback(
+    (id: string): Highlight[] => {
+      const ids = passagesNow.current.get(id) ?? [id];
+      const threads = ids.flatMap((x) => highlights.filter((h) => h.id === x && hasMarker(h)));
+      return threads.length > 0 ? threads : highlights.filter((h) => h.id === id);
+    },
+    [highlights],
+  );
+  /** The thread `id`'s passage opens on, from the text or its margin icon. */
+  const threadOn = useCallback((id: string): string => threadToOpen(threadsOn(id))?.id ?? id, [threadsOn]);
   const [toolbar, setToolbar] = useState<(Placement & Selected) | null>(null);
   const [popover, setPopover] = useState<(Placement & { id: string }) | null>(null);
   // The note being written in the popover (null: not editing)
@@ -328,7 +343,8 @@ export default function MarksLayer({
   const [pick, setPick] = useState<{ id: string; choice: number | null; comment: string; withPopover?: boolean } | null>(null);
   const [lastColor, setLastColor] = useState<HighlightColor>(loadColor);
   // detached: kept on its section's heading, its passage not found
-  const [noteSpots, setNoteSpots] = useState<(Spot & { id: string; detached: boolean })[]>([]);
+  // threads: the passage's notes, which share its one icon
+  const [noteSpots, setNoteSpots] = useState<(Spot & { id: string; detached: boolean; threads: readonly Highlight[] })[]>([]);
   // In the notes column: where each note's passage starts, and the column's left edge
   const [cardSpots, setCardSpots] = useState<{ id: string; anchor: number; where?: string }[]>([]);
   const [columnLeft, setColumnLeft] = useState(0);
@@ -360,6 +376,11 @@ export default function MarksLayer({
   const handledFocus = useRef<number | null>(null);
   // Across a reload: the open highlight, and its height in the view before it
   const keepInView = useRef<{ id: string; offset: number } | null>(null);
+  // A highlight made with New thread: taken away again if it's left with nothing written
+  const freshThread = useRef<string | null>(null);
+  // Moved to another thread on the passage: in the notes column its card holds
+  // the popover, which may be out of view, so it's brought into it
+  const revealThread = useRef(false);
   // The highlight whose note was sent from the open popover: it stays open
   // for the answer, even if the agent's edit takes the passage away
   const sentFrom = useRef<string | null>(null);
@@ -381,6 +402,9 @@ export default function MarksLayer({
       atSectionNow.current = atSection;
       setUnplacedIds((prev) => (sameIds(prev, unplaced) ? prev : unplaced));
       setSectionIds((prev) => (sameIndexes(prev, atSection) ? prev : atSection));
+      const groups = passagesOf(spans.current, highlights.map((h) => h.id));
+      passagesNow.current = groups;
+      setPassages((prev) => (samePassages(prev, groups) ? prev : groups));
       const headings = new Map<string, HTMLElement>();
       for (const [id, at] of atSection) {
         const element = elements[at];
@@ -493,7 +517,7 @@ export default function MarksLayer({
     // Notes kept on a heading: level with it, one under another (the margin has room for one across)
     const onHeading = new Map<number, number>();
     setNoteSpots(
-      highlights.flatMap((h): (Spot & { id: string; detached: boolean })[] => {
+      highlights.flatMap((h): (Spot & { id: string; detached: boolean; threads: readonly Highlight[] })[] => {
         if (notesColumn && h.note !== null) return [];
         const at = sectionIds.get(h.id);
         const heading = at === undefined ? undefined : elements[at];
@@ -502,11 +526,13 @@ export default function MarksLayer({
           onHeading.set(at, n + 1);
           const rect = heading.getBoundingClientRect();
           const first = spot(rect, textRight - rect.left + NOTE_MARGIN);
-          return [{ id: h.id, detached: true, top: first.top + n * MARKER_STEP, left: first.left }];
+          return [{ id: h.id, detached: true, threads: [h], top: first.top + n * MARKER_STEP, left: first.left }];
         }
+        // Several notes on the passage: one icon, for the thread it opens on
+        if (threadOn(h.id) !== h.id) return [];
         const rects = hasMarker(h) ? located.current.get(h.id)?.getClientRects() : undefined;
         const last = rects?.[rects.length - 1];
-        return last === undefined ? [] : [{ id: h.id, detached: false, ...spot(last, textRight - last.left + NOTE_MARGIN) }];
+        return last === undefined ? [] : [{ id: h.id, detached: false, threads: threadsOn(h.id), ...spot(last, textRight - last.left + NOTE_MARGIN) }];
       }),
     );
     setNotedHeadings([...onHeading.keys()].flatMap((at) => [elements[at] ?? []].flat()));
@@ -518,7 +544,7 @@ export default function MarksLayer({
     setHeadingSpots(
       elements.map((el, i) => ({ heading: identities[i] as BookmarkHeading, ...spot(el.getBoundingClientRect(), -HEADING_ICON_OFFSET) })),
     );
-  }, [articleRef, containerRef, ready, renderKey, highlights, layoutVersion, sectionIds, notesColumn, writing, paintVersion]);
+  }, [articleRef, containerRef, ready, renderKey, highlights, layoutVersion, sectionIds, notesColumn, writing, paintVersion, threadOn, threadsOn, passages]);
 
   // Which heading the pointer is beside, for its bookmark button, and which
   // block, for the note button: anywhere in its row, including the margins
@@ -666,23 +692,31 @@ export default function MarksLayer({
     };
   }, [articleRef, hoveredNote, layoutVersion]);
 
+  /** What a highlight's thread opens with: `note` being written, else its note or answer not sent yet. */
+  const openEditors = useCallback(
+    (id: string, note: string | null) => {
+      const h = highlights.find((h) => h.id === id);
+      setDraft(note ?? unsentNote(h));
+      // A saved answer to a decision not sent yet: its editor, with Save and Send
+      const answer = h === undefined ? null : unsentAnswer(h);
+      if (note === null && answer !== null) {
+        setPick({ id, ...answer, withPopover: true });
+        setReplying(true);
+      }
+    },
+    [highlights],
+  );
+
   /** A highlight's popover, by `rect`; with `note`, writing its note. */
   const openPopover = useCallback(
     (id: string, rect: DOMRect, note: string | null = null) => {
       const container = containerRef.current;
       if (container === null) return;
       setPopover({ ...placeBy(container, rect, true), id });
-      setDraft(note ?? unsentNote(highlights.find((h) => h.id === id)));
-      // A saved answer to a decision not sent yet: its editor, with Save and Send
-      const h = highlights.find((h) => h.id === id);
-      const answer = h === undefined ? null : unsentAnswer(h);
-      if (note === null && answer !== null) {
-        setPick({ id, ...answer, withPopover: true });
-        setReplying(true);
-      }
+      openEditors(id, note);
       resetDrag();
     },
-    [containerRef, resetDrag, highlights],
+    [containerRef, resetDrag, openEditors],
   );
 
   // ── Scroll to a mark (Marks view) ──────────────────────────────────────────
@@ -886,7 +920,7 @@ export default function MarksLayer({
         const existing = selected === null ? undefined : highlightAt(selected.start, selected.end);
         if (selected !== null && existing !== undefined) {
           setToolbar(null);
-          openPopover(existing, selected.range.getBoundingClientRect());
+          openPopover(threadOn(existing), selected.range.getBoundingClientRect());
           return;
         }
         setToolbar(
@@ -910,7 +944,7 @@ export default function MarksLayer({
       document.removeEventListener("keyup", onKeyUp);
       document.removeEventListener("selectionchange", onSelectionChange);
     };
-  }, [ready, containerRef, selectedAnchor, highlightAt, openPopover]);
+  }, [ready, containerRef, selectedAnchor, highlightAt, openPopover, threadOn]);
 
   /**
    * Highlight the selection; with `withNote`, then open its popover to write
@@ -918,7 +952,8 @@ export default function MarksLayer({
    */
   const highlightSelection = useCallback(
     (selected: Selected, color: HighlightColor, withNote = false) => {
-      const existing = highlightAt(selected.start, selected.end);
+      const covering = highlightAt(selected.start, selected.end);
+      const existing = covering === undefined ? undefined : threadOn(covering);
       if (existing !== undefined) {
         setToolbar(null);
         // A note with replies isn't edited: its popover shows the conversation instead
@@ -938,7 +973,7 @@ export default function MarksLayer({
         setDraft("");
       });
     },
-    [onAdd, containerRef, highlightAt, openPopover, highlights],
+    [onAdd, containerRef, highlightAt, openPopover, highlights, threadOn],
   );
 
   // ⇧⌘H / Ctrl+Shift+H (or Edit → Highlight Selection): the last colour
@@ -992,11 +1027,12 @@ export default function MarksLayer({
         openPopover(inline.dataset.highlight, inline.getBoundingClientRect());
         return;
       }
-      // The most recent highlight wins where they overlap
+      // The most recent highlight wins where they overlap; on a passage with
+      // several notes, the thread it opens on
       for (const [id, range] of [...located.current].reverse()) {
         for (const rect of range.getClientRects()) {
           if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
-            openPopover(id, rect);
+            openPopover(threadOn(id), rect);
             return;
           }
         }
@@ -1004,23 +1040,65 @@ export default function MarksLayer({
     }
     article.addEventListener("click", onClick);
     return () => article.removeEventListener("click", onClick);
-  }, [articleRef, ready, renderKey, openPopover]);
+  }, [articleRef, ready, renderKey, openPopover, threadOn]);
 
   const current = popover === null ? undefined : highlights.find((h) => h.id === popover.id);
   // Replied to, or the agent's own: the note is part of the conversation, and stays as it was written
   const answered = (current?.replies?.length ?? 0) > 0 || current?.author?.kind === "agent";
 
+  /** Done with the open thread: a note being written is kept, a new thread left with nothing written is taken away. */
+  const leaveThread = useCallback(() => {
+    if (current !== undefined) {
+      if (freshThread.current === current.id && (draft ?? "").trim() === "" && current.note === null) onRemove(current.id);
+      else if (draft !== null && draft.trim() !== (current.note ?? "")) onSetNote(current.id, draft.trim() === "" ? null : draft);
+    }
+    freshThread.current = null;
+    sentFrom.current = null;
+  }, [current, draft, onSetNote, onRemove]);
+
   /** Close the popover, keeping a note being written. */
   const closePopover = useCallback(() => {
-    if (current !== undefined && draft !== null && draft.trim() !== (current.note ?? "")) {
-      onSetNote(current.id, draft.trim() === "" ? null : draft);
-    }
-    sentFrom.current = null;
+    leaveThread();
     setPopover(null);
     setDraft(null);
     setPick(null);
     setReplying(false);
-  }, [current, draft, onSetNote]);
+  }, [leaveThread]);
+
+  // The threads on the open highlight's passage (passage-threads.md): its
+  // highlights with a note, and the open one, which may not have one yet
+  const onPassage = current === undefined ? [] : (passages.get(current.id) ?? [current.id]);
+  const threads = onPassage.flatMap((id) => highlights.filter((h) => h.id === id && (hasMarker(h) || h.id === current?.id)));
+  const threadAt = threads.findIndex((h) => h.id === current?.id);
+
+  /** Another thread on the passage, in the same popover. */
+  const showThread = (id: string) => {
+    leaveThread();
+    setPick(null);
+    setReplying(false);
+    setPopover((p) => (p === null ? p : { ...p, id }));
+    openEditors(id, null);
+    revealThread.current = notesColumn;
+  };
+
+  /** Another highlight on the open one's text, in its colour, with its note editor open. */
+  const newThread = () => {
+    const article = articleRef.current;
+    const span = current === undefined ? undefined : spans.current.get(current.id);
+    if (current === undefined || article === null || span === undefined) return;
+    const { quote, position } = describeSpan(buildTextModel(article).text, span.start, span.end);
+    const { color, section } = current;
+    leaveThread();
+    setPick(null);
+    setReplying(false);
+    void onAdd({ quote, position, ...(section === undefined ? {} : { section }) }, color).then((highlight) => {
+      if (highlight === null) return;
+      freshThread.current = highlight.id;
+      setPopover((p) => (p === null ? p : { ...p, id: highlight.id }));
+      setDraft("");
+      revealThread.current = notesColumn;
+    });
+  };
 
   // Send: the note goes to the agents in a loop on the document at once,
   // without the Send dialog, and the popover stays open for the answer, as
@@ -1170,6 +1248,32 @@ export default function MarksLayer({
     if (editingNote) el.querySelector("textarea")?.focus({ preventScroll: true });
   }, [containerRef, popover, popoverEditing, editingNote, cardSlot]);
 
+  // Another thread's card holding the popover: scrolled as little as shows all
+  // of it, or its top when it's taller than the view. After two frames, once
+  // the cards are stacked again around it
+  useEffect(() => {
+    if (!revealThread.current || popoverId === null || cardSlot === null) return;
+    // Until the thread's own card holds it: the previous card's slot is given first
+    if (cardSlot.closest<HTMLElement>("[data-highlight]")?.dataset.highlight !== popoverId) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const container = containerRef.current;
+        const el = popoverRef.current;
+        revealThread.current = false;
+        if (container === null || el === null || !cardSlot.contains(el)) return;
+        const view = container.getBoundingClientRect();
+        // Below the document header's pinned bar, if any
+        const padding = parseFloat(getComputedStyle(container).scrollPaddingTop) || 0;
+        const top = view.top + padding + EDGE_GAP;
+        const bottom = view.bottom - EDGE_GAP;
+        const rect = el.getBoundingClientRect();
+        if (rect.top < top || rect.height > bottom - top) container.scrollTop += rect.top - top;
+        else if (rect.bottom > bottom) container.scrollTop += rect.bottom - bottom;
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [containerRef, popoverId, cardSlot]);
+
   if (!ready) return null;
 
   /** A highlight with a note covers some of the block's text: its marker stands for the block's note. */
@@ -1316,6 +1420,30 @@ export default function MarksLayer({
 
       {/* ── Highlights with a note ── */}
       {noteSpots.map((spot) => {
+        // Several notes on the passage: one icon, in the state that needs the user most, with their number
+        if (spot.threads.length > 1) {
+          const kind = mostUrgent(spot.threads.map(noteIconOf));
+          const shown = spot.threads.some((h) => h.id === hoveredNote || h.id === popoverId);
+          const fresh = spot.threads.some((h) => newsOf(h) !== "");
+          const lines = spot.threads.map((h) => (h.note ?? "(no comment)").split("\n")[0]).join("\n");
+          const about = `${spot.threads.length} notes on this passage${fresh ? " · something new" : ""}`;
+          return (
+            <button
+              key={spot.id}
+              type="button"
+              className={`${styles.noteMarker} ${shown ? styles.noteMarkerHovered : ""} ${fresh ? styles.noteMarkerNew : ""}`}
+              style={{ top: spot.top, left: spot.left }}
+              onClick={(e) => openPopover(spot.id, e.currentTarget.getBoundingClientRect())}
+              aria-label={`${about}: ${lines.replaceAll("\n", "; ")}`}
+              title={`${about}\n${lines}`}
+            >
+              <NoteStateIcon kind={kind} />
+              <span className={styles.noteMarkerCount} aria-hidden="true">
+                {spot.threads.length}
+              </span>
+            </button>
+          );
+        }
         const highlight = highlights.find((h) => h.id === spot.id);
         const kind = highlight === undefined ? "private" : noteIconOf(highlight);
         const note = highlight?.note ?? "(no comment)";
@@ -1417,8 +1545,11 @@ export default function MarksLayer({
                 key={color}
                 type="button"
                 className={`${styles.swatch} ${styles[color]} ${color === current.color ? styles.swatchOn : ""}`}
+                // The colour is the passage's: all its threads take it
                 onClick={() => {
-                  if (color !== current.color) onRecolor(current.id, color);
+                  for (const id of onPassage) {
+                    if (highlights.find((h) => h.id === id)?.color !== color) onRecolor(id, color);
+                  }
                 }}
                 aria-pressed={color === current.color}
                 aria-label={COLOR_NAMES[color]}
@@ -1445,14 +1576,59 @@ export default function MarksLayer({
                 setPopover(null);
                 setDraft(null);
               }}
-              aria-label="Remove highlight"
-              title="Remove highlight"
+              aria-label={threads.length > 1 ? "Remove this thread" : "Remove highlight"}
+              title={threads.length > 1 ? "Remove this thread" : "Remove highlight"}
             >
               {/* A bin */}
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.5 6.5v5M9.5 6.5v5" />
               </svg>
             </button>
+            {/* The passage's threads, and another one about it: on text in the document that has a note */}
+            {passages.has(current.id) && (hasMarker(current) || threads.length > 1) && (
+              <>
+                <span className={styles.divider} aria-hidden="true" />
+                {threads.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      className={styles.action}
+                      onClick={() => showThread(threads[threadAt - 1]?.id ?? current.id)}
+                      disabled={threadAt <= 0}
+                      aria-label="Previous thread"
+                      title="Previous thread on this passage"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M10 3.5L5.5 8l4.5 4.5" />
+                      </svg>
+                    </button>
+                    <span className={styles.threadCount}>
+                      {threadAt + 1} of {threads.length}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.action}
+                      onClick={() => showThread(threads[threadAt + 1]?.id ?? current.id)}
+                      disabled={threadAt >= threads.length - 1}
+                      aria-label="Next thread"
+                      title="Next thread on this passage"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M6 3.5L10.5 8 6 12.5" />
+                      </svg>
+                    </button>
+                  </>
+                )}
+                {/* Not from a new thread with nothing in it yet */}
+                {hasMarker(current) && (
+                  <button type="button" className={styles.action} onClick={newThread} aria-label="New thread" title="New thread on this passage">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+                      <path d="M8 3v10M3 8h10" />
+                    </svg>
+                  </button>
+                )}
+              </>
+            )}
             {/* As a click elsewhere: a note being written is kept */}
             <button type="button" className={`${styles.action} ${styles.close}`} onClick={closePopover} aria-label="Close" title="Close (Escape)">
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
@@ -1498,9 +1674,10 @@ export default function MarksLayer({
                     e.preventDefault();
                     closePopover();
                   } else if (e.key === "Escape") {
-                    // Cancel the edit, keep the popover
+                    // Cancel the edit, keep the popover; a new thread with nothing in it goes
                     e.stopPropagation();
-                    setDraft(null);
+                    if (freshThread.current === current.id && current.note === null) closePopover();
+                    else setDraft(null);
                   }
                 }}
                 aria-label="Note"

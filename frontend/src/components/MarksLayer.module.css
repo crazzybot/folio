@@ -550,3 +550,36 @@
   background: var(--color-accent);
   box-shadow: 0 0 0 1.5px var(--color-bg);
 }
+
+/* ─── Several threads on one passage (passage-threads.md) ─────────────────── */
+/* "2 of 3" between the popover's previous and next buttons */
+.threadCount {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.action:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: none;
+}
+
+/* The number of threads, on the passage's one margin icon */
+.noteMarkerCount {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 2px;
+  border-radius: 6px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 12px;
+  text-align: center;
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-input-border);
+}

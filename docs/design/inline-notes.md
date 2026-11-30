@@ -59,8 +59,9 @@ passage:
   under its passage and needs none. Numbers restart in each block:
   document-wide ones would shift whenever a note is added above, and would
   be confused with the numbers in the copied text. Order by where each
-  passage ends. Highlights never overlap (selecting highlighted text opens
-  its popover instead), so each passage has one note.
+  passage ends. Several notes on the same passage
+  ([passage-threads.md](passage-threads.md)) are numbered in the order
+  they were made.
 - The passages carry no marker: the order of the notes follows the order
   of the passages, and each note's rule has its highlight's colour.
 - Hovering a note underlines its passage; hovering a passage lights up its
