@@ -23,6 +23,19 @@ by its title.
 To note a whole section (a paragraph, list item, table or code block), hover
 it and click the note button in the margin.
 
+### Several notes on one passage
+
+A passage can have more than one conversation: an agent may leave two notes
+on it, or you may want to ask about something else. Click **+** (**New
+thread**) in the highlight's popover to start another one on the same text.
+Close it without writing anything and it goes away again.
+
+When a passage has several notes, its popover shows one at a time, with
+**‹ 2 of 3 ›** to move between them. Clicking the passage opens the newest
+one that isn't resolved. The margin icon shows how many notes there are,
+in the state of the one that needs you most. A colour picked in the popover
+applies to the whole passage, and the bin removes only the note that's open.
+
 ### Where notes are shown
 
 Choose with the notes button in the header, right of the outline button: its

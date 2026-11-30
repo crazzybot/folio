@@ -10,6 +10,11 @@ turns them into the next release's section.
 
 ### Added
 
+- A passage can have several notes. Its popover shows one at a time, with
+  **‹ 2 of 3 ›** to move between them, and **+** starts a new conversation
+  on the same text. The margin icon shows how many notes a passage has;
+  before, notes an agent left on the same passage hid each other there.
+
 - Notes can be shown beside the text: each note is a card in a column to
   the right of the document, level with its passage. Click a card to open
   the whole conversation in it, with everything the popover has; a new note
