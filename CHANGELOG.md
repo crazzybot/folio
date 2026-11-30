@@ -25,7 +25,10 @@ turns them into the next release's section.
   dialog, as the clipboard button did. **Print…** moved to the header's
   **⋯** menu; `⌘P` / `Ctrl+P` still prints.
 - Where notes are shown has its own button in the header, right of the
-  outline button, showing the current mode. It's no longer in the ◐ menu.
+  outline button, showing the current mode. It's no longer in the display
+  menu.
+- The display menu is **Aa** in the header, with each setting a row of
+  buttons: appearance, style, reading width and font size.
 - A note with replies, inline or in a card, shows the latest message rather
   than your first one, with a line naming the first message and how many
   there are.

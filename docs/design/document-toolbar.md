@@ -1,6 +1,6 @@
 # The document toolbar
 
-Status: in-progress: phases 1 and 2 of 4.
+Status: in-progress: phases 1 to 3 of 4.
 Builds on [sending-notes.md](sending-notes.md) (the Send dialog) and
 [notes-column.md](notes-column.md) (the notes modes).
 

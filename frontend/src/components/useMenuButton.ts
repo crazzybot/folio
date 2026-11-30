@@ -9,8 +9,11 @@ const ITEMS = '[role="menuitem"]:not(:disabled), [role="menuitemradio"]';
  * button opens the menu on click or an arrow key, focus starts on the
  * checked option (else the first item), arrow keys move, Escape closes and
  * returns focus, and a click anywhere else closes it.
+ *
+ * With `rows`, each `role="group"` is a row of options: ←/→ move within the
+ * row, ↑/↓ to the checked option of the row above or below.
  */
-export function useMenuButton() {
+export function useMenuButton({ rows = false }: { rows?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -40,7 +43,28 @@ export function useMenuButton() {
     return () => window.removeEventListener("pointerdown", onPointerDown);
   }, [open, close]);
 
+  /** ↑/↓/←/→ in a menu of rows; undefined for any other key. */
+  function moveInRows(key: string): HTMLElement | undefined {
+    const groups = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="group"]') ?? [])];
+    const at = groups.findIndex((g) => g.contains(document.activeElement));
+    const row = groups[at];
+    if (row === undefined) return undefined;
+    const inRow = [...row.querySelectorAll<HTMLElement>(ITEMS)];
+    const index = inRow.indexOf(document.activeElement as HTMLElement);
+    if (key === "ArrowRight") return inRow[(index + 1) % inRow.length];
+    if (key === "ArrowLeft") return inRow[(index - 1 + inRow.length) % inRow.length];
+    if (key !== "ArrowDown" && key !== "ArrowUp") return undefined;
+    const other = groups[(at + (key === "ArrowDown" ? 1 : -1) + groups.length) % groups.length];
+    const options = [...(other?.querySelectorAll<HTMLElement>(ITEMS) ?? [])];
+    return options.find((el) => el.getAttribute("aria-checked") === "true") ?? options[0];
+  }
+
   function onMenuKeyDown(e: React.KeyboardEvent) {
+    if (rows && ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+      e.preventDefault();
+      moveInRows(e.key)?.focus();
+      return;
+    }
     const all = items();
     const index = all.indexOf(document.activeElement as HTMLElement);
     let next: HTMLElement | undefined;

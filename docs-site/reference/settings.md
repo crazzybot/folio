@@ -36,7 +36,7 @@ as you save the file.
 | `workspace` | The folder Folio opens. |
 | `skipDirs` | Folder names skipped wherever they appear. |
 | `maxDepth` | How many folder levels below the workspace are scanned: `docs/guide.md` is depth 1. `null` scans every level. |
-| `theme` | `"system"`, `"light"` or `"dark"`. The ◐ menu sets the same value. |
+| `theme` | `"system"`, `"light"` or `"dark"`. The **Aa** menu sets the same value. |
 | `editor` | The editor for **Open in Editor**. On macOS, an app name such as `"Visual Studio Code"` or `"Cursor"`; on Windows and Linux, a command on the `PATH`, such as `"code"`. |
 | `reviewIntroOn`, `reviewIntro` | **Settings → Review notes**: whether review notes start with instructions for the agent, and their wording. `""` uses the default; `{documents}` stands for the file name or "3 documents". Folio's MCP server reads them too. |
 

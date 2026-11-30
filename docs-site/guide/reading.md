@@ -149,5 +149,10 @@ or Escape in the list.
 
 ## Display options
 
-The ◐ menu in the header sets the appearance (System, Light, Dark), the
-document style (Default, Book, Compact), reading width and font size.
+The **Aa** menu in the header sets the appearance (System, Light, Dark), the
+document style (Default, Book, Compact), reading width and font size, each
+a row of buttons. Picking one applies it and closes the menu.
+
+The font size changes only the document. To scale the whole window, use
+**View → Zoom In** and **Zoom Out** (`⌘+` / `Ctrl++` and `⌘−` / `Ctrl+-`)
+in the desktop app.

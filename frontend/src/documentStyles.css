@@ -12,7 +12,7 @@
 
 /* Book: serif type and airy spacing, for long-form reading */
 :where([data-doc-style="book"]) .folio-document {
-  font-family: "Iowan Old Style", Charter, "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  font-family: var(--font-serif);
   line-height: 1.75;
   hyphens: auto;
   text-wrap: pretty;
