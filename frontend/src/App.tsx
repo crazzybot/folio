@@ -47,6 +47,10 @@ import { useMarkReadWhenShown, useReads } from "./useReads";
 import { IS_DEMO, openReviewLoopDocs } from "./demo/links";
 import DemoBanner from "./components/DemoBanner";
 import DisplayMenu from "./components/DisplayMenu";
+import MoreMenu from "./components/MoreMenu";
+import { BookmarkIcon, EditorIcon, OutlineIcon, PrintIcon } from "./components/HeaderIcons";
+import { useToolbarFold } from "./components/useToolbarFold";
+import NotesMenu from "./components/NotesMenu";
 import { sectionChanges } from "../../packages/core/src/sections";
 import { slugify } from "./slug";
 import { BranchIcon, WorktreeIcon } from "./components/GitIcons";
@@ -56,7 +60,7 @@ import { branchSentence, changesById, folderName, isOnBase, repositoryOf, status
 import SettingsPanel from "./components/SettingsPanel";
 import SendNotesDialog, { ReviewNotesIcon, copyText } from "./components/SendNotesDialog";
 import { formatReviewNotes, reviewPath } from "./reviewNotes";
-import { agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, picked, pickedUpBy, sendDocuments, sendGroups } from "./sending";
+import { agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, picked, pickedUpBy, sendDocuments, sendGroups, unsentCount } from "./sending";
 import { newReplies, repliedNotes, repliesParts, repliesSummary } from "./threads";
 import type { Picked, SendItem, StateFilter } from "./sending";
 import type { Located } from "./marksView";
@@ -104,6 +108,8 @@ const BACK_SHORTCUT = IS_MAC_DESKTOP ? "⌘[" : "Alt+←";
 const EDITOR_SHORTCUT = IS_MAC_DESKTOP ? "⌘E" : "Ctrl+E";
 const FORWARD_SHORTCUT = IS_MAC_DESKTOP ? "⌘]" : "Alt+→";
 const REVIEW_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⇧⌘C" : "Ctrl+Shift+C";
+const NOTES_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⌥⌘N" : "Ctrl+Alt+N";
+const PRINT_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⌘P" : "Ctrl+P";
 
 /** What the Send dialog is opened on: a document, its source, and which of its notes. */
 interface SendScope {
@@ -464,6 +470,10 @@ function AppInner(): React.ReactElement {
   const closeDrawer = useCallback(() => setDrawer(null), []);
   const sidebarShown = sidebarAsDrawer ? drawer === "documents" : !collapsed;
   const outlinePressed = outlineAsDrawer ? drawer === "outline" : showOutline;
+  const toggleOutline = useCallback(() => {
+    if (outlineAsDrawer) setDrawer((d) => (d === "outline" ? null : "outline"));
+    else setShowOutline(!showOutline);
+  }, [outlineAsDrawer, showOutline, setShowOutline]);
   const sidebarRef = useRef<HTMLElement>(null);
   useDrawerFocus(sidebarAsDrawer && drawer === "documents", sidebarRef);
 
@@ -639,6 +649,8 @@ function AppInner(): React.ReactElement {
     if (contentId !== null) void markSeen(contentId, null, shownStatus);
   }, [contentId, markSeen, shownStatus]);
   const noteButtonRef = useRef<HTMLButtonElement>(null);
+  // ⋯, which the note's editor opens under while its button is folded into it
+  const moreAnchorRef = useRef<HTMLDivElement>(null);
   // Pressing the button while the editor is open saves and closes it (as any
   // click outside it does); the click that follows mustn't open it again
   const noteEditorWasOpen = useRef(false);
@@ -648,7 +660,7 @@ function AppInner(): React.ReactElement {
   // Under the toolbar button, or under what was clicked in the document (its status, Edit)
   const openNoteEditor = useCallback(
     (from?: HTMLElement) => {
-      const box = (from ?? noteButtonRef.current)?.getBoundingClientRect();
+      const box = (from ?? noteButtonRef.current ?? moreAnchorRef.current)?.getBoundingClientRect();
       if (box === undefined || contentId === null) return;
       setNoteEditor(
         from === undefined
@@ -677,7 +689,7 @@ function AppInner(): React.ReactElement {
       if (target !== null && "documentNote" in target) {
         setMarkFocus({ docId, target: { top: true }, nonce: Date.now() });
         // Under the toolbar button, which stays put across documents; shown once the document is
-        const box = noteButtonRef.current?.getBoundingClientRect();
+        const box = (noteButtonRef.current ?? moreAnchorRef.current)?.getBoundingClientRect();
         if (box !== undefined) setNoteEditor({ docId, right: box.right, bottom: box.bottom });
       } else if (target !== null) setMarkFocus({ docId, target, open: "highlight" in target, nonce: Date.now() });
       if (docId !== selectedId) navigate("/doc/" + encodeURIComponent(docId));
@@ -816,6 +828,28 @@ function AppInner(): React.ReactElement {
     if (contentId === null || contentValue === null || selectedDoc === null || selectedDoc.id !== contentId) return null;
     return { doc: selectedDoc, source: contentValue, withNote: true };
   }, [contentId, contentValue, selectedDoc]);
+
+  // The open document's notes the dialog would tick: the count on the header's Send button
+  // On a narrow window the header's buttons fold into ⋯ in this order, and
+  // last Send's label (docs/design/document-toolbar.md §5)
+  const headerRef = useRef<HTMLElement>(null);
+  const foldSteps = useMemo(
+    () => ["bookmark", "note", ...(editorName !== undefined ? ["editor"] : []), "outline", "send-label"],
+    [editorName],
+  );
+  // What folding each gives the path: an icon button and its gap; the last of
+  // the document's buttons takes its group's divider too; Send's label
+  const foldWidths = useMemo(() => {
+    const lastDocumentStep = foldSteps.filter((step) => step !== "outline" && step !== "send-label").at(-1);
+    return foldSteps.map((step) => (step === "send-label" ? 36 : step === lastDocumentStep ? 30 + 13 : 30));
+  }, [foldSteps]);
+  const foldedCount = useToolbarFold(headerRef, foldWidths);
+  const folded = new Set(foldSteps.slice(0, foldedCount));
+
+  const unsent = useMemo(() => {
+    const scope = openScope();
+    return scope === null ? 0 : unsentCount(groupsFor([scope]));
+  }, [openScope, groupsFor]);
 
   const openSendDialog = useCallback(() => {
     const scope = openScope();
@@ -1112,6 +1146,7 @@ function AppInner(): React.ReactElement {
         {/* ── Right panel ── */}
         <main className={styles.rightPanel} aria-label="Markdown viewer">
           <header
+            ref={headerRef}
             className={`${styles.editorHeader} ${sidebarAsDrawer || collapsed ? styles.editorHeaderInset : ""}`}
           >
             <button
@@ -1160,40 +1195,42 @@ function AppInner(): React.ReactElement {
 
             <Breadcrumb location={selectedDoc?.location ?? null} onFolderClick={focusFolder} />
 
-            <button
-              className={`${styles.iconBtn} ${documentBookmarked ? styles.iconBtnOn : ""}`}
-              onClick={() => {
-                if (contentId !== null) void toggleBookmark(contentId, null);
-              }}
-              disabled={contentId === null}
-              aria-pressed={documentBookmarked}
-              aria-label={`${documentBookmarked ? "Remove bookmark" : "Bookmark document"} (${BOOKMARK_SHORTCUT})`}
-              title={`${documentBookmarked ? "Remove bookmark" : "Bookmark document"} (${BOOKMARK_SHORTCUT})`}
-              type="button"
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeLinejoin="round" aria-hidden="true">
-                <path d="M4 2h8v12l-4-3-4 3z" fill={documentBookmarked ? "currentColor" : "none"} />
-              </svg>
-            </button>
-            <button
-              ref={noteButtonRef}
-              className={`${styles.iconBtn} ${documentNote !== undefined ? styles.iconBtnOn : ""} ${documentNoteNew ? styles.iconBtnNew : ""}`}
-              onPointerDown={() => {
-                noteEditorWasOpen.current = noteEditor !== null;
-              }}
-              onClick={() => {
-                if (noteEditorWasOpen.current) noteEditorWasOpen.current = false;
-                else if (noteEditor === null) openNoteEditor();
-              }}
-              disabled={contentId === null}
-              aria-haspopup="dialog"
-              aria-expanded={noteEditor !== null}
-              aria-label={documentNote !== undefined ? `Edit the note on this document${documentNoteNew ? " (new replies)" : ""}` : "Note on this document"}
-              title={documentNote !== undefined ? `Edit the note on this document${documentNoteNew ? ": new replies" : ""}` : "Note on this document"}
-              type="button"
-            >
-              <DocumentNoteIcon />
-            </button>
+            {!folded.has("bookmark") && (
+              <button
+                className={`${styles.iconBtn} ${documentBookmarked ? styles.iconBtnOn : ""}`}
+                onClick={() => {
+                  if (contentId !== null) void toggleBookmark(contentId, null);
+                }}
+                disabled={contentId === null}
+                aria-pressed={documentBookmarked}
+                aria-label={`${documentBookmarked ? "Remove bookmark" : "Bookmark document"} (${BOOKMARK_SHORTCUT})`}
+                title={`${documentBookmarked ? "Remove bookmark" : "Bookmark document"} (${BOOKMARK_SHORTCUT})`}
+                type="button"
+              >
+                <BookmarkIcon filled={documentBookmarked} />
+              </button>
+            )}
+            {!folded.has("note") && (
+              <button
+                ref={noteButtonRef}
+                className={`${styles.iconBtn} ${documentNote !== undefined ? styles.iconBtnOn : ""} ${documentNoteNew ? styles.iconBtnNew : ""}`}
+                onPointerDown={() => {
+                  noteEditorWasOpen.current = noteEditor !== null;
+                }}
+                onClick={() => {
+                  if (noteEditorWasOpen.current) noteEditorWasOpen.current = false;
+                  else if (noteEditor === null) openNoteEditor();
+                }}
+                disabled={contentId === null}
+                aria-haspopup="dialog"
+                aria-expanded={noteEditor !== null}
+                aria-label={documentNote !== undefined ? `Edit the note on this document${documentNoteNew ? " (new replies)" : ""}` : "Note on this document"}
+                title={documentNote !== undefined ? `Edit the note on this document${documentNoteNew ? ": new replies" : ""}` : "Note on this document"}
+                type="button"
+              >
+                <DocumentNoteIcon />
+              </button>
+            )}
             {noteEditor !== null && contentId !== null && (
               <DocumentNoteEditor
                 anchor={noteEditor}
@@ -1224,23 +1261,7 @@ function AppInner(): React.ReactElement {
               />
             )}
 
-            {/* Shown even with nothing to copy (disabled), so it's found and the toolbar keeps its place */}
-            <button
-              className={styles.iconBtn}
-              onClick={openSendDialog}
-              disabled={!canCopyReview}
-              aria-label={`Send review notes (${REVIEW_SHORTCUT})`}
-              title={
-                canCopyReview
-                  ? `Send review notes: ${REVIEW_SHORTCUT} copies the unsent ones`
-                  : "Send review notes: highlight a passage, or add a note on the document, first"
-              }
-              type="button"
-            >
-              <ReviewNotesIcon />
-            </button>
-
-            {editorName !== undefined && (
+            {editorName !== undefined && !folded.has("editor") && (
               <button
                 className={styles.iconBtn}
                 onClick={() => void window.markdownApi?.openInEditor()}
@@ -1249,30 +1270,37 @@ function AppInner(): React.ReactElement {
                 title={`Open in ${editorName ?? "editor"} (${EDITOR_SHORTCUT})`}
                 type="button"
               >
-                {/* A pencil */}
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M10.5 2.5l3 3L6 13H3v-3z" />
-                  <path d="M9 4l3 3" />
-                </svg>
+                <EditorIcon />
               </button>
             )}
 
-            <button
-              className={`${styles.iconBtn} ${outlinePressed ? styles.iconBtnPressed : ""}`}
-              onClick={() => {
-                if (outlineAsDrawer) setDrawer((d) => (d === "outline" ? null : "outline"));
-                else setShowOutline(!showOutline);
-              }}
-              aria-pressed={outlinePressed}
-              aria-label={outlinePressed ? "Hide outline" : "Show outline"}
-              title={outlinePressed ? "Hide outline" : "Show outline"}
-              type="button"
-            >
-              {/* A list of headings, indented by level */}
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true">
-                <path d="M2.5 4h11M5 7.33h8.5M5 10.67h8.5M7.5 14h6" opacity={outlinePressed ? 1 : 0.7} />
-              </svg>
-            </button>
+            {/* Gone with the last of the document's buttons */}
+            {foldSteps.some((step) => step !== "outline" && step !== "send-label" && !folded.has(step)) && (
+              <span className={styles.toolbarDivider} aria-hidden="true" />
+            )}
+
+            {!folded.has("outline") && (
+              <button
+                className={`${styles.iconBtn} ${outlinePressed ? styles.iconBtnPressed : ""}`}
+                onClick={toggleOutline}
+                aria-pressed={outlinePressed}
+                aria-label={outlinePressed ? "Hide outline" : "Show outline"}
+                title={outlinePressed ? "Hide outline" : "Show outline"}
+                type="button"
+              >
+                <OutlineIcon shown={outlinePressed} />
+              </button>
+            )}
+
+            <NotesMenu
+              notePlace={notePlace.id}
+              notesShownInline={notesShownInline}
+              onNotePlaceChange={setNotePlace}
+              shortcut={NOTES_SHORTCUT}
+              buttonClassName={`${styles.iconBtn} ${styles.iconBtnArrow}`}
+            />
+
+            <span className={styles.toolbarDivider} aria-hidden="true" />
 
             <DisplayMenu
               theme={theme}
@@ -1283,33 +1311,92 @@ function AppInner(): React.ReactElement {
               onFontSizeChange={setFontSize}
               docStyle={docStyle.id}
               onDocStyleChange={setDocStyle}
-              notePlace={notePlace.id}
-              notesShownInline={notesShownInline}
-              onNotePlaceChange={setNotePlace}
               buttonClassName={styles.iconBtn}
             />
 
+            <MoreMenu
+              anchorRef={moreAnchorRef}
+              buttonClassName={`${styles.iconBtn} ${folded.has("note") && documentNoteNew ? styles.iconBtnNew : ""}`}
+              items={[
+                ...(folded.has("bookmark")
+                  ? [
+                      {
+                        id: "bookmark",
+                        label: documentBookmarked ? "Remove bookmark" : "Bookmark document",
+                        shortcut: BOOKMARK_SHORTCUT,
+                        disabled: contentId === null,
+                        onSelect: () => {
+                          if (contentId !== null) void toggleBookmark(contentId, null);
+                        },
+                        icon: <BookmarkIcon filled={documentBookmarked} />,
+                      },
+                    ]
+                  : []),
+                ...(folded.has("note")
+                  ? [
+                      {
+                        id: "note",
+                        label: documentNote !== undefined ? `Edit the note on this document${documentNoteNew ? " (new replies)" : ""}` : "Note on this document",
+                        disabled: contentId === null,
+                        onSelect: () => openNoteEditor(),
+                        icon: <DocumentNoteIcon />,
+                      },
+                    ]
+                  : []),
+                ...(editorName !== undefined && folded.has("editor")
+                  ? [
+                      {
+                        id: "editor",
+                        label: `Open in ${editorName ?? "editor"}`,
+                        shortcut: EDITOR_SHORTCUT,
+                        disabled: contentValue === null,
+                        onSelect: () => void window.markdownApi?.openInEditor(),
+                        icon: <EditorIcon />,
+                      },
+                    ]
+                  : []),
+                ...(folded.has("outline")
+                  ? [{ id: "outline", label: outlinePressed ? "Hide outline" : "Show outline", onSelect: toggleOutline, icon: <OutlineIcon shown={outlinePressed} /> }]
+                  : []),
+                {
+                  id: "print",
+                  label: "Print…",
+                  shortcut: PRINT_SHORTCUT,
+                  disabled: contentValue === null,
+                  separatorBefore: foldedCount > 0 && !(foldedCount === 1 && folded.has("send-label")),
+                  onSelect: handlePrint,
+                  icon: <PrintIcon />,
+                },
+              ]}
+            />
+
+            {/* The main action, at the end and filled while there are notes to send. Shown even
+                with nothing to send (disabled), so it's found and the toolbar keeps its place */}
             <button
-              className={styles.iconBtn}
-              onClick={handlePrint}
-              disabled={contentValue === null}
-              aria-label="Print document"
-              title="Print document"
+              className={`${styles.sendBtn} ${unsent > 0 ? styles.sendBtnReady : ""} ${folded.has("send-label") ? styles.sendBtnCompact : ""}`}
+              onClick={openSendDialog}
+              disabled={!canCopyReview}
+              aria-label={
+                !canCopyReview
+                  ? "Send review notes"
+                  : unsent > 0
+                    ? `Send review notes: ${unsent} not sent yet`
+                    : "Send review notes: nothing new to send"
+              }
+              title={
+                canCopyReview
+                  ? `Send review notes: ${REVIEW_SHORTCUT} copies the unsent ones`
+                  : "Send review notes: highlight a passage, or add a note on the document, first"
+              }
               type="button"
             >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4.5 6V1.5h7V6" />
-                <path d="M4.5 12h-2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-2" />
-                <rect x="4.5" y="9.5" width="7" height="5" />
-              </svg>
+              <ReviewNotesIcon size={14} />
+              {!folded.has("send-label") && <span>Send</span>}
+              {unsent > 0 && (
+                <span className={styles.sendCount} aria-hidden="true">
+                  {unsent}
+                </span>
+              )}
             </button>
           </header>
 

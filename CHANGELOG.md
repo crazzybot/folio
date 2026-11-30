@@ -13,13 +13,24 @@ turns them into the next release's section.
 - Notes can be shown beside the text: each note is a card in a column to
   the right of the document, level with its passage. Click a card to open
   the whole conversation in it, with everything the popover has; a new note
-  is written in a card too. Choose **Beside**, **Inline** or **Icons** under
-  **Notes** in the ◐ menu, or press `⌥⌘N` / `Ctrl+Alt+N` to go to the next
+  is written in a card too. Choose **Beside**, **Inline** or **Icons** with
+  the notes button in the header, or press `⌥⌘N` / `Ctrl+Alt+N` to go to the next
   one. **Beside** is the default, and shows notes inline when the window is
   too narrow for the column. **Icons** is what **In margin** was.
 
 ### Changed
 
+- **Send** is a labelled button at the right end of the document's header,
+  filled and showing how many notes aren't sent yet. It opens the Send
+  dialog, as the clipboard button did. **Print…** moved to the header's
+  **⋯** menu; `⌘P` / `Ctrl+P` still prints.
+- Where notes are shown has its own button in the header, right of the
+  outline button, showing the current mode. It's no longer in the display
+  menu.
+- The display menu is **Aa** in the header, with each setting a row of
+  buttons: appearance, style, reading width and font size.
+- On a narrow window, the header's buttons move into its **⋯** menu one by
+  one instead of squeezing the file name.
 - A note with replies, inline or in a card, shows the latest message rather
   than your first one, with a line naming the first message and how many
   there are.

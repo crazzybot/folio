@@ -24,6 +24,7 @@ import {
   sendGroups,
   shownStates,
   unplacedFirst,
+  unsentCount,
 } from "./sending";
 import type { DocumentMeta, DocumentNote, Highlight, Round } from "./types";
 
@@ -184,6 +185,7 @@ describe("the Send dialog", () => {
   it("ticks open notes and sends what's ticked", () => {
     const selected = defaultSelection(groups);
     expect(selected.size).toBe(3);
+    expect(unsentCount(groups)).toBe(selected.size);
     selected.delete(highlightKey("adr.md", "late"));
     selected.add(highlightKey("adr.md", "sent"));
     const picks = picked(groups, selected);
