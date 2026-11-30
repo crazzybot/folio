@@ -48,6 +48,7 @@ import { IS_DEMO, openReviewLoopDocs } from "./demo/links";
 import DemoBanner from "./components/DemoBanner";
 import DisplayMenu from "./components/DisplayMenu";
 import MoreMenu from "./components/MoreMenu";
+import NotesMenu from "./components/NotesMenu";
 import { sectionChanges } from "../../packages/core/src/sections";
 import { slugify } from "./slug";
 import { BranchIcon, WorktreeIcon } from "./components/GitIcons";
@@ -105,6 +106,7 @@ const BACK_SHORTCUT = IS_MAC_DESKTOP ? "⌘[" : "Alt+←";
 const EDITOR_SHORTCUT = IS_MAC_DESKTOP ? "⌘E" : "Ctrl+E";
 const FORWARD_SHORTCUT = IS_MAC_DESKTOP ? "⌘]" : "Alt+→";
 const REVIEW_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⇧⌘C" : "Ctrl+Shift+C";
+const NOTES_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⌥⌘N" : "Ctrl+Alt+N";
 const PRINT_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⌘P" : "Ctrl+P";
 
 /** What the Send dialog is opened on: a document, its source, and which of its notes. */
@@ -1268,6 +1270,14 @@ function AppInner(): React.ReactElement {
               </svg>
             </button>
 
+            <NotesMenu
+              notePlace={notePlace.id}
+              notesShownInline={notesShownInline}
+              onNotePlaceChange={setNotePlace}
+              shortcut={NOTES_SHORTCUT}
+              buttonClassName={`${styles.iconBtn} ${styles.iconBtnArrow}`}
+            />
+
             <span className={styles.toolbarDivider} aria-hidden="true" />
 
             <DisplayMenu
@@ -1279,9 +1289,6 @@ function AppInner(): React.ReactElement {
               onFontSizeChange={setFontSize}
               docStyle={docStyle.id}
               onDocStyleChange={setDocStyle}
-              notePlace={notePlace.id}
-              notesShownInline={notesShownInline}
-              onNotePlaceChange={setNotePlace}
               buttonClassName={styles.iconBtn}
             />
 

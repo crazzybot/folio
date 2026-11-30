@@ -42,9 +42,9 @@ export const DOC_STYLES = [
  * narrow for it, which the hint says before it happens), or as icons only.
  */
 export const NOTE_PLACES = [
-  { id: "inline", label: "Inline", hint: null },
-  { id: "beside", label: "Beside", hint: "Inline on narrow windows" },
-  { id: "icons", label: "Icons", hint: null },
+  { id: "inline", label: "Inline", hint: "Under the passage, in the text", button: "Notes: inline" },
+  { id: "beside", label: "Beside", hint: "In a column; inline on narrow windows", button: "Notes: beside the text" },
+  { id: "icons", label: "Icons", hint: "A marker in the margin; open it to read", button: "Notes: icons in the margin" },
 ] as const;
 
 export type ReadingWidth = (typeof READING_WIDTHS)[number];

@@ -25,8 +25,9 @@ it and click the note button in the margin.
 
 ### Where notes are shown
 
-Choose under **Notes** in the ◐ menu, or press `⌥⌘N` / `Ctrl+Alt+N` to go to
-the next one. In the desktop app, they're also under **View → Notes**.
+Choose with the notes button in the header, right of the outline button: its
+icon shows the current mode. Or press `⌥⌘N` / `Ctrl+Alt+N` to go to the next
+one. In the desktop app, they're also under **View → Notes**.
 
 - **Beside** (the default): each note is a card in a column to the right of
   the text, level with its passage. Cards that would overlap move down. Click

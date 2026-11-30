@@ -152,6 +152,13 @@
   background: var(--color-hover-bg);
 }
 
+/* An icon button with a small arrow after it: it opens a menu (Notes ▾) */
+.iconBtnArrow {
+  width: auto;
+  gap: 2px;
+  padding: 0 var(--space-1) 0 5px;
+}
+
 .iconBtn:focus-visible {
   outline: 1px solid var(--color-accent);
   outline-offset: -1px;

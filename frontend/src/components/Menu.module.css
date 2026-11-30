@@ -1,23 +1,34 @@
-/* ─── More actions dropdown (header) ──────────────────────────────────────── */
+/* ─── The header's menus: display options, notes, more actions ───────────── */
 .root {
   position: relative;
   flex-shrink: 0;
   -webkit-app-region: no-drag;
 }
 
-/* VS Code-style context menu, as the display menu */
+/* VS Code-style context menu */
 .menu {
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
   z-index: 10;
-  min-width: 200px;
+  min-width: 180px;
   padding: var(--space-1) 0;
   background: var(--color-surface);
   border: 1px solid var(--color-input-border);
   border-radius: var(--radius-lg);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
   font-size: var(--text-ui);
+  /* Anchored to a small button, the menu would shrink to its narrowest: keep rows whole */
+  white-space: nowrap;
+}
+
+.heading {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
 }
 
 .item {
@@ -46,6 +57,13 @@
   cursor: default;
 }
 
+.check {
+  width: 1em;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+/* An item's icon, before its label: the notes modes, Print */
 .icon {
   display: flex;
   flex-shrink: 0;
@@ -55,16 +73,36 @@
   flex: 1;
 }
 
+/* An option with a line under it saying what it does: "Inline on narrow windows" */
+.labelWithHint {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.hint {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
 .shortcut {
   padding-left: var(--space-4);
   font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
+.item:hover .hint,
+.item:focus-visible .hint,
 .item:hover .shortcut,
 .item:focus-visible .shortcut {
   color: inherit;
   opacity: 0.8;
+}
+
+.separator {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--color-border);
 }
 
 @media print {
