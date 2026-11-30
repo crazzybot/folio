@@ -8,6 +8,7 @@
 
 ## Checklist
 
+- [ ] I've signed the [Contributor License Agreement](https://github.com/crazzybot/folio/blob/main/CLA.md) (the bot asks on your first PR)
 - [ ] Lint, type-check and tests pass for the parts I changed (see CONTRIBUTING.md)
 - [ ] README updated if user-visible behavior changed
 - [ ] If scanning rules changed: `tests/fixtures/expected-scan.json` updated and both scanners pass
