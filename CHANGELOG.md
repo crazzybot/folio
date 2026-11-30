@@ -46,6 +46,10 @@ turns them into the next release's section.
 - Resizing the agent panel on the right no longer makes the page flicker.
   With notes **Beside**, the notes column kept opening and closing while
   you dragged.
+- Switching notes between **Inline**, **Beside** and **Icons** keeps the
+  text you were reading in the middle of the view. So does resizing the
+  window, which can switch **Beside** to inline and back. The document
+  used to jump to another place, as notes make it longer or shorter.
 
 ### Fixed
 
