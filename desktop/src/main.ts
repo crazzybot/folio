@@ -1683,7 +1683,9 @@ function reserveAgentPanel(win: BrowserWindow, layout: PanelLayout, reloaded = f
   agentPanelLayout = layout;
   agentPanelCss = agentPanelCss.then(async (previous) => {
     if (win.isDestroyed()) return null;
-    if (previous !== null && !reloaded) await win.webContents.removeInsertedCSS(previous);
+    // The new room goes in before the previous one comes out: in between, the
+    // page would lay out a frame with no panel, wide enough for the notes
+    // column, and flicker while the panel is resized
     let inserted: string | null = null;
     if (layout.height > 0 || layout.width > 0) {
       // In the page's CSS pixels, which zooming makes larger than the window's.
@@ -1696,6 +1698,7 @@ function reserveAgentPanel(win: BrowserWindow, layout: PanelLayout, reloaded = f
         `:root { --agent-panel-height: ${height}px; --agent-panel-width: ${layout.width / zoom}px; --agent-panel-inset: ${inset}px; }`,
       );
     }
+    if (previous !== null && !reloaded) await win.webContents.removeInsertedCSS(previous);
     win.webContents.send("agent-panel:layout");
     return inserted;
   }).catch(() => null);
