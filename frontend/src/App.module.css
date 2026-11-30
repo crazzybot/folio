@@ -268,15 +268,9 @@
   text-align: center;
 }
 
-/* On a phone the icon and the count are enough */
-@media (max-width: 480px) {
-  .sendLabel {
-    display: none;
-  }
-
-  .sendBtn {
-    padding: 0 6px;
-  }
+/* Folded on a narrow window: the icon and the count are enough */
+.sendBtnCompact {
+  padding: 0 6px;
 }
 
 /* ─── Status bar ──────────────────────────────────────────────────────────── */

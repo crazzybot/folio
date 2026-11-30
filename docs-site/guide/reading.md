@@ -153,6 +153,10 @@ The **Aa** menu in the header sets the appearance (System, Light, Dark), the
 document style (Default, Book, Compact), reading width and font size, each
 a row of buttons. Picking one applies it and closes the menu.
 
+On a narrow window, the header's bookmark, note, editor and outline buttons
+move into its **⋯** menu, one by one, so the file name keeps its room.
+**Send** keeps its place and shows the number of notes without its label.
+
 The font size changes only the document. To scale the whole window, use
 **View → Zoom In** and **Zoom Out** (`⌘+` / `Ctrl++` and `⌘−` / `Ctrl+-`)
 in the desktop app.

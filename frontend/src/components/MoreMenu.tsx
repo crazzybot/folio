@@ -9,6 +9,8 @@ export interface MoreMenuItem {
   shortcut?: string;
   icon: React.ReactNode;
   disabled?: boolean;
+  /** A line above it: between the buttons folded in and the menu's own items. */
+  separatorBefore?: boolean;
   onSelect: () => void;
 }
 
@@ -16,14 +18,25 @@ interface MoreMenuProps {
   items: readonly MoreMenuItem[];
   /** Class for the trigger button, so it matches the header's other icon buttons. */
   buttonClassName?: string | undefined;
+  /** Set to the button's box: what a folded button's popover opens under. */
+  anchorRef?: React.RefObject<HTMLDivElement | null>;
 }
 
-/** The header's ⋯ button: actions used too rarely for a button of their own. */
-export default function MoreMenu({ items, buttonClassName }: MoreMenuProps): React.ReactElement {
+/**
+ * The header's ⋯ button: actions used too rarely for a button of their own,
+ * and on a narrow window the buttons folded into it (useToolbarFold).
+ */
+export default function MoreMenu({ items, buttonClassName, anchorRef }: MoreMenuProps): React.ReactElement {
   const { open, close, rootRef, buttonProps, menuProps } = useMenuButton();
 
   return (
-    <div className={styles.root} ref={rootRef}>
+    <div
+      className={styles.root}
+      ref={(el) => {
+        rootRef.current = el;
+        if (anchorRef) anchorRef.current = el;
+      }}
+    >
       <button {...buttonProps} className={buttonClassName} aria-label="More actions" title="More actions">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
           <circle cx="3.5" cy="8" r="1.1" />
@@ -34,7 +47,8 @@ export default function MoreMenu({ items, buttonClassName }: MoreMenuProps): Rea
 
       {open && (
         <div {...menuProps} aria-label="More actions" className={styles.menu}>
-          {items.map((item) => (
+          {items.map((item) => [
+            item.separatorBefore === true && <div key={`${item.id}-separator`} role="separator" className={styles.separator} />,
             <button
               key={item.id}
               type="button"
@@ -52,8 +66,8 @@ export default function MoreMenu({ items, buttonClassName }: MoreMenuProps): Rea
               </span>
               <span className={styles.label}>{item.label}</span>
               {item.shortcut !== undefined && <span className={styles.shortcut}>{item.shortcut}</span>}
-            </button>
-          ))}
+            </button>,
+          ])}
         </div>
       )}
     </div>

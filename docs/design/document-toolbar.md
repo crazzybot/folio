@@ -1,6 +1,6 @@
 # The document toolbar
 
-Status: in-progress: phases 1 to 3 of 4.
+Status: implemented (2026-11-30).
 Builds on [sending-notes.md](sending-notes.md) (the Send dialog) and
 [notes-column.md](notes-column.md) (the notes modes).
 
@@ -126,8 +126,11 @@ document", "Show outline") and its shortcut. **Notes ▾**, **Aa** and
 **Send** stay in the toolbar; Send drops its label to the icon and
 count. The breadcrumb shortens to the file name before anything folds.
 
-The widths come from the toolbar's measured room, not fixed breakpoints,
-since the sidebar and the outline change what's left.
+Folding follows the room the path has left, not fixed breakpoints, since
+the sidebar and the outline change what's left: the fewest buttons fold
+that leave the path 120 px, about a file name, and they unfold with 8 px
+to spare, so a window at the edge doesn't flicker. **Send**'s label folds
+last. The note's editor opens under **⋯** while its button is folded.
 
 ## 6. Accessibility
 

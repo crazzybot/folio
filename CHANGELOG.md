@@ -29,6 +29,8 @@ turns them into the next release's section.
   menu.
 - The display menu is **Aa** in the header, with each setting a row of
   buttons: appearance, style, reading width and font size.
+- On a narrow window, the header's buttons move into its **⋯** menu one by
+  one instead of squeezing the file name.
 - A note with replies, inline or in a card, shows the latest message rather
   than your first one, with a line naming the first message and how many
   there are.
