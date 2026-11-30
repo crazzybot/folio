@@ -43,6 +43,9 @@ turns them into the next release's section.
   **Resolved** is picked, as it does a highlight's. A resolved status change
   stayed listed once the document had the new status. So did a resolved
   note you kept to yourself.
+- Resizing the agent panel on the right no longer makes the page flicker.
+  With notes **Beside**, the notes column kept opening and closing while
+  you dragged.
 
 ### Fixed
 
