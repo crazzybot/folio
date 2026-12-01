@@ -191,6 +191,62 @@
       "location": "docs/plain.md",
       "title": "No headings here.",
       "headings": []
+    },
+    {
+      "id": "12f49898e1d923cdebf1eb6fe7630ff4ff51d8b8",
+      "filename": "plan.md",
+      "location": "docs/plan.md",
+      "title": "Rollout plan",
+      "headings": [
+        {
+          "level": 1,
+          "text": "Rollout plan",
+          "tasks": {
+            "done": 3,
+            "total": 7
+          }
+        },
+        {
+          "level": 2,
+          "text": "Phase 1",
+          "tasks": {
+            "done": 2,
+            "total": 3
+          }
+        },
+        {
+          "level": 2,
+          "text": "Phase 2",
+          "tasks": {
+            "done": 1,
+            "total": 4
+          }
+        },
+        {
+          "level": 3,
+          "text": "Later",
+          "tasks": {
+            "done": 0,
+            "total": 2
+          }
+        },
+        {
+          "level": 2,
+          "text": "Not tasks"
+        }
+      ],
+      "meta": {
+        "status": "in-progress",
+        "statusDetail": null,
+        "date": null,
+        "people": [],
+        "tags": [],
+        "statusLine": 3,
+        "tasks": {
+          "done": 3,
+          "total": 7
+        }
+      }
     }
   ],
   "attachments": [

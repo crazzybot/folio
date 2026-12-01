@@ -5,10 +5,18 @@
  * browser too.
  */
 
+/** How many of a document's (or a section's) tasks are ticked (docs/design/task-progress.md). */
+export interface TaskCount {
+  done: number;
+  total: number;
+}
+
 /** A section heading, for searching titles and headings without reading files. */
 export interface Heading {
   level: number; // 1-6
   text: string; // as rendered: no markdown syntax
+  /** The tasks under it, its subsections' included; left out when there are none. */
+  tasks?: TaskCount;
 }
 
 // One heading line: "## Text", optional closing #s; up to 3 spaces of indent
@@ -97,7 +105,100 @@ export function headingLines(lines: readonly string[], max = Infinity): HeadingL
   return headings;
 }
 
-/** ATX (# … ######) and one-line HTML headings outside fenced code blocks, in document order. */
+// ---------------------------------------------------------------------------
+// Tasks: GitHub task list items, as remark-gfm renders them as checkboxes
+// ---------------------------------------------------------------------------
+
+// Blockquote markers in front of a line: "> - [ ] task" is a task too
+const QUOTE_PREFIX = /^(?: {0,3}>[ \t]?)+/;
+// A list item: its indent and marker, then the rest of the line
+const LIST_ITEM = /^([ \t]*)(?:[-*+]|\d{1,9}[.)])(?:[ \t]+(.*))?$/;
+// The rest of a list item that's a task: a box, whitespace, then text ("- [ ]" alone isn't one)
+const TASK_BOX = /^\[([ xX])\][ \t]+\S/;
+const COMMENT_START = /^ {0,3}<!--/;
+
+/** Columns of leading whitespace, a tab to the next multiple of 4. */
+function indentOf(whitespace: string): number {
+  let columns = 0;
+  for (const char of whitespace) columns = char === "\t" ? columns + 4 - (columns % 4) : columns + 1;
+  return columns;
+}
+
+/** A task's line in the text it was found in, and whether it's ticked. */
+export interface TaskLine {
+  line: number;
+  done: boolean;
+}
+
+/**
+ * The task list items in `lines` (Markdown without its front matter), in
+ * order: not in fenced or indented code, or HTML comments. Nested items
+ * count on their own.
+ */
+export function taskLines(lines: readonly string[]): TaskLine[] {
+  const tasks: TaskLine[] = [];
+  let fence: string | null = null;
+  let comment = false;
+  // Inside a list, where an indented item is a nested one rather than code
+  let inList = false;
+  let previousBlank = true;
+  for (const [index, rawLine] of lines.entries()) {
+    const line = rawLine.replace(QUOTE_PREFIX, "");
+    const blank = line.trim() === "";
+    const wasBlank = previousBlank;
+    previousBlank = blank;
+    if (comment) {
+      if (line.includes("-->")) comment = false;
+      continue;
+    }
+    const fenceMatch = FENCE.exec(line);
+    if (fenceMatch?.[1] !== undefined) {
+      const marker = fenceMatch[1];
+      if (fence === null) fence = marker;
+      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
+      continue;
+    }
+    if (fence !== null || blank) continue;
+    if (COMMENT_START.test(line)) {
+      comment = !line.slice(line.indexOf("<!--") + 4).includes("-->");
+      continue;
+    }
+    const item = LIST_ITEM.exec(line);
+    const indent = indentOf(/^[ \t]*/.exec(line)?.[0] ?? "");
+    if (item === null || (indent >= 4 && !inList)) {
+      // Text after a blank line, back at the margin, ends the list; a heading always does
+      if (indent < 2 && (wasBlank || HEADING_LINE.test(line))) inList = false;
+      continue;
+    }
+    inList = true;
+    const box = TASK_BOX.exec(item[2] ?? "");
+    if (box?.[1] !== undefined) tasks.push({ line: index, done: box[1] !== " " });
+  }
+  return tasks;
+}
+
+function count(tasks: readonly TaskLine[]): TaskCount {
+  return { done: tasks.filter((task) => task.done).length, total: tasks.length };
+}
+
+/** The document's tasks, ticked and all; null when it has none. */
+export function countTasks(text: string): TaskCount | null {
+  const tasks = taskLines(splitFrontMatter(text).body.split(/\r\n|\r|\n/));
+  return tasks.length === 0 ? null : count(tasks);
+}
+
+/**
+ * ATX (# … ######) and one-line HTML headings outside fenced code blocks, in
+ * document order, each with the tasks in its section (its subsections' included).
+ */
 export function extractHeadings(text: string): Heading[] {
-  return headingLines(splitFrontMatter(text).body.split(/\r\n|\r|\n/), MAX_HEADINGS).map(({ level, text }) => ({ level, text }));
+  const lines = splitFrontMatter(text).body.split(/\r\n|\r|\n/);
+  const found = headingLines(lines);
+  const tasks = found.length === 0 ? [] : taskLines(lines);
+  return found.slice(0, MAX_HEADINGS).map(({ level, text, line }, i) => {
+    // The section runs to the next heading at the same level or above
+    const end = found.slice(i + 1).find((heading) => heading.level <= level)?.line ?? Infinity;
+    const inside = tasks.filter((task) => task.line > line && task.line < end);
+    return inside.length === 0 ? { level, text } : { level, text, tasks: count(inside) };
+  });
 }

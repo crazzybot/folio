@@ -21,7 +21,7 @@ import type { ViewAnchor } from "../viewAnchor";
 import rehypeHeadingIds from "../headingIds";
 import { clearMatches, findMatches, showMatches } from "../searchHighlight";
 import MarksLayer from "./MarksLayer";
-import { findBookmark, headingIdentities } from "../bookmarks";
+import { findBookmark, headingIdentities, sameHeading } from "../bookmarks";
 import type { MarkFocus } from "./MarksLayer";
 import type { Bookmark, BookmarkHeading, DocumentNote, Highlight, HighlightColor, NoteState, Round, TextAnchor } from "../types";
 import FindBar from "./FindBar";
@@ -1167,6 +1167,23 @@ export default function MarkdownViewer({
     }
     return counts;
   }, [outlineSections, highlights]);
+  // Each outline entry's tasks, from the scan (identified as bookmarks are):
+  // it comes with each rescan, so the counts follow an agent ticking tasks
+  const outlineTasks = useMemo(() => {
+    const scanned = headingIdentities(currentDoc?.headings ?? []);
+    const tasks = currentDoc?.headings.map((h) => h.tasks) ?? [];
+    return headingIdentities(outlineHeadings.map((h) => ({ level: h.level, text: h.text.replace(/\s+/g, " ") }))).map((heading) => {
+      const i = scanned.findIndex((h) => sameHeading(h, heading));
+      return i < 0 ? undefined : tasks[i];
+    });
+  }, [outlineHeadings, currentDoc?.headings]);
+  // The task count in the header goes to the first open task: the one an agent is on, or takes next
+  const openFirstTask = useCallback(() => {
+    const box = articleRef.current?.querySelector<HTMLInputElement>('input[type="checkbox"]:not(:checked)');
+    if (box === null || box === undefined) return;
+    saveScroll();
+    (box.closest("li") ?? box).scrollIntoView({ behavior: "auto", block: "center" });
+  }, [saveScroll]);
   // Above the text: the marks layer lists the highlights it couldn't find in it there,
   // and in the pinned header's details while they're open
   const [unplacedSlot, setUnplacedSlot] = useState<HTMLDivElement | null>(null);
@@ -1291,6 +1308,7 @@ export default function MarkdownViewer({
               notFound={markHandlers === undefined ? 0 : notFound}
               onUnplacedSlot={setUnplacedSlot}
               onPinnedSlot={setPinnedSlot}
+              onOpenTask={openFirstTask}
             />
             <article className={`${styles.article} folio-document`} aria-label="Rendered markdown" ref={articleRef}>
               <LinkContext.Provider value={linkHandlers}>
@@ -1356,6 +1374,7 @@ export default function MarkdownViewer({
           {...(outlineDrawer === undefined ? {} : { drawer: { open: outlineDrawer.open, onClose: outlineDrawer.onClose } })}
           highlightCounts={outlineCounts}
           bookmarked={outlineBookmarked}
+          taskCounts={outlineTasks}
         />
       )}
     </div>

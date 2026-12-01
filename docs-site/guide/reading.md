@@ -62,9 +62,22 @@ written. A document whose front matter has none of those fields shows just
 
 The values can be selected and copied. Folio remembers whether the
 properties are open, and which view, for every document. In a document with
-a status, a bar with the status stays at the top of the view as you scroll
+a status or tasks, a bar with them stays at the top of the view as you scroll
 down: the arrow at its right opens the same line, and the properties under
 it.
+
+## Task lists
+
+A document with task lists (`- [ ]` and `- [x]`) shows how many are done
+beside its status: a ring and **3 of 8 tasks**. Click it to go to the first
+open task. With every task done, the count turns green. The hover card in
+the document list says the same, and the outline shows each section's count
+at the end of its heading: **Phase 2 · 3 of 5**, its subsections' tasks
+included.
+
+The count updates as the file changes, so you can watch an agent work down a
+plan. Folio only counts the tasks: the checkboxes can't be ticked in Folio,
+and it doesn't change the document's status when they're all done.
 
 <!-- TODO: front matter example, and how "Superseded by" links work -->
 

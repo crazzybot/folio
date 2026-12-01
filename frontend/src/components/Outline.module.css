@@ -61,6 +61,25 @@
   text-overflow: ellipsis;
 }
 
+/* Tasks in the section, done of all: at the end, before the bookmark and highlights */
+.tasks {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-text-subtle);
+}
+
+.tasksDone {
+  color: var(--color-status-accepted);
+}
+
+.tasks + .bookmark,
+.tasks + .marks {
+  margin-left: 0;
+}
+
 /* A bookmarked heading: at the end, before its highlight count */
 .bookmark {
   flex-shrink: 0;

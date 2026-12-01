@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  countTasks,
   extractHeadings,
   extractMeta,
   findDocument,
@@ -109,6 +110,61 @@ describe("extractHeadings", () => {
     expect(extractHeadings(text)).toEqual([
       { level: 1, text: "A b" },
       { level: 3, text: "c" },
+    ]);
+  });
+});
+
+describe("countTasks", () => {
+  const counted = (text: string) => countTasks(text);
+
+  it("counts task list items, ticked and all", () => {
+    expect(counted("- [ ] a\n- [x] b\n* [X] c\n+ [ ] d\n1. [ ] e\n2) [x] f\n")).toEqual({ done: 3, total: 6 });
+  });
+
+  it("is null without tasks", () => {
+    expect(counted("# Title\n\n- a list\n")).toBeNull();
+  });
+
+  it("counts nested items and items in quotes", () => {
+    expect(counted("- [ ] a\n  - [x] b\n\n- c\n\n    - [ ] d\n\n> - [ ] e\n")).toEqual({ done: 1, total: 4 });
+  });
+
+  it("needs text after the box, as the renderer does", () => {
+    expect(counted("- [ ]\n- [x]no space\n-[ ] no marker space\n- [  ] wide\n")).toBeNull();
+  });
+
+  it("leaves out code, comments and front matter", () => {
+    const text = [
+      "---",
+      "todo: - [ ] in front matter",
+      "---",
+      "```",
+      "- [ ] fenced",
+      "```",
+      "<!-- - [ ] one line -->",
+      "<!--",
+      "- [ ] in a comment",
+      "-->",
+      "",
+      "    - [ ] indented code",
+      "",
+      "Para",
+      "    - [ ] a paragraph's lazy line",
+      "",
+      "- [ ] counted",
+    ].join("\n");
+    expect(counted(text)).toEqual({ done: 0, total: 1 });
+  });
+});
+
+describe("extractHeadings tasks", () => {
+  it("counts each section's tasks, its subsections' included", () => {
+    const text = "# Plan\n\n## One\n\n- [x] a\n\n### Sub\n\n- [ ] b\n\n## Two\n\nNo tasks.\n";
+    expect(extractHeadings(text)).toEqual([
+      { level: 1, text: "Plan", tasks: { done: 1, total: 2 } },
+      { level: 2, text: "One", tasks: { done: 1, total: 2 } },
+      { level: 3, text: "Sub", tasks: { done: 0, total: 1 } },
+      { level: 2, text: "Two" },
     ]);
   });
 });

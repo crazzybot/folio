@@ -1,0 +1,50 @@
+.progress {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+.button {
+  margin: -1px -6px;
+  padding: 1px 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--color-hover-bg);
+  color: var(--color-text);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-accent);
+}
+
+.ring {
+  flex-shrink: 0;
+}
+
+.track {
+  stroke: var(--color-text-subtle);
+  opacity: 0.4;
+}
+
+.fill {
+  stroke: var(--color-status-accepted);
+}
+
+/* Every task done: the count in the done colour */
+.complete {
+  color: var(--color-status-accepted);
+}
+
+.complete .track {
+  stroke: var(--color-status-accepted);
+  opacity: 1;
+}
