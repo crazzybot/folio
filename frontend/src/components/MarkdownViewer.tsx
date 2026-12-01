@@ -45,6 +45,7 @@ import { loadRehypeKatex, loadedRehypeKatex, mayContainMath } from "../katexLoad
 import type { RehypeKatex } from "../katexLoader";
 import remarkObsidian from "../obsidian";
 import { isCounted, unplacedFirst } from "../sending";
+import { readTasks, taskBoxes } from "../taskList";
 import { frontMatterProperties } from "../frontMatter";
 import DocumentHeader, { hasPinnedSummary } from "./DocumentHeader";
 import type { ChangesBannerProps } from "./ChangesBanner";
@@ -1177,13 +1178,17 @@ export default function MarkdownViewer({
       return i < 0 ? undefined : tasks[i];
     });
   }, [outlineHeadings, currentDoc?.headings]);
-  // The task count in the header goes to the first open task: the one an agent is on, or takes next
-  const openFirstTask = useCallback(() => {
-    const box = articleRef.current?.querySelector<HTMLInputElement>('input[type="checkbox"]:not(:checked)');
-    if (box === null || box === undefined) return;
-    saveScroll();
-    (box.closest("li") ?? box).scrollIntoView({ behavior: "auto", block: "center" });
-  }, [saveScroll]);
+  // The task count in the header lists the tasks as rendered, and goes to the one chosen
+  const listTasks = useCallback(() => (articleRef.current === null ? [] : readTasks(articleRef.current)), []);
+  const openTask = useCallback(
+    (index: number) => {
+      const box = articleRef.current === null ? undefined : taskBoxes(articleRef.current)[index];
+      if (box === undefined) return;
+      saveScroll();
+      (box.closest("li") ?? box).scrollIntoView({ behavior: "auto", block: "center" });
+    },
+    [saveScroll],
+  );
   // Above the text: the marks layer lists the highlights it couldn't find in it there,
   // and in the pinned header's details while they're open
   const [unplacedSlot, setUnplacedSlot] = useState<HTMLDivElement | null>(null);
@@ -1308,7 +1313,8 @@ export default function MarkdownViewer({
               notFound={markHandlers === undefined ? 0 : notFound}
               onUnplacedSlot={setUnplacedSlot}
               onPinnedSlot={setPinnedSlot}
-              onOpenTask={openFirstTask}
+              listTasks={listTasks}
+              onOpenTask={openTask}
             />
             <article className={`${styles.article} folio-document`} aria-label="Rendered markdown" ref={articleRef}>
               <LinkContext.Provider value={linkHandlers}>

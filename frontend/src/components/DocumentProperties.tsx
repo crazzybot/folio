@@ -3,6 +3,7 @@ import { propertiesLabel } from "../frontMatter";
 import type { FrontMatter } from "../frontMatter";
 import type { FrontMatterView } from "../readerPrefs";
 import { requestDone, statusNew, statusText, supersedingDocument } from "../status";
+import type { TaskItem } from "../taskList";
 import { newReplies } from "../threads";
 import type { DocumentMeta, DocumentNote, Metadata } from "../types";
 import DocumentNoteIcon from "./DocumentNoteIcon";
@@ -31,8 +32,10 @@ interface DocumentPropertiesProps {
   onEditNote?: ((from: HTMLElement) => void) | undefined;
   /** Front matter to open from the end of the strip; undefined when the document has none. */
   frontMatter?: FrontMatterProps | undefined;
-  /** Scroll to the first open task (clicking the task count). */
-  onOpenTask?: (() => void) | undefined;
+  /** The document's tasks as rendered, for the task count's menu. */
+  listTasks?: (() => TaskItem[]) | undefined;
+  /** Scroll to a task chosen in that menu. */
+  onOpenTask?: ((index: number) => void) | undefined;
   className?: string | undefined;
 }
 
@@ -52,6 +55,7 @@ export default function DocumentProperties({
   note,
   onEditNote,
   frontMatter,
+  listTasks,
   onOpenTask,
   className,
 }: DocumentPropertiesProps): React.ReactElement | null {
@@ -124,7 +128,7 @@ export default function DocumentProperties({
           )}
         </span>
       )}
-      {meta.tasks !== undefined && <TaskProgress tasks={meta.tasks} onOpenTask={onOpenTask} className={styles.tasks} />}
+      {meta.tasks !== undefined && <TaskProgress tasks={meta.tasks} listTasks={listTasks} onOpenTask={onOpenTask} className={styles.tasks} />}
       {described.map((part) => (
         <span key={part} className={styles.detail}>
           {part}

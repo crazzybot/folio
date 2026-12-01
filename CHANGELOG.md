@@ -12,9 +12,16 @@ turns them into the next release's section.
 
 - A document with task lists shows how many tasks are done beside its
   status: **3 of 8 tasks**, with a ring that fills as they're ticked.
-  Clicking it goes to the first open task. The hover card shows the count
+  Clicking it lists the tasks, ticked or not, under their headings;
+  choose one to go to it. The hover card shows the count
   too, and the outline shows each section's. It updates as the file
   changes, so you can follow an agent working down a plan.
+
+### Changed
+
+- The summary line pinned to the top of a document as you scroll: the
+  status and the note icon open your note on the document, and the arrow
+  shows only when the header has more to show than the line.
 
 ### Fixed
 
