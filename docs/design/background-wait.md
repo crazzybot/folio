@@ -1,6 +1,6 @@
 # Background wait: the review loop without polling
 
-Status: implemented: the background wait, its launcher and the panel's Stop. First run and the Send dialog's message are later changes. Builds on [review-loop.md](review-loop.md).
+Status: implemented. Builds on [review-loop.md](review-loop.md).
 
 In a review loop the agent calls `folio_wait_for_review` again and again,
 60 s at a time. Most calls come back empty: in the sessions so far, about
@@ -234,6 +234,19 @@ falls back to the 60 s waits of today.
 | A request between rounds | Ends the wait; the agent waits again after | Doesn't touch the wait |
 | Calls per round | Every empty wait, then the round | Start the command, one fetch |
 | Clients | Any MCP client | Claude Code (background Bash); others keep polling |
+
+## Releasing it
+
+The plugin is served from `main`, so its skill must not reach users
+before the server it calls. One pull request carries all three parts,
+with MCP server 0.6.0 and plugin 0.6.0:
+
+1. Publish MCP server 0.6.0 to npm from the pull request's branch. Its
+   new tool and command only add, so today's skill is unaffected.
+2. Merge the pull request: the plugin's new `/folio:review-loop` reaches
+   users with `/plugin marketplace update folio`.
+3. The desktop app's next release brings the panel's **Stop review loop**
+   and the user guide. Stop works with either wait.
 
 ## Trying it from a branch
 
