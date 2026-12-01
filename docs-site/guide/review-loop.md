@@ -245,7 +245,8 @@ Folio's plugin, to have the agent carry it out: for example
 plan's tasks in order:
 
 - **Progress in the plan.** It ticks each task's checkbox in the plan as
-  soon as the task is done, so the plan in Folio shows how far it got.
+  soon as the task is done, so the plan in Folio shows how far it got:
+  the count beside its status (**3 of 8 tasks**) fills as it goes.
 - **Questions on the documents.** A question that comes up goes on the
   task in the plan, or on the passage of the spec or ADR it's about, as
   the agent's other notes do. When it's about code, a test or another

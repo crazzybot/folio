@@ -4,11 +4,12 @@ import type { FrontMatter } from "../frontMatter";
 import type { FrontMatterView } from "../readerPrefs";
 import { requestDone, statusNew, statusText, supersedingDocument } from "../status";
 import { newReplies } from "../threads";
-import type { DocumentMeta, DocumentNote } from "../types";
+import type { DocumentMeta, DocumentNote, Metadata } from "../types";
 import DocumentNoteIcon from "./DocumentNoteIcon";
 import FrontMatterPanel from "./FrontMatterPanel";
 import NoteRequest from "./NoteRequest";
 import StatusIcon from "./StatusIcon";
+import TaskProgress from "./TaskProgress";
 import styles from "./DocumentProperties.module.css";
 
 /** The document's whole front matter, and whether it's open (useFrontMatterPrefs: shared by the header and the pinned bar). */
@@ -30,10 +31,12 @@ interface DocumentPropertiesProps {
   onEditNote?: ((from: HTMLElement) => void) | undefined;
   /** Front matter to open from the end of the strip; undefined when the document has none. */
   frontMatter?: FrontMatterProps | undefined;
+  /** Scroll to the first open task (clicking the task count). */
+  onOpenTask?: (() => void) | undefined;
   className?: string | undefined;
 }
 
-const NO_META = { status: null, statusDetail: null, date: null, people: [], tags: [], statusLine: null };
+const NO_META: Metadata = { status: null, statusDetail: null, date: null, people: [], tags: [], statusLine: null };
 
 /**
  * The document's metadata (front matter, or its status line) above its
@@ -49,6 +52,7 @@ export default function DocumentProperties({
   note,
   onEditNote,
   frontMatter,
+  onOpenTask,
   className,
 }: DocumentPropertiesProps): React.ReactElement | null {
   const panelId = useId();
@@ -120,6 +124,7 @@ export default function DocumentProperties({
           )}
         </span>
       )}
+      {meta.tasks !== undefined && <TaskProgress tasks={meta.tasks} onOpenTask={onOpenTask} className={styles.tasks} />}
       {described.map((part) => (
         <span key={part} className={styles.detail}>
           {part}

@@ -10,6 +10,7 @@ import DocumentNoteIcon from "./DocumentNoteIcon";
 import DocumentProperties from "./DocumentProperties";
 import type { FrontMatterProps } from "./DocumentProperties";
 import StatusIcon from "./StatusIcon";
+import TaskProgress from "./TaskProgress";
 import styles from "./DocumentHeader.module.css";
 
 interface DocumentHeaderProps {
@@ -29,6 +30,8 @@ interface DocumentHeaderProps {
   /** Where the marks layer lists the highlights not found in the text: in the header, and in the pinned bar's details while open. */
   onUnplacedSlot: (el: HTMLDivElement | null) => void;
   onPinnedSlot: (el: HTMLDivElement | null) => void;
+  /** Scroll to the first open task (clicking the task count). */
+  onOpenTask?: (() => void) | undefined;
 }
 
 /** A resolved note is done with: the header doesn't show it (DocumentProperties). */
@@ -38,7 +41,7 @@ function shownNote(note: DocumentNote | undefined): DocumentNote | undefined {
 
 /**
  * The header has a summary to pin to the top of the view once it's
- * scrolled past: a status, an open note on the document, or news.
+ * scrolled past: a status, a task count, an open note on the document, or news.
  */
 export function hasPinnedSummary(
   doc: DocumentMeta | undefined,
@@ -46,7 +49,7 @@ export function hasPinnedSummary(
   changes: ChangesBannerProps | undefined,
   notFound: number,
 ): boolean {
-  return (doc?.meta?.status ?? null) !== null || shownNote(note) !== undefined || changes !== undefined || notFound > 0;
+  return (doc?.meta?.status ?? null) !== null || doc?.meta?.tasks !== undefined || shownNote(note) !== undefined || changes !== undefined || notFound > 0;
 }
 
 /**
@@ -70,6 +73,7 @@ export default function DocumentHeader({
   notFound,
   onUnplacedSlot,
   onPinnedSlot,
+  onOpenTask,
 }: DocumentHeaderProps): React.ReactElement {
   // One choice for the header and the details under the pinned bar
   const frontMatterPrefs = useFrontMatterPrefs();
@@ -148,6 +152,7 @@ export default function DocumentHeader({
                     {statusNew(status, openNote) && <span className={styles.new}>New</span>}
                   </span>
                 )}
+                {doc?.meta?.tasks !== undefined && <TaskProgress tasks={doc.meta.tasks} onOpenTask={onOpenTask} />}
                 {openNote !== undefined && (
                   <span
                     className={`${styles.noteIcon} ${repliesNew > 0 ? styles.noteIconNew : ""}`}
@@ -182,6 +187,10 @@ export default function DocumentHeader({
                     note={note}
                     onEditNote={onEditNote}
                     frontMatter={frontMatterProps}
+                    onOpenTask={() => {
+                      setOpen(false);
+                      onOpenTask?.();
+                    }}
                   />
                 )}
                 <div className={styles.news}>
@@ -210,6 +219,7 @@ export default function DocumentHeader({
             note={note}
             onEditNote={onEditNote}
             frontMatter={frontMatterProps}
+            onOpenTask={onOpenTask}
           />
         )}
         <div className={styles.newsColumn}>

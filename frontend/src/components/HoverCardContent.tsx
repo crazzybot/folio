@@ -9,6 +9,7 @@ import { BranchIcon, WorktreeIcon } from "./GitIcons";
 import NoteRequest from "./NoteRequest";
 import NoteStateIcon from "./NoteStateIcon";
 import StatusIcon from "./StatusIcon";
+import { tasksText } from "./TaskProgress";
 import styles from "./HoverCard.module.css";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -50,7 +51,7 @@ export function DocumentCard({
     highlightCount > 0 && plural(highlightCount, "highlight", "highlights"),
     resolvedCount > 0 && `${resolvedCount} resolved`,
   ].filter(Boolean);
-  const { status = null, statusDetail = null, date = null, people = [], tags = [] } = doc.meta ?? {};
+  const { status = null, statusDetail = null, date = null, people = [], tags = [], tasks } = doc.meta ?? {};
   return (
     <>
       <div className={styles.title}>{doc.title}</div>
@@ -62,6 +63,7 @@ export function DocumentCard({
           {[status === null ? null : statusText({ status, statusDetail }), date].filter(Boolean).join(" · ")}
         </div>
       )}
+      {tasks !== undefined && <div className={styles.detail}>{tasksText(tasks)} done</div>}
       {people.length > 0 && <div className={styles.detail}>{people.join(", ")}</div>}
       {tags.length > 0 && <div className={styles.detail}>{tags.map((tag) => `#${tag}`).join("  ")}</div>}
       {marks.length > 0 && <div className={styles.detail}>{marks.join(" · ")}</div>}

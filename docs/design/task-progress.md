@@ -1,6 +1,6 @@
 # Task progress: n of m on documents with task lists
 
-Status: proposed (2026-11-30).
+Status: implemented (2026-11-30).
 Builds on [frontmatter-metadata.md](frontmatter-metadata.md) (what the
 scanner reads from a document, and the list rows) and
 [agent-questions.md](agent-questions.md) (the counts already on a row).

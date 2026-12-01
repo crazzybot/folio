@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { useDrawerFocus } from "../drawer";
+import type { TaskCount } from "../types";
 import DrawerCloseButton from "./DrawerCloseButton";
 import { BookmarkIcon } from "./MarksLayer";
 import styles from "./Outline.module.css";
@@ -20,6 +21,8 @@ interface OutlineProps {
   highlightCounts?: readonly number[];
   /** Whether each heading is bookmarked, by position in `headings`. */
   bookmarked?: readonly boolean[];
+  /** The tasks in each heading's section, its subsections' included, by position in `headings`. */
+  taskCounts?: readonly (TaskCount | undefined)[];
   /** In a narrow window: a drawer over the document, shown while open. */
   drawer?: { open: boolean; onClose: () => void };
 }
@@ -34,6 +37,7 @@ export default function Outline({
   onSelect,
   highlightCounts = [],
   bookmarked = [],
+  taskCounts = [],
   drawer,
 }: OutlineProps): React.ReactElement {
   const listRef = useRef<HTMLUListElement>(null);
@@ -81,7 +85,9 @@ export default function Outline({
         <ul className={styles.list} ref={listRef}>
           {headings.map((h, i) => {
             const count = highlightCounts[i] ?? 0;
+            const tasks = taskCounts[i];
             const marks = [
+              ...(tasks === undefined ? [] : [`${tasks.done} of ${tasks.total} ${tasks.total === 1 ? "task" : "tasks"} done`]),
               ...(bookmarked[i] === true ? ["bookmarked"] : []),
               ...(count > 0 ? [`${count} ${count === 1 ? "highlight" : "highlights"}`] : []),
             ];
@@ -98,6 +104,11 @@ export default function Outline({
                   onClick={() => onSelect(h.id)}
                 >
                   <span className={styles.itemText}>{h.text}</span>
+                  {tasks !== undefined && (
+                    <span className={`${styles.tasks} ${tasks.done >= tasks.total ? styles.tasksDone : ""}`} aria-hidden="true">
+                      {tasks.done} of {tasks.total}
+                    </span>
+                  )}
                   {bookmarked[i] === true && (
                     <span className={styles.bookmark} aria-hidden="true">
                       <BookmarkIcon filled />

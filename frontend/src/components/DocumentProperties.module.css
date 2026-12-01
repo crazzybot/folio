@@ -27,8 +27,9 @@
   flex-shrink: 0;
 }
 
-/* Date, decision makers: "·" between them and after the status */
+/* Date, decision makers: "·" between them and after the status or the task count */
 .status + .detail::before,
+.tasks + .detail::before,
 .detail + .detail::before {
   content: "·";
   margin-right: var(--space-3);

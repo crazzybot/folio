@@ -9,14 +9,14 @@ import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import type { Dirent } from "node:fs";
 import path from "node:path";
-import { extractHeadings, FENCE, FRONT_MATTER, HEADING_LINE, plainHeading, splitFrontMatter } from "./headings";
-import type { Heading } from "./headings";
+import { countTasks, extractHeadings, FENCE, FRONT_MATTER, HEADING_LINE, plainHeading, splitFrontMatter } from "./headings";
+import type { Heading, TaskCount } from "./headings";
 import { FRONT_MATTER_KEY, frontMatterFields, list, scalar } from "./frontMatter";
 import { IMAGE_TYPES } from "./imageTypes";
 import { normaliseStatus } from "./reviewNotes";
 
-export { extractHeadings, splitFrontMatter, wikiLinkText } from "./headings";
-export type { Heading } from "./headings";
+export { countTasks, extractHeadings, splitFrontMatter, wikiLinkText } from "./headings";
+export type { Heading, TaskCount } from "./headings";
 
 // ---------------------------------------------------------------------------
 // Data model
@@ -38,6 +38,8 @@ export interface Metadata {
    * "Status:" line, or the Status section's first line; null without a status.
    */
   statusLine: number | null;
+  /** Its task list items, ticked and all (task-progress.md); left out when it has none. */
+  tasks?: TaskCount;
 }
 
 export interface DocumentMeta {
@@ -205,7 +207,9 @@ export function extractMeta(text: string): Metadata | null {
     tags,
     statusLine,
   };
-  const empty = meta.status === null && meta.date === null && meta.people.length === 0 && meta.tags.length === 0;
+  const tasks = countTasks(text);
+  if (tasks !== null) meta.tasks = tasks;
+  const empty = meta.status === null && meta.date === null && meta.people.length === 0 && meta.tags.length === 0 && tasks === null;
   return empty ? null : meta;
 }
 

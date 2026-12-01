@@ -1,7 +1,15 @@
+/** How many of a document's (or a section's) tasks are ticked (task-progress.md). */
+export interface TaskCount {
+  done: number;
+  total: number;
+}
+
 /** A section heading, as rendered (no markdown syntax). */
 export interface Heading {
   level: number; // 1-6
   text: string;
+  /** The tasks under it, its subsections' included; left out when there are none. */
+  tasks?: TaskCount;
 }
 
 /** What a document says about itself: front matter fields, or its status line. */
@@ -17,6 +25,8 @@ export interface Metadata {
   tags: string[];
   /** The 1-based line the status is written on (front matter or a "Status:" line); null without a status. */
   statusLine: number | null;
+  /** Its task list items, ticked and all; left out when it has none. */
+  tasks?: TaskCount;
 }
 
 export interface DocumentMeta {
