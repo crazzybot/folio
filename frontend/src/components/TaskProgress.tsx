@@ -1,6 +1,9 @@
-import React from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import type { TaskItem } from "../taskList";
 import type { TaskCount } from "../types";
+import menuStyles from "./Menu.module.css";
 import styles from "./TaskProgress.module.css";
+import { useMenuButton } from "./useMenuButton";
 
 /** "3 of 8 tasks". */
 export function tasksText({ done, total }: TaskCount): string {
@@ -30,38 +33,123 @@ function ProgressRing({ done, total }: TaskCount): React.ReactElement {
   );
 }
 
+/** A task's box in the menu: ticked or not, as in the text. */
+function TaskBox({ done }: { done: boolean }): React.ReactElement {
+  return (
+    <svg
+      className={`${styles.box} ${done ? styles.boxDone : ""}`}
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="0.75" y="0.75" width="10.5" height="10.5" rx="2" strokeWidth="1.5" />
+      {done && <path d="M3.2 6.2 5.1 8l3.7-4" fill="none" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />}
+    </svg>
+  );
+}
+
 /**
- * The document's task count beside its status (task-progress.md). While
- * tasks are open it's a button to the first one, the one an agent working
- * down the plan is on; with all done, a plain count in the done colour.
+ * The document's task count beside its status (task-progress.md). With the
+ * tasks to list, it's a menu button: the menu lists them, ticked or not,
+ * under their headings, and choosing one goes to it. Focus starts on the
+ * first open task, the one an agent working down the plan is on. With
+ * every task done, the count is in the done colour.
  */
 export default function TaskProgress({
   tasks,
+  listTasks,
   onOpenTask,
   className,
 }: {
   tasks: TaskCount;
-  onOpenTask?: (() => void) | undefined;
+  /** The document's tasks as rendered, read when the menu opens. */
+  listTasks?: (() => TaskItem[]) | undefined;
+  /** Scroll to the task at this index (TaskItem.index). */
+  onOpenTask?: ((index: number) => void) | undefined;
   className?: string | undefined;
 }): React.ReactElement {
   const complete = tasks.done >= tasks.total;
+  const { open, close, rootRef, buttonProps, menuProps } = useMenuButton();
+  // Read when the menu opens: the text may have changed since the last time
+  const items = useMemo(() => (open && listTasks !== undefined ? listTasks() : []), [open, listTasks]);
+  // Fixed under the button: the pinned header's details scroll, and would clip it
+  const [place, setPlace] = useState<React.CSSProperties>({});
+
+  useLayoutEffect(() => {
+    const button = rootRef.current?.querySelector("button");
+    if (!open || button == null) return;
+    const rect = button.getBoundingClientRect();
+    const top = rect.bottom + 4;
+    setPlace({
+      top,
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - 368)),
+      maxHeight: Math.max(120, window.innerHeight - top - 16),
+    });
+  }, [open, rootRef]);
+
+  // Focus on the first open task rather than the first in the list (after useMenuButton's own)
+  useEffect(() => {
+    if (!open) return;
+    rootRef.current?.querySelector<HTMLElement>('[data-done="false"]')?.focus();
+  }, [open, rootRef]);
+
+  // The menu stays where it opened: scrolling the text closes it
+  useEffect(() => {
+    if (!open) return;
+    const onScroll = (e: Event) => {
+      if (!(e.target instanceof Node && rootRef.current?.contains(e.target))) close(false);
+    };
+    window.addEventListener("scroll", onScroll, true);
+    return () => window.removeEventListener("scroll", onScroll, true);
+  }, [open, close, rootRef]);
+
   const content = (
     <>
       <ProgressRing {...tasks} />
       {tasksText(tasks)}
     </>
   );
-  if (complete || onOpenTask === undefined) {
-    return <span className={`${styles.progress} ${complete ? styles.complete : ""} ${className ?? ""}`}>{content}</span>;
-  }
+  const classes = `${styles.progress} ${complete ? styles.complete : ""} ${className ?? ""}`;
+  if (listTasks === undefined || onOpenTask === undefined) return <span className={classes}>{content}</span>;
   return (
-    <button
-      type="button"
-      className={`${styles.progress} ${styles.button} ${className ?? ""}`}
-      onClick={onOpenTask}
-      title="Go to the first open task"
-    >
-      {content}
-    </button>
+    <div ref={rootRef} className={styles.root}>
+      <button {...buttonProps} className={`${classes} ${styles.button}`} title="Show the tasks">
+        {content}
+      </button>
+      {open && (
+        <div {...menuProps} aria-label="Tasks" className={`${menuStyles.menu} ${styles.menu}`} style={place}>
+          {items.length === 0 && <div className={styles.empty}>No tasks shown</div>}
+          {items.map((task, i) => [
+            task.heading !== null && task.heading !== items[i - 1]?.heading && (
+              <div key={`heading-${task.index}`} className={`${menuStyles.heading} ${styles.heading}`}>
+                {task.heading}
+              </div>
+            ),
+            <button
+              key={task.index}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              data-done={task.done}
+              className={`${menuStyles.item} ${styles.task} ${task.done ? styles.taskDone : ""}`}
+              style={{
+                paddingLeft: `calc(var(--space-3) + ${task.depth * 16}px)`,
+              }}
+              aria-label={`${task.done ? "Done" : "Open"}: ${task.text}`}
+              title={task.text}
+              onClick={() => {
+                close(false);
+                onOpenTask(task.index);
+              }}
+            >
+              <TaskBox done={task.done} />
+              <span className={styles.taskText}>{task.text || "(empty task)"}</span>
+            </button>,
+          ])}
+        </div>
+      )}
+    </div>
   );
 }

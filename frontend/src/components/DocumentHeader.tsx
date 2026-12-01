@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { statusNew, statusText } from "../status";
 import { newReplies } from "../threads";
+import { hiddenProperties } from "../frontMatter";
 import type { FrontMatter } from "../frontMatter";
 import { useFrontMatterPrefs } from "../readerPrefs";
+import type { TaskItem } from "../taskList";
 import type { DocumentMeta, DocumentNote } from "../types";
 import ChangesBanner, { changedParts } from "./ChangesBanner";
 import type { ChangesBannerProps } from "./ChangesBanner";
@@ -30,8 +32,10 @@ interface DocumentHeaderProps {
   /** Where the marks layer lists the highlights not found in the text: in the header, and in the pinned bar's details while open. */
   onUnplacedSlot: (el: HTMLDivElement | null) => void;
   onPinnedSlot: (el: HTMLDivElement | null) => void;
-  /** Scroll to the first open task (clicking the task count). */
-  onOpenTask?: (() => void) | undefined;
+  /** The document's tasks as rendered, for the task count's menu. */
+  listTasks?: (() => TaskItem[]) | undefined;
+  /** Scroll to a task chosen in that menu. */
+  onOpenTask?: ((index: number) => void) | undefined;
 }
 
 /** A resolved note is done with: the header doesn't show it (DocumentProperties). */
@@ -53,13 +57,37 @@ export function hasPinnedSummary(
 }
 
 /**
+ * The pinned bar's details would show more than its summary line: a note,
+ * news, people, tags, or front matter the strip doesn't show. Without any,
+ * the bar shows the properties strip itself, and has nothing to open.
+ */
+export function hasPinnedDetails(
+  doc: DocumentMeta | undefined,
+  note: DocumentNote | undefined,
+  frontMatter: FrontMatter | null,
+  changes: ChangesBannerProps | undefined,
+  notFound: number,
+): boolean {
+  const meta = doc?.meta;
+  return (
+    shownNote(note) !== undefined ||
+    changes !== undefined ||
+    notFound > 0 ||
+    (meta?.people.length ?? 0) > 0 ||
+    (meta?.tags.length ?? 0) > 0 ||
+    (frontMatter !== null && hiddenProperties(frontMatter, meta !== undefined) > 0)
+  );
+}
+
+/**
  * Above the document's text: its properties (status, date, people, tags,
  * the user's note), then what happened to it, in one card: the sections
  * that changed since it was read, and the highlights no longer found in
  * it. Once the header is scrolled out of view, a one-line summary of it
  * stays pinned to the top of the view: the status is always in sight, and
  * a highlight that went missing doesn't go unnoticed further down. The
- * whole header opens under it.
+ * whole header opens under it, when it has more to show than the line;
+ * when it hasn't, the line is the header's own properties strip.
  */
 export default function DocumentHeader({
   containerRef,
@@ -73,6 +101,7 @@ export default function DocumentHeader({
   notFound,
   onUnplacedSlot,
   onPinnedSlot,
+  listTasks,
   onOpenTask,
 }: DocumentHeaderProps): React.ReactElement {
   // One choice for the header and the details under the pinned bar
@@ -106,7 +135,8 @@ export default function DocumentHeader({
   }, [containerRef, summary]);
 
   const pinned = summary && scrolledPast;
-  const open = pinned && openFor === docKey;
+  const details = hasPinnedDetails(doc, note, frontMatter, changes, notFound);
+  const open = pinned && details && openFor === docKey;
   const setOpen = (value: boolean) => setOpenFor(value ? docKey : null);
 
   useEffect(() => {
@@ -131,35 +161,65 @@ export default function DocumentHeader({
           <div className={styles.bar} role="region" aria-label="Document summary">
             {/* At the bar's right edge, outside the text's column. Open, the
                 whole header takes the summary's place: it would only repeat it */}
-            <button
-              type="button"
-              className={styles.toggle}
-              onClick={() => setOpen(!open)}
-              aria-expanded={open}
-              aria-label={open ? "Hide details" : "Show details"}
-              title={open ? "Hide details" : "Show details"}
-            >
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                <path d={open ? "M2.5 7.5 6 4l3.5 3.5" : "M2.5 4.5 6 8l3.5-3.5"} strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-            {!open && (
+            {details && (
+              <button
+                type="button"
+                className={styles.toggle}
+                onClick={() => setOpen(!open)}
+                aria-expanded={open}
+                aria-label={open ? "Hide details" : "Show details"}
+                title={open ? "Hide details" : "Show details"}
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                  <path d={open ? "M2.5 7.5 6 4l3.5 3.5" : "M2.5 4.5 6 8l3.5-3.5"} strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            )}
+            {!details && doc !== undefined && (
+              <div className={`${styles.details} ${styles.compact}`}>
+                <DocumentProperties
+                  className={styles.detailsProperties}
+                  doc={doc}
+                  documents={documents}
+                  onOpenDocument={onOpenDocument}
+                  note={note}
+                  onEditNote={onEditNote}
+                  frontMatter={frontMatterProps}
+                  listTasks={listTasks}
+                  onOpenTask={onOpenTask}
+                />
+              </div>
+            )}
+            {details && !open && (
               <div className={styles.row}>
                 {status !== null && doc?.meta !== undefined && (
-                  <span className={styles.status}>
+                  // Opens the note on the document, as the status in the header does
+                  <button
+                    type="button"
+                    className={`${styles.status} ${styles.statusButton}`}
+                    onClick={(e) => onEditNote?.(e.currentTarget)}
+                    disabled={onEditNote === undefined}
+                    aria-haspopup="dialog"
+                    title={statusNew(status, openNote) ? "The status your note asked for: open the note" : "Suggest a status change"}
+                  >
                     <StatusIcon status={status} className={styles.statusIcon} />
                     {statusText(doc.meta)}
                     {statusNew(status, openNote) && <span className={styles.new}>New</span>}
-                  </span>
+                  </button>
                 )}
-                {doc?.meta?.tasks !== undefined && <TaskProgress tasks={doc.meta.tasks} onOpenTask={onOpenTask} />}
+                {doc?.meta?.tasks !== undefined && <TaskProgress tasks={doc.meta.tasks} listTasks={listTasks} onOpenTask={onOpenTask} />}
                 {openNote !== undefined && (
-                  <span
+                  <button
+                    type="button"
                     className={`${styles.noteIcon} ${repliesNew > 0 ? styles.noteIconNew : ""}`}
+                    onClick={(e) => onEditNote?.(e.currentTarget)}
+                    disabled={onEditNote === undefined}
+                    aria-haspopup="dialog"
+                    aria-label="Open your note on this document"
                     title={repliesNew > 0 ? (repliesNew === 1 ? "A new reply to your note" : `${repliesNew} new replies to your note`) : (openNote.text ?? "Your note on this document")}
                   >
                     <DocumentNoteIcon size={14} />
-                  </span>
+                  </button>
                 )}
                 {changes !== undefined && (
                   <span className={styles.changed}>
@@ -187,9 +247,10 @@ export default function DocumentHeader({
                     note={note}
                     onEditNote={onEditNote}
                     frontMatter={frontMatterProps}
-                    onOpenTask={() => {
+                    listTasks={listTasks}
+                    onOpenTask={(index) => {
                       setOpen(false);
-                      onOpenTask?.();
+                      onOpenTask?.(index);
                     }}
                   />
                 )}
@@ -219,6 +280,7 @@ export default function DocumentHeader({
             note={note}
             onEditNote={onEditNote}
             frontMatter={frontMatterProps}
+            listTasks={listTasks}
             onOpenTask={onOpenTask}
           />
         )}

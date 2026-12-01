@@ -63,14 +63,16 @@ written. A document whose front matter has none of those fields shows just
 The values can be selected and copied. Folio remembers whether the
 properties are open, and which view, for every document. In a document with
 a status or tasks, a bar with them stays at the top of the view as you scroll
-down: the arrow at its right opens the same line, and the properties under
-it.
+down. When the header has more than fits on the line, the arrow at its right
+opens the whole header there.
 
 ## Task lists
 
 A document with task lists (`- [ ]` and `- [x]`) shows how many are done
-beside its status: a ring and **3 of 8 tasks**. Click it to go to the first
-open task. With every task done, the count turns green. The hover card in
+beside its status: a ring and **3 of 8 tasks**. Click it for a list of the
+tasks, each with its checkbox and first words, under its section's heading;
+choose one to go to it. The list opens on the first open task, so `Return`
+takes you to where the work is. With every task done, the count turns green. The hover card in
 the document list says the same, and the outline shows each section's count
 at the end of its heading: **Phase 2 · 3 of 5**, its subsections' tasks
 included.
@@ -103,10 +105,13 @@ through. It stays until you open another document, even once the document
 counts as read. **Mark as Read** is there while it's unread; ✕ closes it.
 
 Once you scroll past the header, a summary line stays at the top of the
-view: the status, an icon if you left a note on the document, the sections
-that changed, and how many of your notes aren't found in the text any
-more. Click the arrow at its end to see the whole header there; click it
-again or press `Esc` to close it.
+view: the status, the task count, an icon if you left a note on the
+document, the sections that changed, and how many of your notes aren't found
+in the text any more. Click the status or the note icon to open your note on
+the document. When the header has more to show, such as tags, people or
+changed sections, click the arrow at the line's end to see the whole header
+there; click it again or press `Esc` to close it. When it has nothing more,
+the line is the header's own and has no arrow.
 
 In the desktop app, right-click a document for **Mark as Read** or **Mark as
 Unread** (back to the version you read before), or a folder for **Mark All

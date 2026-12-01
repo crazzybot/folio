@@ -80,6 +80,25 @@
   flex-shrink: 0;
 }
 
+/* The status opens the note on the document, as in the header (DocumentProperties.module.css) */
+.statusButton {
+  padding: 2px 6px 2px 2px;
+  margin: -2px -6px -2px -2px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.statusButton:disabled {
+  cursor: default;
+}
+
+.statusButton:hover:not(:disabled) {
+  background: var(--color-hover-bg);
+}
+
 /* Shortened first, but never past "Changed…" */
 .changed {
   min-width: 6em;
@@ -92,7 +111,17 @@
   position: relative;
   flex-shrink: 0;
   display: flex;
+  padding: 2px;
+  margin: -2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
   color: var(--color-accent);
+  cursor: pointer;
+}
+
+.noteIcon:hover:not(:disabled) {
+  background: var(--color-hover-bg);
 }
 
 /* New replies on the note, as in the header (DocumentProperties.module.css) */
@@ -171,6 +200,8 @@
   color: var(--color-text);
 }
 
+.statusButton:focus-visible,
+.noteIcon:focus-visible,
 .notFound:focus-visible,
 .toggle:focus-visible {
   outline: 2px solid var(--color-accent);
@@ -185,6 +216,11 @@
   /* Lined up with the article's text, beside the notes column (MarkdownViewer.module.css .withNotesColumn) */
   max-width: calc(var(--reading-width, 880px) + var(--notes-column-room, 0px));
   padding-right: calc(var(--space-8) + var(--notes-column-room, 0px));
+}
+
+/* Nothing more to show: the bar is the header's properties strip, at its size */
+.details.compact {
+  padding-bottom: 6px;
 }
 
 /* In the details' column rather than their own */

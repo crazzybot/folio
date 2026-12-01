@@ -48,3 +48,73 @@
   stroke: var(--color-status-accepted);
   opacity: 1;
 }
+
+/* ─── The menu of tasks (Menu.module.css .menu), fixed under the count ─── */
+.root {
+  flex-shrink: 0;
+  display: inline-flex;
+}
+
+/* Under .root: over the shared menu's own placement */
+.root .menu {
+  position: fixed;
+  right: auto;
+  z-index: 20;
+  width: max-content;
+  min-width: 220px;
+  max-width: min(360px, calc(100vw - 16px));
+  overflow-y: auto;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+.menu .heading {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.menu .heading:not(:first-child) {
+  margin-top: var(--space-1);
+}
+
+.task {
+  min-width: 0;
+}
+
+/* One line each: the first words say which task it is, the title has the rest */
+.taskText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.taskDone .taskText {
+  color: var(--color-text-muted);
+}
+
+.task:hover .taskText,
+.task:focus-visible .taskText {
+  color: inherit;
+}
+
+.box {
+  flex-shrink: 0;
+  fill: none;
+  stroke: var(--color-text-subtle);
+}
+
+.boxDone {
+  fill: var(--color-status-accepted);
+  stroke: var(--color-status-accepted);
+}
+
+.boxDone path {
+  stroke: var(--color-bg);
+}
+
+.empty {
+  padding: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+}
