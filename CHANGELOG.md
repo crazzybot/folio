@@ -19,6 +19,13 @@ turns them into the next release's section.
 
 ### Changed
 
+- In Claude Code, `/folio:review-loop` waits for your notes in the
+  background: the session stays free while you review, and your notes wake
+  the agent when you send them. Allow `Bash(~/.folio/bin/folio-wait *)` in
+  `/permissions` once so Claude Code doesn't ask each round. Other agents
+  keep waiting a minute at a time.
+- The agent panel's header shows **Stop review loop** while Claude is in a
+  review loop: click it to end the loop.
 - The summary line pinned to the top of a document as you scroll: the
   status and the note icon open your note on the document, and the arrow
   shows only when the header has more to show than the line.

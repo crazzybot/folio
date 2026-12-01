@@ -7,15 +7,16 @@ import { describe, expect, it } from "vitest";
 import { MarksStore, realPath } from "../../core/src/marks";
 import { Folio } from "../src/folio";
 import { createServer } from "../src/server";
+import type { ServerOptions } from "../src/server";
 
 /** A session with the server as an agent opens it, sending raw JSON-RPC. */
-async function session(folio: Folio, clientName: string) {
+async function session(folio: Folio, clientName: string, options: ServerOptions = {}) {
   const [agent, end] = InMemoryTransport.createLinkedPair();
   const answers = new Map<number, (message: JSONRPCMessage) => void>();
   agent.onmessage = (message) => {
     if ("id" in message && typeof message.id === "number") answers.get(message.id)?.(message);
   };
-  await createServer(folio).connect(end);
+  await createServer(folio, options).connect(end);
   await agent.start();
   let id = 0;
   const request = (method: string, params: Record<string, unknown>) =>
@@ -34,7 +35,7 @@ async function session(folio: Folio, clientName: string) {
 }
 
 describe("the MCP server", () => {
-  it("serves the five tools and signs replies with the client's name", async () => {
+  it("serves the six tools and signs replies with the client's name", async () => {
     const root = mkdtempSync(path.join(os.tmpdir(), "folio-mcp-root-"));
     const dataDir = mkdtempSync(path.join(os.tmpdir(), "folio-mcp-data-"));
     const doc = path.join(root, "plan.md");
@@ -49,7 +50,7 @@ describe("the MCP server", () => {
     const { request, callTool } = await session(new Folio({ root, dataDir, settings: () => ({}), watch: false }), "claude-code");
 
     const tools = (await request("tools/list", {})) as { result: { tools: { name: string }[] } };
-    expect(tools.result.tools.map((t) => t.name)).toEqual(["folio_list_documents", "folio_get_review_notes", "folio_wait_for_review", "folio_reply", "folio_add_notes"]);
+    expect(tools.result.tools.map((t) => t.name)).toEqual(["folio_list_documents", "folio_get_review_notes", "folio_wait_for_review", "folio_background_wait", "folio_reply", "folio_add_notes"]);
 
     const notes = await callTool("folio_get_review_notes", {});
     expect(notes.text).toContain(`note ${h.id.slice(0, 8)}`);
@@ -64,5 +65,33 @@ describe("the MCP server", () => {
     // Folio's refusals reach the agent as tool errors
     const refused = await callTool("folio_reply", { noteId: "deadbeef", text: "Hi" });
     expect([refused.isError, refused.text]).toEqual([true, `No note deadbeef under ${realPath(root)}`]);
+  });
+
+  it("gives the background wait's command line, for this session", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "folio mcp root-"));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "folio-mcp-data-"));
+    const { callTool } = await session(new Folio({ root, dataDir, settings: () => ({}), watch: false }), "claude-code");
+    const since = "2026-11-27T18:48:02.000Z";
+    const { text } = await callTool("folio_background_wait", { since });
+    const command = text.split("\n").find((line) => line.includes(" wait ")) ?? "";
+    expect(command).toContain(`--session ${process.pid} --since ${since} --client 'Claude Code'`);
+    // A root with a space is one quoted word
+    expect(command).toContain(`--root '${realPath(root)}'`);
+    expect(text).toContain("run_in_background");
+
+    const refused = await callTool("folio_background_wait", { since: "yesterday" });
+    expect(refused.isError).toBe(true);
+  });
+
+  it("starts the command with the launcher, as the permission rule names it", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "folio-mcp-root-"));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "folio-mcp-data-"));
+    const launcher = path.join(dataDir, "bin", "folio-wait");
+    const { callTool } = await session(new Folio({ root, dataDir, settings: () => ({}), watch: false }), "claude-code", { launcher });
+    const { text } = await callTool("folio_background_wait", { since: "2026-11-27T18:48:02.000Z" });
+    const command = text.split("\n").find((line) => line.includes("--session")) ?? "";
+    expect(command.startsWith(`${launcher} --root `)).toBe(true);
+    // Not the default data folder: the wait is told which
+    expect(command).toContain(`--data-dir ${dataDir}`);
   });
 });

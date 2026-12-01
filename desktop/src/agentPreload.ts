@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld("agentApi", {
   resize: (cols: number, rows: number) => ipcRenderer.send("agent:resize", cols, rows),
   restart: () => ipcRenderer.send("agent:restart"),
   copyReviewLoopCommand: () => ipcRenderer.send("agent:copy-review-loop"),
+  endLoop: () => ipcRenderer.send("agent:end-loop"),
   hide: () => ipcRenderer.send("agent:hide"),
   setHeight: (height: number) => ipcRenderer.send("agent:height", height),
   setWidth: (width: number) => ipcRenderer.send("agent:width", width),

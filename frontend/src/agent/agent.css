@@ -75,8 +75,9 @@ body {
   cursor: pointer;
 }
 
-/* The review loop's state, a pill as the status bar's Live one */
-.loop {
+/* The review loop: a pill as the status bar's Live one, its dot the state,
+   that stops the loop */
+.bar .loop {
   display: inline-flex;
   align-items: center;
   gap: 6px;

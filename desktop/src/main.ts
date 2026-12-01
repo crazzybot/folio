@@ -1751,6 +1751,7 @@ function createAgentPanel(win: BrowserWindow): AgentPanel {
     openExternal,
     backgroundColor: windowBackgroundColor,
     loops: () => agents.current(),
+    endLoop: (pid) => void agents.endLoop(pid),
   });
 }
 
