@@ -71,9 +71,10 @@ another folder, choose **Open Agent Here** in the folder's context menu.
 - **The review loop.** The header shows `/folio:review-loop` with a
   **Copy** button: paste it in the panel and press Enter, and Claude waits
   for the notes you send from Folio. Folio never types into the session.
-  The header then shows **Waiting for your notes** or **Working on your
-  notes**. To ask Claude for something else, type it in the panel: it
-  does it, then waits for your notes again. The command needs
+  The header then shows **Stop review loop**, its dot pulsing while
+  Claude waits for your notes; point at it to see whether it's waiting or
+  working on them, and click it to end the loop. To ask Claude for
+  something else, type it in the panel: the wait goes on meanwhile. The command needs
   Folio's plugin (above). On Windows, the header needs version 0.4.2 or
   later of Folio's MCP server.
 - **Claude Code not found.** If Claude Code isn't installed, or your shell
@@ -89,11 +90,17 @@ your review notes with `folio_wait_for_review`, address them, and keep going
 until you stop them. The agent only takes notes on documents in the folder
 it works in.
 
-The loop doesn't stop you talking to the agent. In Claude Code, type a
-message while it waits, such as "run the tests": it reaches the agent
-within a minute. Or press Esc and type it, for an answer at once. The agent
-does what you asked, then goes back to waiting for your notes. To end the
-loop, tell the agent to stop, or use **End Review Loop** (below).
+The loop doesn't stop you talking to the agent. In Claude Code, the
+agent waits in the background: the session stays free, so a message such
+as "run the tests" reaches it at once, and the wait goes on while it works.
+Your notes wake it when you send them. Each round, Claude Code asks before
+it runs the wait, unless you allow it once: in Claude Code, choose
+`/permissions` → **Allow** and add `Bash(~/.folio/bin/folio-wait *)`.
+
+Other agents wait a minute at a time: a message you type reaches them
+within a minute. The agent does what you asked, then goes back to waiting
+for your notes. To end the loop, tell the agent to stop, or use **End
+Review Loop** (below).
 
 - **Live** (desktop). A green **Live** pill in the status bar shows that an
   agent is waiting for your notes, whatever the sidebar shows. Point at it

@@ -46,6 +46,11 @@ Folio, **Send** in the **Send review notes** dialog, or **Save and Send** on
 a note, hands your notes straight to it. The agent addresses them, answers
 each one, and waits for the next round.
 
+In Claude Code, the wait runs as a background command,
+`~/.folio/bin/folio-wait`, which the server keeps up to date. Allow it once
+with `/permissions` → **Allow** → `Bash(~/.folio/bin/folio-wait *)`, or
+Claude Code asks each round.
+
 While it waits, Folio's desktop app shows a **Live** pill on the agent's
 folder. **End Review Loop** there tells the agent to stop waiting, and so
 does quitting Folio or opening another workspace.
@@ -70,6 +75,10 @@ does quitting Folio or opening another workspace.
   them as `folio_get_review_notes` does. Without notes by the timeout
   (`timeoutSeconds`, default 240), it returns, and the agent calls again
   with the `since` it gave.
+- `folio_background_wait`: for agents that run shell commands in the
+  background, such as Claude Code: a command that waits for your notes
+  and exits when you send them, so the session stays free meanwhile. The
+  agent then fetches them with `folio_wait_for_review`.
 
 ## Options
 

@@ -30,6 +30,8 @@ const MARKDOWN = /\.(md|markdown)$/i;
 // this long after the last change to the marks folder
 const RECHECK_MS = 10_000;
 const SETTLE_MS = 300;
+// A background wait renews its presence this often
+const RENEW_MS = 60_000;
 
 // A document only on another git branch keeps its marks where they are, as
 // in the desktop app: not moved to a namesake with the same content
@@ -47,6 +49,12 @@ export interface FolioOptions {
   settings?: () => Record<string, unknown>;
   /** Watch the root to keep the scan cached (off in tests). */
   watch?: boolean;
+  /**
+   * The session whose presence this keeps: the MCP server's process id.
+   * Default: this process. `folio-mcp wait` passes its server's
+   * (background-wait.md).
+   */
+  session?: number;
 }
 
 /** A document as `folio_list_documents` returns it. */
@@ -79,6 +87,15 @@ export interface WaitRequest {
   signal?: AbortSignal | undefined;
 }
 
+export interface SendWaitRequest {
+  /** Notes sent after this time (ISO 8601). */
+  since: string;
+  timeoutMs: number;
+  signal?: AbortSignal | undefined;
+  /** Whether the session's server still runs: when it doesn't, nothing would fetch the notes. */
+  alive?: (() => boolean) | undefined;
+}
+
 /** Notes the user sent, and the time to wait for the next ones after. */
 export interface SentNotes {
   text: string;
@@ -107,8 +124,10 @@ export interface AddNotesRequest {
 
 export class Folio {
   readonly root: string;
+  readonly dataDir: string;
+  /** The session's process id: its presence and stop files are named by it. */
+  readonly session: number;
   private readonly store: MarksStore;
-  private readonly dataDir: string;
   /** Rounds this session's waits have given the agent, by `delivery`. */
   private readonly delivered = new Set<string>();
   private readonly settings: () => Record<string, unknown>;
@@ -122,6 +141,7 @@ export class Folio {
     this.dataDir = options.dataDir;
     this.settings = options.settings ?? (() => readAppSettings());
     this.watching = options.watch ?? true;
+    this.session = options.session ?? process.pid;
   }
 
   close(): void {
@@ -310,7 +330,7 @@ export class Folio {
     if (Number.isNaN(after)) throw new FolioError(`${since} isn't a time: pass the since value Folio gave you, or leave it out`);
     const deadline = Date.now() + request.timeoutMs;
     for (let first = true; ; first = false) {
-      const stopped = await stopRequested(this.dataDir, process.pid);
+      const stopped = await stopRequested(this.dataDir, this.session);
       if (stopped !== null) {
         this.leave();
         return stopped;
@@ -339,6 +359,56 @@ export class Folio {
   }
 
   /**
+   * `waitForReview` without taking the notes: for `folio-mcp wait`, which
+   * runs in the background and wakes the agent, who then fetches them with
+   * folio_wait_for_review (background-wait.md). Keeps the session's presence
+   * as waiting, renewing `until` as it goes, so the app shows it live for as
+   * long as it runs.
+   *
+   * Resolves to "sent" when the user sends notes after `since` (the round
+   * isn't picked: the fetch does that), to why the loop ended when the app
+   * asks, to "gone" when the session's server no longer runs, and to null at
+   * the timeout or when `signal` aborts. Only "sent" and a timeout leave the
+   * presence file: the agent fetches, or waits again, as the session.
+   */
+  async waitForSend(request: SendWaitRequest, client: string): Promise<"sent" | "gone" | StopReason | null> {
+    const after = Date.parse(request.since);
+    if (Number.isNaN(after)) throw new FolioError(`${request.since} isn't a time: pass the since value Folio gave you`);
+    const deadline = Date.now() + request.timeoutMs;
+    let renewed = 0;
+    for (;;) {
+      const stopped = await stopRequested(this.dataDir, this.session);
+      if (stopped !== null) {
+        this.leave();
+        return stopped;
+      }
+      if (request.alive !== undefined && !request.alive()) {
+        this.leave();
+        return "gone";
+      }
+      if (request.signal?.aborted === true) {
+        this.leave();
+        return null;
+      }
+      if (Date.now() - renewed >= RENEW_MS) {
+        // A short until, renewed: the app stops showing a wait whose command was killed
+        const until = Math.min(deadline, Date.now() + 2 * RENEW_MS);
+        await this.announce({ state: "waiting", since: request.since, until: new Date(until).toISOString() }, client);
+        renewed = Date.now();
+      }
+      // Picked rounds went to the session already: a round in the same second as since is one
+      if ((await this.roundsAfter(after, true)).length > 0) {
+        // Let a send that spans documents finish before waking the agent
+        await this.marksChange(SETTLE_MS, request.signal);
+        return "sent";
+      }
+      const left = deadline - Date.now();
+      if (left <= 0) return null;
+      await this.marksChange(Math.min(left, RECHECK_MS), request.signal);
+    }
+  }
+
+  /**
    * Tell the app this session is in a review loop on the root (core
    * agents.ts). Removed by `leave`. Best effort: the wait works without it.
    */
@@ -347,7 +417,7 @@ export class Folio {
       // Set by Folio's agent panel for the agent it starts, which passes it on to us
       const panelSession = process.env["FOLIO_AGENT_SESSION"];
       await writePresence(this.dataDir, {
-        pid: process.pid,
+        pid: this.session,
         root: this.root,
         client,
         ...status,
@@ -360,8 +430,8 @@ export class Folio {
 
   /** Remove this session's presence file: on exit, synchronously. */
   leave(): void {
-    rmSync(presenceFile(this.dataDir, process.pid), { force: true });
-    rmSync(stopFile(this.dataDir, process.pid), { force: true });
+    rmSync(presenceFile(this.dataDir, this.session), { force: true });
+    rmSync(stopFile(this.dataDir, this.session), { force: true });
   }
 
   /**
@@ -400,15 +470,18 @@ export class Folio {
     };
   }
 
-  /** Each document's rounds sent to agents after `after` (ms) that this session hasn't had, as `sentAfter` takes them. */
-  private async roundsAfter(after: number): Promise<{ doc: DocumentMeta; marks: DocumentMarks; rounds: Round[] }[]> {
+  /**
+   * Each document's rounds sent to agents after `after` (ms) that this session hasn't had, as `sentAfter` takes them;
+   * with `unpicked`, only those no session has picked up.
+   */
+  private async roundsAfter(after: number, unpicked = false): Promise<{ doc: DocumentMeta; marks: DocumentMarks; rounds: Round[] }[]> {
     const from = Math.floor(after / 1000) * 1000;
     const documents = await this.documents();
     const { documents: marked } = await listMarks(this.store, this.root, documents, MARKS_OPTIONS);
     return marked.flatMap((marks) => {
       const doc = documents.find((d) => d.id === marks.docId);
       if (doc === undefined) return [];
-      const rounds = (marks.rounds ?? []).filter((r) => r.via === "send" && Date.parse(r.at) >= from && !this.delivered.has(delivery(doc, r)));
+      const rounds = (marks.rounds ?? []).filter((r) => r.via === "send" && Date.parse(r.at) >= from && !this.delivered.has(delivery(doc, r)) && !(unpicked && r.picked !== undefined));
       return rounds.length === 0 ? [] : [{ doc, marks, rounds }];
     });
   }

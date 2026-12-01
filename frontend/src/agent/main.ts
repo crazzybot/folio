@@ -71,16 +71,22 @@ function header(api: AgentApi, terminal: Terminal): Header {
   const title = document.createElement("span");
   title.className = "title";
   title.textContent = "Agent";
-  // The review loop: Claude waits for the notes sent from Folio
-  const loop = document.createElement("span");
+  // The review loop: Claude waits for the notes sent from Folio. One button,
+  // as the header has little room on the right: its dot says waiting or
+  // working, and it ends the loop as End Review Loop does (the panel has the
+  // one session, so no folder to name)
+  const loop = document.createElement("button");
   loop.className = "loop";
+  loop.textContent = "Stop review loop";
+  loop.setAttribute("aria-label", "End Review Loop");
   loop.hidden = true;
+  loop.addEventListener("click", () => api.endLoop());
   // Off: the command that starts it, to copy and paste into the session.
   // Folio doesn't send it: only the user's keys go in
   const offer = document.createElement("span");
   offer.className = "loopOffer";
   offer.hidden = true;
-  offer.title = "Paste it in the panel and press Enter: Claude waits for the notes you send from Folio. Esc stops it.";
+  offer.title = "Paste it in the panel and press Enter: Claude waits for the notes you send from Folio.";
   const command = document.createElement("code");
   const copy = document.createElement("button");
   copy.textContent = "Copy";
@@ -126,8 +132,8 @@ function header(api: AgentApi, terminal: Terminal): Header {
     copy.setAttribute("aria-label", `Copy ${loopCommand ?? ""}`);
     loop.hidden = state === "off";
     loop.dataset["state"] = state;
-    loop.textContent = state === "waiting" ? "Waiting for your notes" : "Working on your notes";
-    loop.title = state === "waiting" ? "Notes you send from Folio go to Claude. Press Esc in the panel to stop waiting." : "";
+    loop.title =
+      state === "waiting" ? "Claude is waiting for the notes you send from Folio. Click to stop." : "Claude is working on your notes. Click to stop the loop.";
   };
   const setPlace = (position: PanelPosition, rightFits: boolean) => {
     document.documentElement.dataset["position"] = position;

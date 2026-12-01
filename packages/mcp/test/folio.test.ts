@@ -426,3 +426,46 @@ describe("agentName", () => {
     expect(agentName(undefined)).toBe("Agent");
   });
 });
+
+describe("waitForSend", () => {
+  const send = (highlightIds: string[]) =>
+    store.send(adr(), { roundId: newRoundId(), highlightIds, documentNote: false, markSent: true, via: "send", client: "Claude Code" });
+  // The background command speaks for its server: here a made-up session
+  const SESSION = 424242;
+  const presence = () => JSON.parse(readFileSync(path.join(dataDir, "agents", `${SESSION}.json`), "utf8")) as Record<string, unknown>;
+  const command = () => new Folio({ root, dataDir, settings: () => settings, watch: false, session: SESSION });
+
+  it("wakes on a send without taking the notes, as the server's session", async () => {
+    const h = await note("Why not a single table?");
+    const since = new Date().toISOString();
+    const waiting = command().waitForSend({ since, timeoutMs: 5_000, alive: () => true }, "Claude Code");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(presence()).toMatchObject({ pid: SESSION, state: "waiting", since });
+    expect(Date.parse(String(presence()["until"]))).toBeLessThanOrEqual(Date.now() + 5_000);
+
+    await send([h.id]);
+    expect(await waiting).toBe("sent");
+    // Not picked: the server's fetch takes them, at once
+    expect((await records())[0]?.rounds?.[0]?.picked).toBeUndefined();
+    const server = new Folio({ root, dataDir, settings: () => settings, watch: false, session: SESSION });
+    const fetched = await server.waitForReview({ since, timeoutMs: 1_000 }, "Claude Code");
+    expect(typeof fetched === "object" && fetched?.notes).toBe(1);
+    expect(presence()).toMatchObject({ state: "working" });
+
+    // The next background wait from the fetch's since doesn't wake on that round again
+    const again = typeof fetched === "object" && fetched !== null ? fetched.since : "";
+    expect(await command().waitForSend({ since: again, timeoutMs: 300 }, "Claude Code")).toBeNull();
+  });
+
+  it("ends when the app stops the loop, or the server is gone", async () => {
+    const since = new Date().toISOString();
+    const waiting = command().waitForSend({ since, timeoutMs: 5_000 }, "Claude Code");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await requestStop(dataDir, SESSION);
+    expect(await waiting).toBe("ended");
+    expect(() => presence()).toThrow();
+
+    expect(await command().waitForSend({ since, timeoutMs: 5_000, alive: () => false }, "Claude Code")).toBe("gone");
+    expect(() => presence()).toThrow();
+  });
+});

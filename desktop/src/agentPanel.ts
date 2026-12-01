@@ -131,6 +131,8 @@ export interface AgentPanelOptions {
   backgroundColor: () => string;
   /** The review loops running now (AgentTracker). */
   loops: () => readonly RunningLoop[];
+  /** End the review loop of session `pid`, as End Review Loop does. */
+  endLoop: (pid: number) => void;
 }
 
 export class AgentPanel {
@@ -153,6 +155,8 @@ export class AgentPanel {
   /** The place last sent to the page. */
   private place: PanelPlace | null = null;
   private loop: LoopState = "off";
+  /** The MCP server whose review loop runs in the session, for the header's Stop. */
+  private loopPid: number | null = null;
   private loopCheck = 0;
 
   constructor(
@@ -301,7 +305,13 @@ export class AgentPanel {
     const state: LoopState = pty === null || ours === undefined ? "off" : ours.state;
     // A later check, or another session since, has the say
     if (check !== this.loopCheck || pty !== this.pty) return;
+    this.loopPid = state === "off" ? null : (ours?.pid ?? null);
     this.setLoop(state);
+  }
+
+  /** The header's Stop: end the session's review loop. */
+  endLoop(): void {
+    if (this.loopPid !== null) this.options.endLoop(this.loopPid);
   }
 
   setHeight(height: number): void {
@@ -331,6 +341,7 @@ export class AgentPanel {
     this.pty = null;
     this.session = null;
     this.replay = "";
+    this.loopPid = null;
     this.setLoop("off");
     if (pty === null) return;
     try {
@@ -483,6 +494,7 @@ export function registerAgentIpc(find: (sender: WebContents) => AgentPanel | nul
   });
   on("agent:restart", (panel) => panel.restart());
   on("agent:copy-review-loop", (panel) => panel.copyReviewLoopCommand());
+  on("agent:end-loop", (panel) => panel.endLoop());
   on("agent:hide", (panel) => panel.hide());
   on("agent:height", (panel, height) => {
     if (isSize(height)) panel.setHeight(height);

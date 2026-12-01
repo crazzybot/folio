@@ -124,6 +124,7 @@ function setup(
   const layouts: [number, number, number][] = [];
   const positions: string[] = [];
   const sizes: { width: number; height: number }[] = [];
+  const endedLoops: number[] = [];
   const win = fakeWindow(options.windowHeight, options.windowWidth);
   const panel: Panel = new AgentPanel(win as never, {
     url: "app://folio/agent.html",
@@ -139,6 +140,7 @@ function setup(
     openExternal: () => undefined,
     backgroundColor: () => "#000",
     loops: () => [],
+    endLoop: (pid) => endedLoops.push(pid),
   });
   /** The panel's page: what it was sent, and its view's place. */
   const page = () =>
@@ -151,6 +153,7 @@ function setup(
     layouts,
     positions,
     sizes,
+    endedLoops,
     page,
     sent,
     setWorkspace: (folder: string | null) => {
@@ -312,6 +315,19 @@ describe("AgentPanel review loop", () => {
     await panel.updateLoop([{ pid: 2, state: "waiting", panelSession: pty.env["FOLIO_AGENT_SESSION"] }]);
     panel.restart();
     expect(sent("agent:loop")).toEqual(["waiting", "off"]);
+  });
+
+  it("ends its own loop from the header's Stop, and none once it's off", async () => {
+    const { panel, endedLoops } = setup();
+    const pty = open(panel);
+    await panel.updateLoop([
+      { pid: 1, state: "waiting", panelSession: "another panel" },
+      { pid: 2, state: "waiting", panelSession: pty.env["FOLIO_AGENT_SESSION"] },
+    ]);
+    panel.endLoop();
+    await panel.updateLoop([{ pid: 1, state: "waiting", panelSession: "another panel" }]);
+    panel.endLoop();
+    expect(endedLoops).toEqual([2]);
   });
 });
 

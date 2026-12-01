@@ -1,5 +1,5 @@
 /**
- * server.ts — The MCP server: five tools over Folio (folio.ts) for a coding
+ * server.ts — The MCP server: six tools over Folio (folio.ts) for a coding
  * agent. The descriptions are the agent's instructions, so they say what to
  * do with the notes as well as what each tool returns.
  */
@@ -7,7 +7,9 @@
 import { CLIENT_INFO_META_KEY, McpServer } from "@modelcontextprotocol/server";
 import type { CallToolResult, ServerContext } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { defaultDataDir } from "../../core/src/marks";
 import { agentName, Folio, FolioError } from "./folio";
+import { launcherWord, shellWord } from "./launcher";
 
 declare const FOLIO_MCP_VERSION: string;
 const VERSION = typeof FOLIO_MCP_VERSION === "string" ? FOLIO_MCP_VERSION : "0.0.0-dev";
@@ -29,7 +31,16 @@ async function answer(work: () => Promise<CallToolResult>): Promise<CallToolResu
   }
 }
 
-export function createServer(folio: Folio): McpServer {
+export interface ServerOptions {
+  /**
+   * The background wait's launcher (launcher.ts), when the server could
+   * write it: the command starts with it, so one permission rule allows
+   * every round. Without it, the command runs this server's node and script.
+   */
+  launcher?: string | null;
+}
+
+export function createServer(folio: Folio, options: ServerOptions = {}): McpServer {
   const server = new McpServer(
     { name: "folio", title: "Folio", version: VERSION },
     {
@@ -185,6 +196,43 @@ export function createServer(folio: Folio): McpServer {
         } finally {
           clearInterval(progress);
         }
+      }),
+  );
+
+  server.registerTool(
+    "folio_background_wait",
+    {
+      title: "Wait for review notes in the background",
+      description:
+        "For a review loop in an agent that can run a shell command in the background and be woken when it exits (Claude Code's Bash with run_in_background). " +
+        "Returns a command line: run it in the background and end your turn, so the session stays free while the user reviews. " +
+        "When notes are sent from Folio the command exits and says to fetch them with folio_wait_for_review and the since it prints, which returns them at once. " +
+        "Address them, answer each with folio_reply, then call this again with the since the fetch gave you. " +
+        "Without background commands, use folio_wait_for_review instead.",
+      inputSchema: z.object({
+        since: z.string().optional().describe("The since value from the last fetch: notes sent after it. Leave it out the first time"),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (input, ctx) =>
+      answer(async () => {
+        const since = input.since ?? new Date().toISOString();
+        if (Number.isNaN(Date.parse(since))) throw new FolioError(`${since} isn't a time: pass the since value Folio gave you, or leave it out`);
+        // This very server's bundle and Node, through the launcher it wrote
+        // when there is one: the command is always the same version
+        const launcher = options.launcher ?? null;
+        const start =
+          launcher !== null ? launcherWord(launcher) : [process.execPath, process.argv[1] ?? "folio-mcp", "wait"].map(shellWord).join(" ");
+        const flags = ["--root", folio.root];
+        // The launcher's folder is the data folder's: the default needs no flag
+        if (folio.dataDir !== defaultDataDir()) flags.push("--data-dir", folio.dataDir);
+        flags.push("--session", String(folio.session), "--since", since, "--client", client(ctx));
+        return text(
+          `Run this command in the background (Bash, run_in_background: true), then tell the user once that you're waiting for notes from Folio and that they can ask you for anything meanwhile, and end your turn:\n\n` +
+            `${start} ${flags.map(shellWord).join(" ")}\n\n` +
+            "It prints nothing until it exits. Its one line of output says what to do next. " +
+            "If the user asks you to stop the loop, stop the background command.",
+        );
       }),
   );
 

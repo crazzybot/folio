@@ -9,6 +9,8 @@ export interface AgentApi {
   restart(): void;
   /** Put the review loop's command on the clipboard, for the user to paste into the session. */
   copyReviewLoopCommand(): void;
+  /** End the session's review loop, as End Review Loop does. */
+  endLoop(): void;
   hide(): void;
   /** The panel's new height while its top edge is dragged. */
   setHeight(height: number): void;
