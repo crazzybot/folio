@@ -8,6 +8,11 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Fixed
+
+- The messages in a note's conversation can be selected and copied
+  in the popover and the document note panel, as in the notes column.
+
 ## [0.14.0] — 2026-11-30
 
 ### Added

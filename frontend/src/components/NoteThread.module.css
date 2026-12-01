@@ -16,6 +16,9 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  /* The app's chrome isn't selectable (index.css); the messages are, to copy
+     from, in the popover and the document note panel as in the column */
+  user-select: text;
 }
 
 /* Each message in a box, so its own bold text isn't taken for the next author */
