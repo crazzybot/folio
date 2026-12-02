@@ -4,6 +4,7 @@ import path from "node:path";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import type { JSONRPCMessage } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
+import { postMessage } from "../../core/src/agents";
 import { MarksStore, realPath } from "../../core/src/marks";
 import { Folio } from "../src/folio";
 import { createServer } from "../src/server";
@@ -93,5 +94,16 @@ describe("the MCP server", () => {
     expect(command.startsWith(`${launcher} --root `)).toBe(true);
     // Not the default data folder: the wait is told which
     expect(command).toContain(`--data-dir ${dataDir}`);
+  });
+
+  it("hands a message sent alone to the agent, with nothing to reply to", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "folio-mcp-root-"));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "folio-mcp-data-"));
+    const { callTool } = await session(new Folio({ root, dataDir, settings: () => ({}), watch: false }), "claude-code");
+    await postMessage(dataDir, process.pid, "Stop the loop.");
+    const { text } = await callTool("folio_wait_for_review", { timeoutSeconds: 10 });
+    expect(text.startsWith("Message from the user: Stop the loop.\n\n---\n")).toBe(true);
+    expect(text).toContain("with no notes: do what it asks");
+    expect(text).not.toContain("folio_reply");
   });
 });

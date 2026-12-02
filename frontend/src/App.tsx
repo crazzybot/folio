@@ -65,7 +65,7 @@ import { newReplies, repliedNotes, repliesParts, repliesSummary } from "./thread
 import type { Picked, SendItem, StateFilter } from "./sending";
 import type { Located } from "./marksView";
 import styles from "./App.module.css";
-import type { DocumentMeta, HighlightColor, ReadVersion, TextAnchor } from "./types";
+import type { DocumentMeta, HighlightColor, ReadVersion, SendMessage, TextAnchor } from "./types";
 import { getItem, setItem } from "./storage";
 import { OUTLINE_DRAWER_WIDTH, SIDEBAR_DRAWER_WIDTH, useDrawerFocus, useNarrowerThan } from "./drawer";
 
@@ -784,7 +784,7 @@ function AppInner(): React.ReactElement {
 
   /** The text the agent gets for picked notes. */
   const formatPicks = useCallback(
-    (picks: readonly Picked[]) =>
+    (picks: readonly Picked[], message?: string) =>
       formatReviewNotes(
         picks.map(({ group: { doc, source }, highlights, note }) => ({
           docId: doc.id,
@@ -797,6 +797,7 @@ function AppInner(): React.ReactElement {
           statusLine: doc.meta?.statusLine ?? null,
         })),
         reviewIntroText,
+        { message },
       ),
     [reviewIntroText],
   );
@@ -804,18 +805,25 @@ function AppInner(): React.ReactElement {
   // Recording a send, with Undo in the status bar
   const { unsend } = marks;
   const recordSent = useCallback(
-    (picks: readonly Picked[], sent: boolean, agent: string | null = null) => {
+    (picks: readonly Picked[], sent: boolean, agent: string | null = null, message: SendMessage | null = null) => {
       const count = picks.reduce((n, p) => n + p.highlights.length + (p.note === undefined ? 0 : 1), 0);
       const docs = picks.length > 1 ? ` from ${picks.length} documents` : "";
-      void recordSend(sendDocuments(picks), sent, agent).then((round) => {
+      const notes = `${count} note${count !== 1 ? "s" : ""}${docs}`;
+      // A message copied alone: nothing to record
+      if (count === 0 && agent === null) {
+        setStatusMessage({ text: "Copied the message" });
+        return;
+      }
+      void recordSend(sendDocuments(picks), sent, agent, agent === null ? null : message).then((round) => {
         if (round === null) return;
         // No Undo: the waiting agent has the notes within a second
         if (agent !== null) {
-          setStatusMessage({ text: `Sent ${count} note${count !== 1 ? "s" : ""}${docs} to ${agent}` });
+          const what = message === null ? notes : count === 0 ? "a message" : `${notes} and a message`;
+          setStatusMessage({ text: `Sent ${what} to ${agent}` });
           return;
         }
         setStatusMessage({
-          text: `${sent ? "Sent" : "Copied"} ${count} note${count !== 1 ? "s" : ""}${docs}`,
+          text: `${sent ? "Sent" : "Copied"} ${notes}${message === null ? "" : " and the message"}`,
           action: { label: "Undo", run: () => void unsend(round) },
         });
       });
@@ -851,10 +859,17 @@ function AppInner(): React.ReactElement {
     return scope === null ? 0 : unsentCount(groupsFor([scope]));
   }, [openScope, groupsFor]);
 
+  // With an agent Live on the document, the dialog opens with nothing to
+  // send, for a message alone (send-message.md)
+  const canOpenSend = useMemo(
+    () => canCopyReview || (contentId !== null && sendTo !== null),
+    [canCopyReview, contentId, sendTo],
+  );
+
   const openSendDialog = useCallback(() => {
     const scope = openScope();
-    if (scope !== null && canCopyReview) setSending({ title: scope.doc.filename, docs: [scope] });
-  }, [openScope, canCopyReview]);
+    if (scope !== null && canOpenSend) setSending({ title: scope.doc.filename, docs: [scope] });
+  }, [openScope, canOpenSend]);
 
   // From the Marks view: what it shows, with the documents' sources (the open one is loaded already)
   const showReviewNotes = useCallback(
@@ -1375,9 +1390,9 @@ function AppInner(): React.ReactElement {
             <button
               className={`${styles.sendBtn} ${unsent > 0 ? styles.sendBtnReady : ""} ${folded.has("send-label") ? styles.sendBtnCompact : ""}`}
               onClick={openSendDialog}
-              disabled={!canCopyReview}
+              disabled={!canOpenSend}
               aria-label={
-                !canCopyReview
+                !canOpenSend
                   ? "Send review notes"
                   : unsent > 0
                     ? `Send review notes: ${unsent} not sent yet`
@@ -1386,7 +1401,9 @@ function AppInner(): React.ReactElement {
               title={
                 canCopyReview
                   ? `Send review notes: ${REVIEW_SHORTCUT} copies the unsent ones`
-                  : "Send review notes: highlight a passage, or add a note on the document, first"
+                  : canOpenSend
+                    ? "Send review notes: no notes yet, but you can send the agent a message"
+                    : "Send review notes: highlight a passage, or add a note on the document, first"
               }
               type="button"
             >

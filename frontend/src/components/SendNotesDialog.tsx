@@ -4,7 +4,7 @@ import { defaultSelection, picked } from "../sending";
 import type { Picked, SendGroup, SendItem } from "../sending";
 import { getItem, setItem } from "../storage";
 import { threadSummary } from "../threads";
-import type { AgentSession } from "../types";
+import type { AgentSession, SendMessage } from "../types";
 import { agentNames } from "../agents";
 import LivePill from "./LivePill";
 import { IS_DEMO, REVIEW_LOOP_DOCS } from "../demo/links";
@@ -12,6 +12,10 @@ import styles from "./SendNotesDialog.module.css";
 
 const IS_MAC = window.markdownApi?.platform === "darwin" || navigator.platform.toUpperCase().includes("MAC");
 const TAB_KEY = "folio.sendDialogTab";
+
+// The message being written (send-message.md): kept while the app runs, so
+// closing the dialog doesn't lose it, and never stored
+let draft = "";
 
 /**
  * Write `text` to the clipboard. False when the page can't: outside a secure
@@ -43,16 +47,17 @@ interface SendNotesDialogProps {
   /** Agents in a review loop on these documents: Send gives the notes to them. */
   agents: readonly AgentSession[];
   groups: readonly SendGroup[];
-  /** The text the agent gets for the ticked notes. */
-  format: (picks: readonly Picked[]) => ReviewNotes;
+  /** The text the agent gets for the ticked notes, with the user's message first. */
+  format: (picks: readonly Picked[], message?: string) => ReviewNotes;
   /** Don't send these notes again: copying makes them sent. */
   markSent: boolean;
   onMarkSentChange: (on: boolean) => void;
   /**
    * The ticked notes were sent to the agents `agent` names, or (null)
-   * copied, or without a clipboard selected to copy: record it.
+   * copied, or without a clipboard selected to copy: record it. `message`:
+   * the user's message with them, for the sessions it goes to on Send.
    */
-  onSent: (picks: readonly Picked[], markSent: boolean, agent: string | null) => void;
+  onSent: (picks: readonly Picked[], markSent: boolean, agent: string | null, message: SendMessage | null) => void;
   onClose: () => void;
   /** Go to a note (the dialog closes); null: the note on the document as a whole. */
   onOpenNote: (docId: string, highlightId: string | null) => void;
@@ -74,7 +79,8 @@ const COPIED_MS = 600;
  * puts the text on the clipboard and records the round; with an agent in a
  * review loop on the documents, Send (first, Copy beside it) records a round
  * for the agent instead. With **Don't send these notes again**, the notes
- * become sent.
+ * become sent. A message typed in the box goes first, with the notes or
+ * alone (send-message.md).
  */
 export default function SendNotesDialog({
   title,
@@ -95,11 +101,15 @@ export default function SendNotesDialog({
   // The primary button: Send with an agent waiting, else Copy
   const primaryRef = useRef<HTMLButtonElement>(null);
   const textRef = useRef<HTMLPreElement>(null);
+  const messageRef = useRef<HTMLTextAreaElement>(null);
+  const messageId = useId();
   const titleId = useId();
   const [tab, setTab] = useState<"list" | "text">(() => (getItem(TAB_KEY) === "text" ? "text" : "list"));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => defaultSelection(groups));
   const [showSent, setShowSent] = useState(false);
   const [status, setStatus] = useState<"idle" | "copied" | "sent" | "manual">("idle");
+  const [message, setMessage] = useState(draft);
+  const said = message.trim();
   const live = agents.length > 0;
   const recorded = useRef(false);
 
@@ -107,8 +117,10 @@ export default function SendNotesDialog({
   const keys = useMemo(() => new Set(groups.flatMap((g) => [...g.items, ...g.sentBefore].map((i) => i.key))), [groups]);
   const selected = useMemo(() => new Set([...chosen].filter((k) => keys.has(k))), [chosen, keys]);
   const picks = useMemo(() => picked(groups, selected), [groups, selected]);
-  const notes = useMemo(() => format(picks), [format, picks]);
+  const notes = useMemo(() => format(picks, said), [format, picks, said]);
   const count = picks.reduce((n, p) => n + p.highlights.length + (p.note === undefined ? 0 : 1), 0);
+  // Something to send: a note ticked, or a message typed
+  const ready = count > 0 || said !== "";
   const sentBefore = groups.reduce((n, g) => n + g.sentBefore.length, 0);
   const privateCount = groups.reduce((n, g) => n + g.privateCount, 0);
   const unplacedCount = groups.reduce((n, g) => n + g.unplacedCount, 0);
@@ -119,6 +131,8 @@ export default function SendNotesDialog({
     const opener = document.activeElement as HTMLElement | null;
     const primary = primaryRef.current;
     if (primary !== null && !primary.disabled) primary.focus();
+    // Nothing ticked: the message is the thing to write
+    else if (messageRef.current !== null) messageRef.current.focus();
     else dialogRef.current?.focus();
     return () => opener?.focus();
   }, []);
@@ -148,17 +162,24 @@ export default function SendNotesDialog({
   const record = (agent: string | null) => {
     if (recorded.current) return;
     recorded.current = true;
-    onSent(picks, markSent, agent);
+    onSent(picks, markSent, agent, said === "" ? null : { text: said, to: agent === null ? [] : agents.map((a) => a.pid) });
+    // Said: the next dialog starts empty
+    draft = "";
+  };
+
+  const changeMessage = (text: string) => {
+    draft = text;
+    setMessage(text);
   };
 
   const send = () => {
-    if (count === 0) return;
+    if (!ready) return;
     record(agentNames(agents));
     setStatus("sent");
   };
 
   const copy = () => {
-    if (count === 0) return;
+    if (!ready) return;
     void copyText(notes.text).then((ok) => {
       if (ok) {
         record(null);
@@ -191,7 +212,9 @@ export default function SendNotesDialog({
       return;
     }
     const target = e.target as HTMLElement;
-    if (e.key === "Enter" && !(target instanceof HTMLButtonElement)) {
+    // In the message, Enter is a new line; ⌘↩ / Ctrl+Enter sends
+    const inMessage = target instanceof HTMLTextAreaElement;
+    if (e.key === "Enter" && !(target instanceof HTMLButtonElement) && (!inMessage || e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       if (live) send();
       else copy();
@@ -199,7 +222,7 @@ export default function SendNotesDialog({
     }
     // Keep Tab inside the dialog
     if (e.key !== "Tab") return;
-    const focusable = [...(dialogRef.current?.querySelectorAll<HTMLElement>("button, input") ?? [])].filter(
+    const focusable = [...(dialogRef.current?.querySelectorAll<HTMLElement>("button, input, textarea") ?? [])].filter(
       (el) => !el.hasAttribute("disabled") && el.offsetParent !== null,
     );
     const first = focusable[0];
@@ -285,7 +308,9 @@ export default function SendNotesDialog({
         {tab === "list" ? (
           <div ref={listRef} className={styles.list} onKeyDown={onListKeyDown}>
             {groups.every((g) => g.items.length === 0) && (
-              <p className={styles.empty}>Nothing new to send. Notes sent before are below.</p>
+              <p className={styles.empty}>
+                {sentBefore > 0 ? "Nothing new to send. Notes sent before are below." : "No notes to send. You can still send a message."}
+              </p>
             )}
             {groups
               .filter((g) => g.items.length > 0)
@@ -344,9 +369,25 @@ export default function SendNotesDialog({
           </p>
         )}
 
+        <div className={styles.message}>
+          <label htmlFor={messageId} className={styles.messageLabel}>
+            Message
+          </label>
+          <textarea
+            id={messageId}
+            ref={messageRef}
+            className={styles.messageInput}
+            value={message}
+            rows={2}
+            placeholder={live ? `Tell ${agentNames(agents)} what to do next, with the notes or on its own` : "Goes first in the text, before the notes"}
+            onChange={(e) => changeMessage(e.target.value)}
+          />
+        </div>
+
         <footer className={styles.footer}>
-          <label className={styles.markSent} title="Sent notes aren't ticked next time">
-            <input type="checkbox" checked={markSent} onChange={(e) => onMarkSentChange(e.target.checked)} />
+          {/* Notes only: hidden when the list has none, disabled while none is ticked */}
+          <label className={styles.markSent} title="Sent notes aren't ticked next time" hidden={keys.size === 0}>
+            <input type="checkbox" checked={markSent} disabled={count === 0} onChange={(e) => onMarkSentChange(e.target.checked)} />
             Don't send these notes again
           </label>
           {status === "manual" ? (
@@ -355,14 +396,15 @@ export default function SendNotesDialog({
             </span>
           ) : (
             <span className={styles.hint}>
-              {count} note{count !== 1 ? "s" : ""}
+              {count === 0 && said !== "" ? "Message only" : `${count} note${count !== 1 ? "s" : ""}`}
+              {count > 0 && said !== "" ? " + message" : ""}
               {docs > 1 ? ` · ${docs} docs` : ""}
               {live ? ` · to ${agentNames(agents)}` : ""}
             </span>
           )}
           {/* With an agent waiting, Copy is for pasting elsewhere: it doesn't reach the agent */}
           {live && (
-            <button type="button" className={styles.secondaryBtn} onClick={copy} disabled={count === 0 || status === "sent"}>
+            <button type="button" className={styles.secondaryBtn} onClick={copy} disabled={!ready || status === "sent"}>
               {status === "copied" ? <Done label="Copied" /> : "Copy"}
             </button>
           )}
@@ -371,7 +413,7 @@ export default function SendNotesDialog({
             type="button"
             className={styles.primaryBtn}
             onClick={live ? send : copy}
-            disabled={count === 0 || (live && status === "copied")}
+            disabled={!ready || (live && status === "copied")}
             title={live ? `Send to ${agentNames(agents)}` : undefined}
           >
             {live ? (

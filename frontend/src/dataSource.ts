@@ -17,6 +17,7 @@ import type {
   NoteState,
   SearchResult,
   SendDocument,
+  SendMessage,
   SentRound,
   TextAnchor,
 } from "./types";
@@ -74,7 +75,7 @@ export interface DataSource {
     relink(recordId: string, docId: string): Promise<void>;
     forget(recordId: string): Promise<void>;
     /** Record a round of sent notes; with `markSent`, open notes become sent. With `agent`, sent to it rather than copied. */
-    send(docs: readonly SendDocument[], markSent: boolean, agent?: string | null): Promise<SentRound>;
+    send(docs: readonly SendDocument[], markSent: boolean, agent?: string | null, message?: SendMessage | null): Promise<SentRound>;
     /** Undo a round: it goes, and the notes it made sent are open again. */
     unsend(round: SentRound): Promise<void>;
     /** The user's reply to a highlight's note (highlightId null: the document's note); resolves to the note. */

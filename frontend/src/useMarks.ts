@@ -38,6 +38,7 @@ import type {
   NoteState,
   Round,
   SendDocument,
+  SendMessage,
   SentRound,
   TextAnchor,
 } from "./types";
@@ -81,7 +82,7 @@ export interface Marks {
    * with `agent`, sent to the agents in a loop rather than copied. Resolves
    * to the round, or null if it failed.
    */
-  send(docs: readonly SendDocument[], markSent: boolean, agent?: string | null): Promise<SentRound | null>;
+  send(docs: readonly SendDocument[], markSent: boolean, agent?: string | null, message?: SendMessage | null): Promise<SentRound | null>;
   /** Undo a round. */
   unsend(round: SentRound): Promise<void>;
   /**
@@ -318,8 +319,8 @@ export default function useMarks(): Marks {
 
   // A send changes states and rounds across documents: reload them
   const send = useCallback(
-    (docs: readonly SendDocument[], markSent: boolean, agent: string | null = null) =>
-      sendNotes(docs, markSent, agent).then(
+    (docs: readonly SendDocument[], markSent: boolean, agent: string | null = null, message: SendMessage | null = null) =>
+      sendNotes(docs, markSent, agent, message).then(
         async (round) => {
           await reload();
           return round;

@@ -27,7 +27,14 @@ pick them up as they arrive.
    the `since` it gave you and the same timeout. Don't say anything to the
    user between these calls. The waits are short so that a message the
    user types meanwhile reaches you within a minute.
-3. When it returns notes, address them as `/folio:review` does:
+3. A round may start with a message from the user, sent from Folio's Send
+   dialog ("Message from the user: …"). Treat it as if they had typed it
+   here: it frames the notes that follow, or comes alone, with nothing to
+   reply to. Do what it asks; when it asks you to stop the loop, stop.
+   Otherwise, after a message alone, wait again as in step 1, with the
+   `since` it came with.
+
+   When it returns notes, address them as `/folio:review` does:
    - Revise each document with your own editing tools. Keep its structure
      and language, and change only what the notes ask for. A status change
      in a note is the user's own decision (approving a document included):

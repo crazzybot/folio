@@ -10,6 +10,11 @@ turns them into the next release's section.
 
 ### Added
 
+- A **Message** box in the **Send review notes** dialog: tell the agent
+  what to do next, such as "all questions are answered, go on to the
+  implementation" or "stop the loop", with your notes or on its own.
+  **Send** gives it to the agent waiting; **Copy** puts it at the top of
+  the copied text.
 - A document with task lists shows how many tasks are done beside its
   status: **3 of 8 tasks**, with a ring that fills as they're ticked.
   Clicking it lists the tasks, ticked or not, under their headings;

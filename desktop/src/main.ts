@@ -271,6 +271,14 @@ interface SentRound {
 }
 
 /** The documents of a send or unsend; each one's fields are checked by the store. */
+/** The message the renderer sent with a round: its text and the sessions it's for, or null. */
+function sendMessage(value: unknown): { text: string; to: number[] } | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { text, to } = value as { text?: unknown; to?: unknown };
+  if (typeof text !== "string" || text.trim() === "" || !Array.isArray(to)) return null;
+  return { text: text.trim(), to: to.filter((pid): pid is number => Number.isInteger(pid)) };
+}
+
 function sendList(value: unknown): { docId: string; highlightIds: unknown; documentNote: unknown }[] {
   if (!Array.isArray(value) || value.length > 1_000) throw new MarkError(400, "Expected a list of documents");
   return value.map((doc: unknown) => {
@@ -461,7 +469,9 @@ function registerIpcHandlers(): void {
   // documents copied, and undoing it
   // With `agent` (its name), the round goes to the agents in a review loop
   // on the documents (`via: "send"`); their wait takes only those rounds
-  ipcMain.handle("marks:send", async (event, docs: unknown, markSent: unknown, agent: unknown): Promise<SentRound> => {
+  // `message`: the user's message from the dialog (send-message.md), with
+  // the sessions it goes to; it's not a mark, so it's left for them apart
+  ipcMain.handle("marks:send", async (event, docs: unknown, markSent: unknown, agent: unknown, message: unknown): Promise<SentRound> => {
     assertTrustedSender(event);
     const roundId = newRoundId();
     const via = typeof agent === "string" && agent !== "" ? { via: "send", client: agent } : { via: "copy" };
@@ -470,7 +480,10 @@ function registerIpcHandlers(): void {
       const done = await marks.send(await markedDocument(doc.docId), { ...doc, ...via, roundId, markSent: markSent !== false });
       sent.push({ docId: doc.docId, ...done });
     }
-    notifyMarksChanged();
+    // After the notes: a wait that wakes on the message finds them recorded
+    const said = sendMessage(message);
+    if (said !== null && via.via === "send") await agents.message(said.to, said.text);
+    if (sent.length > 0) notifyMarksChanged();
     return { roundId, documents: sent };
   });
   ipcMain.handle("marks:unsend", async (event, round: unknown): Promise<void> => {
