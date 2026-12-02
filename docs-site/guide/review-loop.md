@@ -51,6 +51,30 @@ them; the agent edits them with its own tools.
 **Settings → Coding agents** (`⌘,` / `Ctrl+,`) has both setups, each with
 a **Copy** button.
 
+### If the server doesn't connect
+
+If `/mcp` in Claude Code shows `plugin:folio:folio` as **Failed**, with
+`npx` or `node` not found, the agent can't find Node. This happens when Node
+comes from a version manager such as nvm, set up in `~/.zshrc`, and the
+editor is opened from the Dock: `~/.zshrc` runs only in a terminal, so the
+servers the agent starts don't get its `PATH`.
+
+On macOS, put Node on the `PATH` in `~/.zshenv`, which every shell reads.
+With nvm, these lines pick the newest Node installed, so they keep working
+when you install a new one:
+
+```sh
+# Newest Node installed by nvm, for shells that don't read ~/.zshrc
+nvm_node=($HOME/.nvm/versions/node/*(N/nOn[1]))
+[[ -n $nvm_node ]] && export PATH="$nvm_node/bin:$PATH"
+unset nvm_node
+```
+
+With another version manager, add the folder that holds its `node` and
+`npx` instead. Then quit the editor (`⌘Q`), open it again, and retry the
+server in `/mcp`. Starting the editor from a terminal (`code .`) also works,
+for that session only.
+
 ## The agent panel
 
 In the desktop app, Claude Code can run in a panel below or beside your
