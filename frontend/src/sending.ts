@@ -327,7 +327,7 @@ export function defaultSelection(groups: readonly SendGroup[]): Set<string> {
   return new Set(groups.flatMap((g) => g.items.map((item) => item.key)));
 }
 
-/** How many notes the dialog would tick: the count on the header's Send button. */
+/** How many notes the dialog would tick: the count on the Send button. */
 export function unsentCount(groups: readonly SendGroup[]): number {
   return groups.reduce((n, g) => n + g.items.length, 0);
 }

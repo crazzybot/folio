@@ -30,6 +30,10 @@ turns them into the next release's section.
 
 ### Changed
 
+- The document's buttons moved from the title bar to a **document bar**
+  under it, so the title bar keeps room for the document's path. Once you
+  scroll down, the status line that stayed at the top of the view shows on
+  the bar's left, and its arrow opens the whole header under the bar.
 - In Claude Code, `/folio:review-loop` waits for your notes in the
   background: the session stays free while you review, and your notes wake
   the agent when you send them. Allow `Bash(~/.folio/bin/folio-wait *)` in

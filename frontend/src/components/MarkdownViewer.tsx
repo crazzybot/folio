@@ -48,7 +48,7 @@ import remarkObsidian from "../obsidian";
 import { isCounted, unplacedFirst } from "../sending";
 import { readTasks, taskBoxes } from "../taskList";
 import { frontMatterProperties } from "../frontMatter";
-import DocumentHeader, { hasPinnedSummary } from "./DocumentHeader";
+import DocumentHeader from "./DocumentHeader";
 import type { ChangesBannerProps } from "./ChangesBanner";
 import MermaidDiagram from "./MermaidDiagram";
 import DiagramViewer from "./DiagramViewer";
@@ -59,6 +59,10 @@ import styles from "./MarkdownViewer.module.css";
 import "../documentStyles.css";
 
 interface MarkdownViewerProps {
+  /** The document's buttons, at the right of the document bar over the text (document-bar.md). */
+  toolbar?: React.ReactNode;
+  /** The document bar, where the buttons measure the room they leave (`[data-bar-room]`). */
+  barRef?: React.Ref<HTMLDivElement>;
   content: string | null;
   /** Id of the document `content` belongs to; lags `selectedId` while the next one loads. */
   contentId?: string | null;
@@ -579,6 +583,8 @@ function findAnchorTarget(anchorId: string): HTMLElement | null {
 // ---------------------------------------------------------------------------
 
 export default function MarkdownViewer({
+  toolbar,
+  barRef,
   content,
   contentId = null,
   loading: documentLoading,
@@ -1282,9 +1288,11 @@ export default function MarkdownViewer({
     [],
   );
   // Above the text: the marks layer lists the highlights it couldn't find in it there,
-  // and in the pinned header's details while they're open
+  // and in the header's details under the document bar while they're open
   const [unplacedSlot, setUnplacedSlot] = useState<HTMLDivElement | null>(null);
   const [pinnedSlot, setPinnedSlot] = useState<HTMLDivElement | null>(null);
+  // The left of the document bar: the header's summary, once it's scrolled past
+  const [summarySlot, setSummarySlot] = useState<HTMLDivElement | null>(null);
   // The highlights placed as just painted (in the text, or on a heading), to count the notes that weren't
   const [locatedIds, setLocatedIds] = useState<ReadonlySet<string>>(() => new Set());
   const notFound = useMemo(
@@ -1323,138 +1331,147 @@ export default function MarkdownViewer({
 
   return (
     <div className={styles.viewerFrame}>
-      <div className={styles.documentColumn}>
-        {findOpen && (
-          <FindBar
-            query={findQuery}
-            onQueryChange={setFindQuery}
-            current={findIndex}
-            total={findTotal}
-            onNext={findNext}
-            onPrevious={findPrevious}
-            onClose={closeFind}
-            inputRef={findInputRef}
-          />
-        )}
-        <div
-          className={`${styles.viewerRoot} ${hasPinnedSummary(currentDoc, documentNote, changes, notFound) ? styles.withPinnedBar : ""} ${notesColumn ? styles.withNotesColumn : ""}`}
-          ref={scrollRef}
-          tabIndex={-1}
-        >
-          {/* ── Loading ── */}
-          {loading && (
-            <div className={styles.centeredState} aria-live="polite" aria-busy="true">
-              <span className={styles.spinnerLarge} aria-hidden="true" />
-              <span className={styles.stateLabel}>Loading document…</span>
-            </div>
-          )}
-
-          {/* ── Error ── */}
-          {!loading && error !== null && (
-            <div className={styles.centeredState} role="alert">
-              <span className={styles.errorIcon} aria-hidden="true">⚠</span>
-              <span className={styles.stateLabel}>{error}</span>
-            </div>
-          )}
-
-          {/* ── Empty / no selection ── */}
-          {!loading && error === null && content === null && (
-            <div className={styles.centeredState}>
-              <svg
-                className={styles.emptyIcon}
-                width="48"
-                height="48"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-                focusable="false"
-              >
-                <path
-                  d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <polyline
-                  points="14,2 14,8 20,8"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <line x1="8" y1="13" x2="16" y2="13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <line x1="8" y1="17" x2="12" y2="17" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
-              <span className={styles.stateLabel}>Select a document to preview</span>
-            </div>
-          )}
-
-          {/* ── Rendered markdown ── */}
-          {!loading && error === null && content !== null && (
-            <>
-            <DocumentHeader
-              containerRef={scrollRef}
-              doc={currentDoc}
-              documents={documents}
-              onOpenDocument={onOpenDocument}
-              note={documentNote}
-              onEditNote={onEditDocumentNote}
-              frontMatter={frontMatter}
-              changes={changes}
-              notFound={markHandlers === undefined ? 0 : notFound}
-              onUnplacedSlot={setUnplacedSlot}
-              onPinnedSlot={setPinnedSlot}
-              listTasks={listTasks}
-              onOpenTask={openTask}
+      <div className={`${styles.documentColumn} ${notesColumn ? styles.withNotesColumn : ""}`}>
+        {/* The document's buttons, and on their left the header's summary
+            (DocumentHeader), which takes the room they leave */}
+        <div ref={barRef} className={styles.documentBar}>
+          <div ref={setSummarySlot} className={styles.barSummary} data-bar-room="" />
+          {toolbar}
+        </div>
+        <div className={styles.documentBody}>
+          {findOpen && (
+            <FindBar
+              query={findQuery}
+              onQueryChange={setFindQuery}
+              current={findIndex}
+              total={findTotal}
+              onNext={findNext}
+              onPrevious={findPrevious}
+              onClose={closeFind}
+              inputRef={findInputRef}
             />
-            <article className={`${styles.article} folio-document`} aria-label="Rendered markdown" ref={articleRef}>
-              <LinkContext.Provider value={linkHandlers}>
-                <ReactMarkdown
-                  remarkPlugins={remarkPlugins}
-                  remarkRehypeOptions={remarkRehypeOptions}
-                  rehypePlugins={rehypePlugins}
-                  components={markdownComponents}
+          )}
+          <div
+            className={styles.viewerRoot}
+            ref={scrollRef}
+            tabIndex={-1}
+          >
+            {/* ── Loading ── */}
+            {loading && (
+              <div className={styles.centeredState} aria-live="polite" aria-busy="true">
+                <span className={styles.spinnerLarge} aria-hidden="true" />
+                <span className={styles.stateLabel}>Loading document…</span>
+              </div>
+            )}
+
+            {/* ── Error ── */}
+            {!loading && error !== null && (
+              <div className={styles.centeredState} role="alert">
+                <span className={styles.errorIcon} aria-hidden="true">⚠</span>
+                <span className={styles.stateLabel}>{error}</span>
+              </div>
+            )}
+
+            {/* ── Empty / no selection ── */}
+            {!loading && error === null && content === null && (
+              <div className={styles.centeredState}>
+                <svg
+                  className={styles.emptyIcon}
+                  width="48"
+                  height="48"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                  focusable="false"
                 >
-                  {content}
-                </ReactMarkdown>
-              </LinkContext.Provider>
-            </article>
-            </>
-          )}
-          {markHandlers !== undefined && (
-            <MarksLayer
-              articleRef={articleRef}
-              containerRef={scrollRef}
-              ready={ready}
-              docKey={contentId}
-              renderKey={content}
-              inlineNotes={notesInline}
-              notesColumn={notesColumn}
-              highlights={highlights}
-              bookmarks={bookmarks}
-              focus={markFocus !== null && markFocus.docId === contentId ? markFocus : null}
-              onAdd={markHandlers.add}
-              onRecolor={markHandlers.recolor}
-              onSetNote={markHandlers.setNote}
-              onRemove={markHandlers.remove}
-              onSetLoop={markHandlers.setLoop}
-              rounds={markHandlers.rounds}
-              sendTo={markHandlers.sendTo ?? null}
-              onSaveAndSend={markHandlers.saveAndSend}
-              onReplyAndSend={markHandlers.replyAndSend}
-              onReply={markHandlers.reply}
-              onEditReply={markHandlers.editReply}
-              onDeleteReply={markHandlers.deleteReply}
-              onSeen={markHandlers.markSeen}
-              onToggleBookmark={markHandlers.toggleHeadingBookmark}
-              onPainted={handlePainted}
-              onSetSection={markHandlers.setSection}
-              onTakePassage={markHandlers.takePassage}
-              unplacedSlot={unplacedSlot}
-              pinnedSlot={pinnedSlot}
-            />
-          )}
+                  <path
+                    d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <polyline
+                    points="14,2 14,8 20,8"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <line x1="8" y1="13" x2="16" y2="13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                  <line x1="8" y1="17" x2="12" y2="17" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+                <span className={styles.stateLabel}>Select a document to preview</span>
+              </div>
+            )}
+
+            {/* ── Rendered markdown ── */}
+            {!loading && error === null && content !== null && (
+              <>
+              <DocumentHeader
+                containerRef={scrollRef}
+                doc={currentDoc}
+                documents={documents}
+                onOpenDocument={onOpenDocument}
+                note={documentNote}
+                onEditNote={onEditDocumentNote}
+                frontMatter={frontMatter}
+                changes={changes}
+                notFound={markHandlers === undefined ? 0 : notFound}
+                onUnplacedSlot={setUnplacedSlot}
+                onPinnedSlot={setPinnedSlot}
+                summarySlot={summarySlot}
+                listTasks={listTasks}
+                onOpenTask={openTask}
+              />
+              <article className={`${styles.article} folio-document`} aria-label="Rendered markdown" ref={articleRef}>
+                <LinkContext.Provider value={linkHandlers}>
+                  <ReactMarkdown
+                    remarkPlugins={remarkPlugins}
+                    remarkRehypeOptions={remarkRehypeOptions}
+                    rehypePlugins={rehypePlugins}
+                    components={markdownComponents}
+                  >
+                    {content}
+                  </ReactMarkdown>
+                </LinkContext.Provider>
+              </article>
+              </>
+            )}
+            {markHandlers !== undefined && (
+              <MarksLayer
+                articleRef={articleRef}
+                containerRef={scrollRef}
+                ready={ready}
+                docKey={contentId}
+                renderKey={content}
+                inlineNotes={notesInline}
+                notesColumn={notesColumn}
+                highlights={highlights}
+                bookmarks={bookmarks}
+                focus={markFocus !== null && markFocus.docId === contentId ? markFocus : null}
+                onAdd={markHandlers.add}
+                onRecolor={markHandlers.recolor}
+                onSetNote={markHandlers.setNote}
+                onRemove={markHandlers.remove}
+                onSetLoop={markHandlers.setLoop}
+                rounds={markHandlers.rounds}
+                sendTo={markHandlers.sendTo ?? null}
+                onSaveAndSend={markHandlers.saveAndSend}
+                onReplyAndSend={markHandlers.replyAndSend}
+                onReply={markHandlers.reply}
+                onEditReply={markHandlers.editReply}
+                onDeleteReply={markHandlers.deleteReply}
+                onSeen={markHandlers.markSeen}
+                onToggleBookmark={markHandlers.toggleHeadingBookmark}
+                onPainted={handlePainted}
+                onSetSection={markHandlers.setSection}
+                onTakePassage={markHandlers.takePassage}
+                unplacedSlot={unplacedSlot}
+                pinnedSlot={pinnedSlot}
+              />
+            )}
+          </div>
         </div>
       </div>
       {(showOutline || outlineDrawer !== undefined) && !loading && error === null && content !== null && (

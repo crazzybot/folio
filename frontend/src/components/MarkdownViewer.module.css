@@ -5,11 +5,44 @@
   display: flex;
 }
 
-/* Holds the find bar over the scroll container */
 .documentColumn {
-  position: relative;
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ─── Document bar (docs/design/document-bar.md) ──────────────────────────── */
+/* The document's buttons on the right; on their left, once the header is
+   scrolled past, its summary (DocumentHeader), whose details hang below */
+.documentBar {
+  position: relative;
+  /* Its details lie over the find bar (FindBar.module.css, 6) */
+  z-index: 7;
+  flex-shrink: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Takes what the buttons leave; they fold into ⋯ to keep it some room */
+.barSummary {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+/* Holds the find bar over the scroll container */
+.documentBody {
+  position: relative;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
@@ -26,12 +59,6 @@
   background: var(--color-bg);
   display: flex;
   flex-direction: column;
-}
-
-/* The document header's summary can be pinned to the top of the view
-   (DocumentHeader): a heading scrolled to lands below it */
-.withPinnedBar {
-  scroll-padding-top: 44px;
 }
 
 /* ─── Centered states (loading / error / empty) ───────────────────────────── */
@@ -305,7 +332,8 @@
 }
 
 @media print {
-  .copyBtn {
+  .copyBtn,
+  .documentBar {
     display: none;
   }
 }

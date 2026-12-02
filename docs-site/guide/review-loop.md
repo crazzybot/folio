@@ -16,7 +16,7 @@ read and mark them up in Folio, and your notes go back to the agent.
    reviewing.
 2. **Read and mark up.** Highlight what's unclear or wrong and write a note
    on it. Give the document a status to ask for, such as `accepted`.
-3. **Send your notes.** **Send** at the right of the header opens the Send
+3. **Send your notes.** **Send** at the right of the document bar opens the Send
    dialog, with the notes not sent yet ticked. The button shows how many
    there are. A note with replies says how many;
    they go with it. Copy them and paste them into the agent (Claude Code,

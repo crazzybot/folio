@@ -114,7 +114,7 @@ export type FrontMatterView = (typeof FRONT_MATTER_VIEWS)[number];
 /**
  * Whether the document header's front matter properties are open, and how
  * they're shown: one choice for every document, in the header and under the
- * pinned bar alike (docs/design/frontmatter-properties.md).
+ * document bar alike (docs/design/frontmatter-properties.md).
  */
 export function useFrontMatterPrefs(): {
   open: boolean;

@@ -1,48 +1,51 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type React from "react";
 
-/** Room the path keeps before a button folds: about a file name. */
-const MIN_PATH_WIDTH = 120;
 /** Extra room needed to unfold, so a window at the edge doesn't flicker. */
 const SLACK = 8;
 
 /**
- * How many of a header's foldable steps are folded, from the room its path
- * (`[aria-label="Document path"]`, which takes what the buttons leave) has
- * left. `widths` is what folding each step gives the path, in folding
- * order. The fewest steps fold that leave the path a file name's room; all
- * of them, when even that isn't enough.
+ * How many of a bar's foldable steps are folded, from the room left to the
+ * element that takes what the buttons leave (`room`, a selector within the
+ * bar). `widths` is what folding each step gives that element, in folding
+ * order. The fewest steps fold that leave it `minWidth`; all of them, when
+ * even that isn't enough.
  */
-export function useToolbarFold(headerRef: React.RefObject<HTMLElement | null>, widths: readonly number[]): number {
+export function useToolbarFold(
+  barRef: React.RefObject<HTMLElement | null>,
+  room: string,
+  minWidth: number,
+  widths: readonly number[],
+): number {
   const [folded, setFolded] = useState(0);
-  // The count the header shows now: what the path's width was measured with
+  // The count the bar shows now: what the room was measured with
   const shown = useRef(0);
   useLayoutEffect(() => {
     shown.current = folded;
   }, [folded]);
 
   const fit = useCallback(() => {
-    const path = headerRef.current?.querySelector<HTMLElement>('[aria-label="Document path"]');
-    if (!path) return;
+    const target = barRef.current?.querySelector<HTMLElement>(room);
+    if (!target) return;
     const total = (n: number) => widths.slice(0, n).reduce((sum, w) => sum + w, 0);
     const now = Math.min(shown.current, widths.length);
-    // The path's width with nothing folded, then with each step folded in turn
-    const unfolded = path.clientWidth - total(now);
+    // Its width with nothing folded, then with each step folded in turn
+    const unfolded = target.clientWidth - total(now);
     let n = 0;
-    while (n < widths.length && unfolded + total(n) < MIN_PATH_WIDTH + (n < now ? SLACK : 0)) n++;
+    while (n < widths.length && unfolded + total(n) < minWidth + (n < now ? SLACK : 0)) n++;
     setFolded(n);
-  }, [headerRef, widths]);
+  }, [barRef, room, minWidth, widths]);
 
-  // The path's width changes with the window, the sidebar and outline, and
-  // the buttons (Send's count coming and going)
+  // Its width changes with the window, the sidebar and outline, and the
+  // buttons (Send's count coming and going)
   useLayoutEffect(() => {
-    const path = headerRef.current?.querySelector<HTMLElement>('[aria-label="Document path"]');
-    if (!path) return;
+    const target = barRef.current?.querySelector<HTMLElement>(room);
+    if (!target) return;
     fit();
     const observer = new ResizeObserver(fit);
-    observer.observe(path);
+    observer.observe(target);
     return () => observer.disconnect();
-  }, [headerRef, fit]);
+  }, [barRef, room, fit]);
 
   return Math.min(folded, widths.length);
 }

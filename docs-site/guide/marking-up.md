@@ -38,7 +38,7 @@ applies to the whole passage, and the bin removes only the note that's open.
 
 ### Where notes are shown
 
-Choose with the notes button in the header, right of the outline button: its
+Choose with the notes button in the document bar, right of the outline button: its
 icon shows the current mode. Or press `⌥⌘N` / `Ctrl+Alt+N` to go to the next
 one. In the desktop app, they're also under **View → Notes**.
 
@@ -93,7 +93,7 @@ explains the rounds.
 
 ## A note on the whole document
 
-The note button in the header (a page with a speech bubble), beside the
+The note button in the document bar (a page with a speech bubble), beside the
 bookmark, opens a note on the
 document as a whole: an overall comment and a status to ask for, such as
 `accepted` or `rejected`. It works as a highlight's note: the same bottom
@@ -109,13 +109,13 @@ agent has answered, **Send** sends that request again.
 The note is shown above the text, under the document's status. Once the
 document has the status you asked for, that status is no longer sent, and
 it has a **New** label until you open the note. A dot on the note's icon,
-and on the header's note button, means the agent replied and you haven't
+and on the document bar's note button, means the agent replied and you haven't
 read it yet. A resolved note isn't shown there; it stays in the **Marks**
 view.
 
 ## Bookmarks
 
-Bookmark the open document with the header's bookmark button (`⌘D` /
+Bookmark the open document with the document bar's bookmark button (`⌘D` /
 `Ctrl+D`), or a section with the button beside a heading on hover.
 
 ## The Marks view
