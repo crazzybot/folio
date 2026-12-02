@@ -34,38 +34,45 @@
   background: var(--color-surface);
 }
 
-/* ─── Pinned to the top of the view once the header is scrolled past ────── */
-/* No height of its own: the bar lies over the text, which doesn't move */
-.pin {
-  position: sticky;
-  top: 0;
-  height: 0;
-  z-index: 5;
-}
-
+/* ─── In the document bar once the header is scrolled past ───────────────── */
+/* (MarkdownViewer.module.css .documentBar): the line takes the bar's left,
+   and the details hang under the bar in a sheet over the text */
 .bar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--color-text-muted);
 }
 
 .row {
-  margin: 0 auto;
-  padding: 6px var(--space-8);
-  /* Lined up with the article's text, beside the notes column (MarkdownViewer.module.css .withNotesColumn) */
-  max-width: calc(var(--reading-width, 880px) + var(--notes-column-room, 0px));
-  padding-right: calc(var(--space-8) + var(--notes-column-room, 0px));
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  padding-left: var(--space-1);
+}
+
+/* Nothing more to show: the line is the header's properties strip, on one line */
+.lineProperties.lineProperties {
+  flex: 1;
   min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-2);
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+
+.detailsLabel {
+  padding-left: var(--space-1);
+  color: var(--color-text);
 }
 
 .status {
@@ -178,10 +185,7 @@
 }
 
 .toggle {
-  position: absolute;
-  top: 5px;
-  right: var(--space-2);
-  z-index: 1;
+  flex-shrink: 0;
   width: 24px;
   height: 24px;
   display: flex;
@@ -207,20 +211,25 @@
   outline: 2px solid var(--color-accent);
 }
 
-/* The header's card, under the bar: never over most of the text */
-.details {
+/* The whole header, under the bar and over the text: never over most of it */
+.sheet {
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 0;
+  right: 0;
   max-height: 60vh;
   overflow-y: auto;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+.details {
   margin: 0 auto;
   padding: 0 var(--space-8) var(--space-3);
   /* Lined up with the article's text, beside the notes column (MarkdownViewer.module.css .withNotesColumn) */
   max-width: calc(var(--reading-width, 880px) + var(--notes-column-room, 0px));
   padding-right: calc(var(--space-8) + var(--notes-column-room, 0px));
-}
-
-/* Nothing more to show: the bar is the header's properties strip, at its size */
-.details.compact {
-  padding-bottom: 6px;
 }
 
 /* In the details' column rather than their own */
@@ -231,7 +240,6 @@
 
 
 @media print {
-  .pin,
   .newsColumn {
     display: none;
   }

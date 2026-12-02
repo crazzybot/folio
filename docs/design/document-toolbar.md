@@ -3,6 +3,8 @@
 Status: implemented (2026-11-30).
 Builds on [sending-notes.md](sending-notes.md) (the Send dialog) and
 [notes-column.md](notes-column.md) (the notes modes).
+The toolbar has since moved out of the title bar into a row of its own:
+[document-bar.md](document-bar.md).
 
 The toolbar above the document has seven icon buttons, all alike:
 **Bookmark**, **Note on this document**, **Send review notes**, **Open in

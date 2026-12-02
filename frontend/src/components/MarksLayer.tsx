@@ -251,7 +251,7 @@ interface MarksLayerProps {
   onTakePassage?: ((id: string, replacement: Pick<TextAnchor, "quote" | "position">) => void) | undefined;
   /** Above the document: where highlights not found in its text are listed. */
   unplacedSlot?: HTMLElement | null;
-  /** The same list in the pinned header's details, while they're open. */
+  /** The same list in the header's details under the document bar, while they're open. */
   pinnedSlot?: HTMLElement | null;
 }
 
@@ -741,8 +741,7 @@ export default function MarksLayer({
         if (range === undefined && heading !== undefined) {
           // Kept on its section's heading: the heading, with the note open
           handledFocus.current = nonce;
-          const padding = parseFloat(getComputedStyle(container).scrollPaddingTop) || 0;
-          container.scrollTop += heading.getBoundingClientRect().top - container.getBoundingClientRect().top - 16 - padding;
+          container.scrollTop += heading.getBoundingClientRect().top - container.getBoundingClientRect().top - 16;
           openPopover(id, heading.getBoundingClientRect());
           return;
         }
@@ -775,9 +774,7 @@ export default function MarksLayer({
       const identities = headingIdentities(elements.map(headingOf));
       const element = elements[identities.findIndex((h) => sameHeading(h, target.heading))];
       if (element !== undefined) {
-        // Below the document header's pinned bar, if any
-        const padding = parseFloat(getComputedStyle(container).scrollPaddingTop) || 0;
-        container.scrollTop += element.getBoundingClientRect().top - container.getBoundingClientRect().top - 16 - padding;
+        container.scrollTop += element.getBoundingClientRect().top - container.getBoundingClientRect().top - 16;
       }
     });
     return () => cancelAnimationFrame(frame);
@@ -1262,9 +1259,7 @@ export default function MarksLayer({
         revealThread.current = false;
         if (container === null || el === null || !cardSlot.contains(el)) return;
         const view = container.getBoundingClientRect();
-        // Below the document header's pinned bar, if any
-        const padding = parseFloat(getComputedStyle(container).scrollPaddingTop) || 0;
-        const top = view.top + padding + EDGE_GAP;
+        const top = view.top + EDGE_GAP;
         const bottom = view.bottom - EDGE_GAP;
         const rect = el.getBoundingClientRect();
         if (rect.top < top || rect.height > bottom - top) container.scrollTop += rect.top - top;
@@ -1289,7 +1284,7 @@ export default function MarksLayer({
   const unplacedShown = allUnplaced ? unplaced : unplaced.filter(unplacedFirst);
   const unplacedMore = unplaced.length - unplaced.filter(unplacedFirst).length;
 
-  // The list of highlights not found in the text, above it and in the pinned header's details
+  // The list of highlights not found in the text, above it and in the header's details under the document bar
   const strip = (
     <>
       <span className={styles.unplacedLabel}>Not found in the current text</span>

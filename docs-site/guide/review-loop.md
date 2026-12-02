@@ -16,7 +16,7 @@ read and mark them up in Folio, and your notes go back to the agent.
    reviewing.
 2. **Read and mark up.** Highlight what's unclear or wrong and write a note
    on it. Give the document a status to ask for, such as `accepted`.
-3. **Send your notes.** **Send** at the right of the header opens the Send
+3. **Send your notes.** **Send** at the right of the document bar opens the Send
    dialog, with the notes not sent yet ticked. The button shows how many
    there are. A note with replies says how many;
    they go with it. Copy them and paste them into the agent (Claude Code,
@@ -83,17 +83,18 @@ Panel** (`⌘J` / `Ctrl+J`) or the terminal button in the status bar. The
 session starts in the workspace, or in the focused folder. To start it in
 another folder, choose **Open Agent Here** in the folder's context menu.
 
-- **Hide** closes the panel and keeps the session running; open it again to
-  pick up where you were. **Restart** ends the session and starts a new
-  one. Drag the panel's top bar to resize it. Folio keeps its size the
+- **Hide** (the arrow at the header's right end) closes the panel and
+  keeps the session running; open it again to pick up where you were.
+  **Restart** (the circular arrow) ends the session and starts a new one.
+  Point at a button to see its name. Drag the panel's top bar to resize it. Folio keeps its size the
   next time you open it.
 - **Bottom or right.** Choose **View → Agent Panel Position**, or click the
-  button next to **Hide** to move the panel to the other side. On the
+  button left of **Hide** to move the panel to the other side. On the
   right, it runs from the top of the window to the status bar; drag its
   left edge to resize it. If the window is too narrow for the panel beside
   your documents, it shows at the bottom until you make the window wider.
 - **The review loop.** The header shows `/folio:review-loop` with a
-  **Copy** button: paste it in the panel and press Enter, and Claude waits
+  **Copy** button beside it: paste it in the panel and press Enter, and Claude waits
   for the notes you send from Folio. Folio never types into the session.
   The header then shows **Stop review loop**, its dot pulsing while
   Claude waits for your notes; point at it to see whether it's waiting or

@@ -4,8 +4,7 @@
   position: absolute;
   top: 0;
   right: var(--space-6);
-  /* Above the document's pinned summary (DocumentHeader.module.css .pin, 5),
-     which comes later in the page */
+  /* Over the text, under the document bar's details (MarkdownViewer.module.css .documentBar, 7) */
   z-index: 6;
   display: flex;
   align-items: center;

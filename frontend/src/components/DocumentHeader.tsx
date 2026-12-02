@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { statusNew, statusText } from "../status";
 import { newReplies } from "../threads";
 import { hiddenProperties } from "../frontMatter";
@@ -29,9 +30,11 @@ interface DocumentHeaderProps {
   changes?: ChangesBannerProps | undefined;
   /** Notes not found in the current text that still need the user (unplacedFirst in sending.ts). */
   notFound: number;
-  /** Where the marks layer lists the highlights not found in the text: in the header, and in the pinned bar's details while open. */
+  /** Where the marks layer lists the highlights not found in the text: in the header, and in its details under the document bar while open. */
   onUnplacedSlot: (el: HTMLDivElement | null) => void;
   onPinnedSlot: (el: HTMLDivElement | null) => void;
+  /** The left of the document bar, where the summary shows once the header is scrolled past (document-bar.md). */
+  summarySlot: HTMLElement | null;
   /** The document's tasks as rendered, for the task count's menu. */
   listTasks?: (() => TaskItem[]) | undefined;
   /** Scroll to a task chosen in that menu. */
@@ -44,8 +47,8 @@ function shownNote(note: DocumentNote | undefined): DocumentNote | undefined {
 }
 
 /**
- * The header has a summary to pin to the top of the view once it's
- * scrolled past: a status, a task count, an open note on the document, or news.
+ * The header has a summary to show in the document bar once it's scrolled
+ * past: a status, a task count, an open note on the document, or news.
  */
 export function hasPinnedSummary(
   doc: DocumentMeta | undefined,
@@ -57,9 +60,9 @@ export function hasPinnedSummary(
 }
 
 /**
- * The pinned bar's details would show more than its summary line: a note,
- * news, people, tags, or front matter the strip doesn't show. Without any,
- * the bar shows the properties strip itself, and has nothing to open.
+ * The summary's details would show more than its line: a note, news,
+ * people, tags, or front matter the strip doesn't show. Without any, the
+ * line is the properties strip itself, and has nothing to open.
  */
 export function hasPinnedDetails(
   doc: DocumentMeta | undefined,
@@ -84,10 +87,11 @@ export function hasPinnedDetails(
  * the user's note), then what happened to it, in one card: the sections
  * that changed since it was read, and the highlights no longer found in
  * it. Once the header is scrolled out of view, a one-line summary of it
- * stays pinned to the top of the view: the status is always in sight, and
- * a highlight that went missing doesn't go unnoticed further down. The
- * whole header opens under it, when it has more to show than the line;
- * when it hasn't, the line is the header's own properties strip.
+ * shows in the document bar, left of the document's buttons: the status is
+ * always in sight, and a highlight that went missing doesn't go unnoticed
+ * further down. The whole header opens in a sheet under the bar, when it
+ * has more to show than the line; when it hasn't, the line is the header's
+ * own properties strip.
  */
 export default function DocumentHeader({
   containerRef,
@@ -101,17 +105,18 @@ export default function DocumentHeader({
   notFound,
   onUnplacedSlot,
   onPinnedSlot,
+  summarySlot,
   listTasks,
   onOpenTask,
 }: DocumentHeaderProps): React.ReactElement {
-  // One choice for the header and the details under the pinned bar
+  // One choice for the header and the details under the document bar
   const frontMatterPrefs = useFrontMatterPrefs();
   const frontMatterProps: FrontMatterProps | undefined = frontMatter === null ? undefined : { frontMatter, ...frontMatterPrefs };
   const headerRef = useRef<HTMLDivElement>(null);
   const summary = hasPinnedSummary(doc, note, changes, notFound);
   // The header is above the top of the view (not merely below its bottom)
   const [scrolledPast, setScrolledPast] = useState(false);
-  // The details under the pinned bar, open for this document
+  // The details under the document bar, open for this document
   const docKey = doc?.id ?? "";
   const [openFor, setOpenFor] = useState<string | null>(null);
 
@@ -156,11 +161,12 @@ export default function DocumentHeader({
 
   return (
     <>
-      {pinned && (
-        <div className={styles.pin}>
+      {pinned &&
+        summarySlot !== null &&
+        createPortal(
           <div className={styles.bar} role="region" aria-label="Document summary">
-            {/* At the bar's right edge, outside the text's column. Open, the
-                whole header takes the summary's place: it would only repeat it */}
+            {/* At the bar's left edge, where it stays open or closed. Open, the
+                whole header is in the sheet: the line would only repeat it */}
             {details && (
               <button
                 type="button"
@@ -176,20 +182,19 @@ export default function DocumentHeader({
               </button>
             )}
             {!details && doc !== undefined && (
-              <div className={`${styles.details} ${styles.compact}`}>
-                <DocumentProperties
-                  className={styles.detailsProperties}
-                  doc={doc}
-                  documents={documents}
-                  onOpenDocument={onOpenDocument}
-                  note={note}
-                  onEditNote={onEditNote}
-                  frontMatter={frontMatterProps}
-                  listTasks={listTasks}
-                  onOpenTask={onOpenTask}
-                />
-              </div>
+              <DocumentProperties
+                className={styles.lineProperties}
+                doc={doc}
+                documents={documents}
+                onOpenDocument={onOpenDocument}
+                note={note}
+                onEditNote={onEditNote}
+                frontMatter={frontMatterProps}
+                listTasks={listTasks}
+                onOpenTask={onOpenTask}
+              />
             )}
+            {open && <span className={styles.detailsLabel}>Document details</span>}
             {details && !open && (
               <div className={styles.row}>
                 {status !== null && doc?.meta !== undefined && (
@@ -237,40 +242,42 @@ export default function DocumentHeader({
               </div>
             )}
             {open && (
-              <div className={styles.details}>
-                {doc !== undefined && (
-                  <DocumentProperties
-                    className={styles.detailsProperties}
-                    doc={doc}
-                    documents={documents}
-                    onOpenDocument={onOpenDocument}
-                    note={note}
-                    onEditNote={onEditNote}
-                    frontMatter={frontMatterProps}
-                    listTasks={listTasks}
-                    onOpenTask={(index) => {
-                      setOpen(false);
-                      onOpenTask?.(index);
-                    }}
-                  />
-                )}
-                <div className={styles.news}>
-                  {changes !== undefined && (
-                    <ChangesBanner
-                      {...changes}
-                      onOpenSection={(heading) => {
+              <div className={styles.sheet}>
+                <div className={styles.details}>
+                  {doc !== undefined && (
+                    <DocumentProperties
+                      className={styles.detailsProperties}
+                      doc={doc}
+                      documents={documents}
+                      onOpenDocument={onOpenDocument}
+                      note={note}
+                      onEditNote={onEditNote}
+                      frontMatter={frontMatterProps}
+                      listTasks={listTasks}
+                      onOpenTask={(index) => {
                         setOpen(false);
-                        changes.onOpenSection(heading);
+                        onOpenTask?.(index);
                       }}
                     />
                   )}
-                  <div ref={onPinnedSlot} />
+                  <div className={styles.news}>
+                    {changes !== undefined && (
+                      <ChangesBanner
+                        {...changes}
+                        onOpenSection={(heading) => {
+                          setOpen(false);
+                          changes.onOpenSection(heading);
+                        }}
+                      />
+                    )}
+                    <div ref={onPinnedSlot} />
+                  </div>
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
+          </div>,
+          summarySlot,
+        )}
       <div ref={headerRef} className={styles.header}>
         {doc !== undefined && (
           <DocumentProperties

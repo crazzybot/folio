@@ -13,7 +13,7 @@ import StatusIcon from "./StatusIcon";
 import TaskProgress from "./TaskProgress";
 import styles from "./DocumentProperties.module.css";
 
-/** The document's whole front matter, and whether it's open (useFrontMatterPrefs: shared by the header and the pinned bar). */
+/** The document's whole front matter, and whether it's open (useFrontMatterPrefs: shared by the header and the document bar). */
 export interface FrontMatterProps {
   frontMatter: FrontMatter;
   open: boolean;

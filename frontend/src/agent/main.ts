@@ -65,6 +65,32 @@ function positionIcon(position: PanelPosition): SVGSVGElement {
   return svg;
 }
 
+/** A 14 px stroked icon for the header's buttons, from its path data. */
+function strokeIcon(...paths: string[]): SVGSVGElement {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("viewBox", "0 0 14 14");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of paths) {
+    const path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+const COPY_ICON = ["M4.5 4.5V2.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-2", "M2.5 5.5h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"];
+const COPIED_ICON = ["M2.5 7.5l3 3 6-7"];
+const RESTART_ICON = ["M11.5 7a4.5 4.5 0 1 1-1.3-3.2", "M11 1.5v2.8H8.2"];
+/** Hides toward the window's edge it's docked at. */
+const HIDE_ICON: Record<PanelPosition, string[]> = { bottom: ["M3.5 5.5 7 9l3.5-3.5"], right: ["M5.5 3.5 9 7l-3.5 3.5"] };
+
 function header(api: AgentApi, terminal: Terminal): Header {
   const root = document.createElement("header");
   root.className = "bar";
@@ -88,33 +114,44 @@ function header(api: AgentApi, terminal: Terminal): Header {
   offer.hidden = true;
   offer.title = "Paste it in the panel and press Enter: Claude waits for the notes you send from Folio.";
   const command = document.createElement("code");
+  // Icon buttons, so the header doesn't read as more of the title bar's
+  // controls beside it (document-bar.md §5)
   const copy = document.createElement("button");
-  copy.textContent = "Copy";
+  copy.className = "icon";
+  copy.title = "Copy";
+  copy.append(strokeIcon(...COPY_ICON));
   let copied: number | undefined;
   copy.addEventListener("click", () => {
     api.copyReviewLoopCommand();
-    copy.textContent = "Copied";
+    copy.replaceChildren(strokeIcon(...COPIED_ICON));
+    copy.title = "Copied";
     window.clearTimeout(copied);
-    copied = window.setTimeout(() => (copy.textContent = "Copy"), 2000);
+    copied = window.setTimeout(() => {
+      copy.replaceChildren(strokeIcon(...COPY_ICON));
+      copy.title = "Copy";
+    }, 2000);
     // Ready for ⌘V / Ctrl+V and Enter
     terminal.focus();
   });
   offer.append(command, copy);
   const restart = document.createElement("button");
-  restart.textContent = "Restart";
+  restart.className = "icon";
+  restart.append(strokeIcon(...RESTART_ICON));
   restart.setAttribute("aria-label", "Restart Agent Session");
+  restart.title = "Restart Agent Session";
   restart.addEventListener("click", () => {
     terminal.reset();
     api.restart();
   });
   // Moves the panel to the other side: the side it would go to is on the icon
   const move = document.createElement("button");
-  move.className = "move";
+  move.className = "icon";
   let moveTo: PanelPosition = "right";
   move.addEventListener("click", () => api.setPosition(moveTo));
   const hide = document.createElement("button");
-  hide.textContent = "Hide";
+  hide.className = "icon";
   hide.setAttribute("aria-label", "Hide Agent Panel");
+  hide.title = "Hide Agent Panel";
   hide.addEventListener("click", () => api.hide());
   root.append(title, loop, offer, restart, move, hide);
 
@@ -139,6 +176,7 @@ function header(api: AgentApi, terminal: Terminal): Header {
     document.documentElement.dataset["position"] = position;
     moveTo = position === "right" ? "bottom" : "right";
     move.replaceChildren(positionIcon(moveTo));
+    hide.replaceChildren(strokeIcon(...HIDE_ICON[position]));
     // A window too narrow for the panel beside the documents keeps it at the bottom
     move.disabled = moveTo === "right" && !rightFits;
     const label = moveTo === "right" ? "Move Agent Panel to the Right" : "Move Agent Panel to the Bottom";

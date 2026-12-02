@@ -74,7 +74,7 @@ export default function TaskProgress({
   const { open, close, rootRef, buttonProps, menuProps } = useMenuButton();
   // Read when the menu opens: the text may have changed since the last time
   const items = useMemo(() => (open && listTasks !== undefined ? listTasks() : []), [open, listTasks]);
-  // Fixed under the button: the pinned header's details scroll, and would clip it
+  // Fixed under the button: the header's details under the document bar scroll, and would clip it
   const [place, setPlace] = useState<React.CSSProperties>({});
 
   useLayoutEffect(() => {

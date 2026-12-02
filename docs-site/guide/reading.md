@@ -33,6 +33,12 @@ changed since you read it. Press `⌃Tab` again to move down the list, and
 `Enter` to open; **✕** removes a document from the list. The list is kept for
 each workspace, and Folio reopens the last document where you were.
 
+The title bar holds the window's controls and the open document's path.
+The document's own buttons are in the **document bar** under it:
+**Bookmark**, **Note on this document**, **Open in editor**, **Outline**,
+the notes mode, **Aa**, **⋯** and **Send**. Once you scroll down, the
+document's status and tasks show on the bar's left.
+
 ## Statuses and tags
 
 Folio reads a document's status from front matter `status:`, or a `Status:`
@@ -79,9 +85,9 @@ written. A document whose front matter has none of those fields shows just
 
 The values can be selected and copied. Folio remembers whether the
 properties are open, and which view, for every document. In a document with
-a status or tasks, a bar with them stays at the top of the view as you scroll
-down. When the header has more than fits on the line, the arrow at its right
-opens the whole header there.
+a status or tasks, they show in the document bar as you scroll down. When
+the header has more than fits on the line, the arrow at the bar's left opens
+the whole header under it.
 
 ## Task lists
 
@@ -122,13 +128,13 @@ section. Added sections are marked "(new)", and removed ones are struck
 through. It stays until you open another document, even once the document
 counts as read. **Mark as Read** is there while it's unread; ✕ closes it.
 
-Once you scroll past the header, a summary line stays at the top of the
-view: the status, the task count, an icon if you left a note on the
+Once you scroll past the header, a summary line shows in the document bar,
+left of its buttons: the status, the task count, an icon if you left a note on the
 document, the sections that changed, and how many of your notes aren't found
 in the text any more. Click the status or the note icon to open your note on
 the document. When the header has more to show, such as tags, people or
-changed sections, click the arrow at the line's end to see the whole header
-there; click it again or press `Esc` to close it. When it has nothing more,
+changed sections, click the arrow at the bar's left to see the whole header
+under the bar; click it again or press `Esc` to close it. When it has nothing more,
 the line is the header's own and has no arrow.
 
 In the desktop app, right-click a document for **Mark as Read** or **Mark as
@@ -185,12 +191,13 @@ or Escape in the list.
 
 ## Display options
 
-The **Aa** menu in the header sets the appearance (System, Light, Dark), the
+The **Aa** menu in the document bar sets the appearance (System, Light, Dark), the
 document style (Default, Book, Compact), reading width and font size, each
 a row of buttons. Picking one applies it and closes the menu.
 
-On a narrow window, the header's bookmark, note, editor and outline buttons
-move into its **⋯** menu, one by one, so the file name keeps its room.
+On a narrow window, the document bar's bookmark, note, editor and outline
+buttons move into its **⋯** menu, one by one, so the summary line keeps its
+room.
 **Send** keeps its place and shows the number of notes without its label.
 
 The font size changes only the document. To scale the whole window, use

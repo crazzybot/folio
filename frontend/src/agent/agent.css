@@ -136,8 +136,8 @@ body {
   cursor: default;
 }
 
-/* The move button: an icon */
-.bar .move {
+/* Copy, Restart, the move button and Hide: icons, with their names in tooltips */
+.bar .icon {
   display: inline-flex;
   align-items: center;
   padding: 3px var(--space-1);
