@@ -367,3 +367,60 @@
     display: none;
   }
 }
+
+/* ─── Claude Code's setup steps (ClaudeCodeSteps) ─────────────────────────── */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-3);
+}
+
+.step > .label {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A ring until the step is done, then a tick */
+.tick {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border: 1px solid var(--color-text-muted);
+  border-radius: 50%;
+  color: transparent;
+}
+
+.step[data-done="true"] .tick {
+  border-color: var(--color-status-accepted);
+  background: var(--color-status-accepted);
+  color: var(--color-bg);
+}
+
+/* A line to paste, under the step's name, with its Copy beside it */
+.stepCopy {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: calc(16px + var(--space-3));
+}
+
+.stepSnippet {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}

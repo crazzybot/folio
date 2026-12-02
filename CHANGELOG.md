@@ -10,6 +10,11 @@ turns them into the next release's section.
 
 ### Added
 
+- The status bar's agent panel button now reads **Claude Code**. Until
+  Folio's plugin is installed, the panel lists the setup steps under its
+  header, ticking each one as it's done, with **Copy** buttons for the
+  plugin's commands and the permission rule. **Settings → Coding agents**
+  shows the same steps.
 - A **Recent** menu beside **Back** and **Forward** (`⌃Tab` /
   `Ctrl+Tab`, or **Go → Recent Documents…**) lists the last 15 documents
   you read, with the section you were in. Choose one to go back to where

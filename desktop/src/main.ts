@@ -57,6 +57,8 @@ import { canInstallCommand, installCommand } from "./cli";
 import { ensureCustomCss, readCustomCss, watchCustomCss } from "./customCss";
 import { AgentTracker } from "./agents";
 import { AgentPanel, isPanelPosition, panelSize, registerAgentIpc } from "./agentPanel";
+import type { AgentSetup } from "./agentPanel";
+import { readClaudeFiles } from "./agentSetup";
 import type { PanelLayout, PanelPosition, PanelSize } from "./agentPanel";
 import { DEFAULT_AGENT_COMMAND } from "./agentLaunch";
 import type { AgentSession } from "./agents";
@@ -718,6 +720,12 @@ function registerIpcHandlers(): void {
   ipcMain.handle("agent-panel:visible", (event): boolean => {
     assertTrustedSender(event);
     return agentPanel?.isVisible ?? false;
+  });
+  // Settings → Coding agents: the setup strip's steps, ticked the same way
+  ipcMain.handle("agent-panel:setup", async (event): Promise<AgentSetup> => {
+    assertTrustedSender(event);
+    const files = await readClaudeFiles(settings.workspace);
+    return { ...files, claude: agentPanel?.claudeFound ?? false, restart: false };
   });
   // The page's status bar below the panel (CSS pixels)
   ipcMain.on("agent-panel:gap", (event, gap: unknown) => {

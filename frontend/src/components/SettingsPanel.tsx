@@ -157,8 +157,11 @@ export default function SettingsPanel(props: SettingsPanelProps): React.ReactEle
 
 // ─── Desktop: coding agents ──────────────────────────────────────────────────
 
-const CLAUDE_CODE_SETUP = `/plugin marketplace add crazzybot/folio
-/plugin install folio@folio`;
+// Two copies, not one: Claude Code runs only the first line of a paste
+const CLAUDE_CODE_SETUP = ["/plugin marketplace add crazzybot/folio", "/plugin install folio@folio"];
+
+/** Lets the review loop's background wait run without a prompt each round. */
+const WAIT_PERMISSION_RULE = "Bash(~/.folio/bin/folio-wait *)";
 
 // Written out rather than JSON.stringify'd: one line per server reads better
 const MCP_SERVERS_SETUP = `{
@@ -171,17 +174,98 @@ const MCP_SERVERS_SETUP = `{
 function AgentsSection(): React.ReactElement {
   return (
     <Section title="Coding agents">
-      <Snippet
-        label="Claude Code"
-        hint="Run in Claude Code. Then /folio:review has it address your notes and answer each one"
-        text={CLAUDE_CODE_SETUP}
-      />
+      <ClaudeCodeSteps />
       <Snippet
         label="Other agents"
         hint="Cursor, Codex and other MCP clients: add to their MCP settings. Needs Node 20.19 or later"
         text={MCP_SERVERS_SETUP}
       />
     </Section>
+  );
+}
+
+type ClaudeSetup = Awaited<ReturnType<NonNullable<typeof desktop>["agentPanel"]["setup"]>>;
+
+/**
+ * Claude Code's setup, as the agent panel's strip shows it: each step ticked
+ * when Folio finds it done in Claude Code's files (desktop/src/agentSetup.ts),
+ * read again when Settings opens.
+ */
+function ClaudeCodeSteps(): React.ReactElement {
+  const [setup, setSetup] = useState<ClaudeSetup | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void desktop?.agentPanel.setup().then((value) => {
+      if (!cancelled) setSetup(value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const shortcut = IS_MAC ? "⌘J" : "Ctrl+J";
+  return (
+    <div className={styles.block}>
+      <div className={styles.blockHeader}>
+        <span className={styles.label}>
+          Claude Code
+          <span className={styles.hint}>Then /folio:review-loop has it address the notes you send and answer each one</span>
+        </span>
+      </div>
+      <ol className={styles.steps} aria-label="Claude Code setup">
+        <SetupStep done={setup?.claude ?? false} label="Claude Code" hint={`Open the agent panel (${shortcut}): it runs Claude Code`} />
+        <SetupStep
+          done={setup?.plugin ?? false}
+          label="Folio plugin"
+          hint="Paste each command in the panel and press Enter, one at a time"
+          copies={CLAUDE_CODE_SETUP}
+        />
+        <SetupStep
+          done={setup?.waitAllowed ?? false}
+          label="No prompt each round (optional)"
+          hint="Paste the rule in /permissions → Allow"
+          copies={[WAIT_PERMISSION_RULE]}
+        />
+      </ol>
+    </div>
+  );
+}
+
+/** One step of Claude Code's setup: ticked when done, else how to do it and what to copy for it. */
+function SetupStep({ done, label, hint, copies = [] }: { done: boolean; label: string; hint: string; copies?: string[] }): React.ReactElement {
+  return (
+    <li className={styles.step} data-done={done}>
+      <span className={styles.tick} aria-label={done ? "Done" : "Not done"} role="img">
+        <svg width="10" height="10" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+          <path d="M2.5 7.5l3 3 6-7" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+      <span className={styles.label}>
+        {label}
+        {!done && <span className={styles.hint}>{hint}</span>}
+      </span>
+      {!done &&
+        copies.map((text, index) => (
+          <StepCopy key={text} text={text} label={copies.length > 1 ? `${label} command ${index + 1}` : label} />
+        ))}
+    </li>
+  );
+}
+
+/** A line to paste for a setup step, with its Copy button. */
+function StepCopy({ text, label }: { text: string; label: string }): React.ReactElement {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  return (
+    <div className={styles.stepCopy}>
+      <pre className={`${styles.snippet} ${styles.stepSnippet}`}>{text}</pre>
+      <button type="button" className={styles.button} onClick={() => void copyText(text).then(setCopied)} aria-label={`Copy ${label}`}>
+        {copied ? "Copied" : "Copy"}
+      </button>
+    </div>
   );
 }
 
