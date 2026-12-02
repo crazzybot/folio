@@ -1,7 +1,9 @@
 import React from "react";
 import { changeCount } from "../../../packages/core/src/sections";
 import type { SectionChanges } from "../../../packages/core/src/sections";
+import type { StatusChange } from "../../../packages/core/src/metadata";
 import type { Heading } from "../types";
+import StatusIcon from "./StatusIcon";
 import styles from "./ChangesBanner.module.css";
 
 // Sections named in the banner before "and N more"
@@ -16,6 +18,8 @@ export interface ChangesBannerProps {
   baseline: boolean;
   /** What changed since, section by section; null without a snapshot of the version read. */
   changes: SectionChanges | null;
+  /** The status before and after, when its word changed; null otherwise or without a snapshot. */
+  statusChange: StatusChange | null;
   /** Still unread: offer Mark as Read (else the banner only closes). */
   unread: boolean;
   onOpenSection: (heading: Heading) => void;
@@ -44,6 +48,17 @@ export function changedParts(changes: SectionChanges | null): { named: ChangedSe
   return { named, others };
 }
 
+/** A status in the banner's line, with its icon as in the header; "none" for no status. */
+function StatusName({ status }: { status: string | null }): React.ReactElement {
+  if (status === null) return <span className={styles.noStatus}>none</span>;
+  return (
+    <span className={styles.status}>
+      <StatusIcon status={status} className={styles.statusIcon} />
+      {status}
+    </span>
+  );
+}
+
 /**
  * In the document's header, when it changed since it was read: since when,
  * and which sections changed (each one a link to it). Stays while the
@@ -54,6 +69,7 @@ export default function ChangesBanner({
   readAt,
   baseline,
   changes,
+  statusChange,
   unread,
   onOpenSection,
   onMarkRead,
@@ -70,6 +86,14 @@ export default function ChangesBanner({
       <div className={styles.body}>
         <span className={styles.since}>
           {since}
+          {statusChange !== null && (
+            <>
+              {" · "}
+              <span className={styles.statusChange}>
+                Status: <StatusName status={statusChange.from} /> → <StatusName status={statusChange.to} />
+              </span>
+            </>
+          )}
           {count !== null && (count === 0 ? " · only spacing" : ` · ${count} ${count === 1 ? "section" : "sections"}`)}
         </span>
         {(named.length > 0 || others.length > 0) && (
