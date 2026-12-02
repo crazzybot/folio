@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { AgentTracker, sessionsFor } from "../src/agents";
-import { stopRequested, writePresence } from "../../packages/core/src/agents";
+import { messagesFor, stopRequested, writePresence } from "../../packages/core/src/agents";
 import type { AgentPresence } from "../../packages/core/src/agents";
 
 const work = realpathSync(mkdtempSync(path.join(os.tmpdir(), "folio-agents-ws-")));
@@ -83,5 +83,12 @@ describe("AgentTracker", () => {
     tracker.endAllOnQuit();
     expect(tracker.current()).toEqual([]);
     expect(await stopRequested(dataDir, process.pid)).toBe("quit");
+  });
+
+  it("leaves a message only for the sessions it shows", async () => {
+    const { dataDir, tracker } = await tracking();
+    expect(await tracker.message([process.pid, 4242], "Go on.")).toBe(1);
+    expect((await messagesFor(dataDir, process.pid)).map((m) => m.text)).toEqual(["Go on."]);
+    expect(await messagesFor(dataDir, 4242)).toEqual([]);
   });
 });

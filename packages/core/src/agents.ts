@@ -11,9 +11,14 @@
  * returns, tells the agent to stop, and removes both files. It does so when
  * the user ends the loop, and for the sessions it shows when it closes their
  * workspace or quits: nothing can send them notes then.
+ *
+ * A message from the Send dialog (docs/design/send-message.md) goes to a
+ * session as `<pid>.message-<id>.json`, one file each, for its wait to take:
+ * it belongs to no document, so it can't be a round in the marks.
  */
 
-import { mkdirSync, promises as fs, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, promises as fs, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const VERSION = 1;
@@ -93,6 +98,70 @@ export async function stopRequested(dataDir: string, pid: number): Promise<StopR
   } catch {
     // Half written, or by an older app: a stop all the same
     return "ended";
+  }
+}
+
+/** A message the user sent a session from the Send dialog. */
+export interface AgentMessage {
+  id: string;
+  /** When it was sent (ISO 8601). */
+  at: string;
+  text: string;
+}
+
+const MESSAGE = /^(\d+)\.message-([\w-]+)\.json$/;
+
+function messageFile(dataDir: string, pid: number, id: string): string {
+  return path.join(agentsFolder(dataDir), `${pid}.message-${id}.json`);
+}
+
+/** Leave a message for session `pid`, whole (its wait never reads half a file). */
+export async function postMessage(dataDir: string, pid: number, text: string): Promise<AgentMessage> {
+  const message: AgentMessage = { id: randomUUID(), at: new Date().toISOString(), text };
+  const file = messageFile(dataDir, pid, message.id);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(`${file}.tmp`, JSON.stringify(message) + "\n", "utf8");
+  await fs.rename(`${file}.tmp`, file);
+  return message;
+}
+
+/** The messages waiting for session `pid`, oldest first; with `take`, they're removed. */
+export async function messagesFor(dataDir: string, pid: number, { take = false }: { take?: boolean } = {}): Promise<AgentMessage[]> {
+  const folder = agentsFolder(dataDir);
+  let names: string[];
+  try {
+    names = await fs.readdir(folder);
+  } catch {
+    return [];
+  }
+  const found: AgentMessage[] = [];
+  for (const name of names) {
+    if (MESSAGE.exec(name)?.[1] !== String(pid)) continue;
+    const file = path.join(folder, name);
+    try {
+      const value = JSON.parse(await fs.readFile(file, "utf8")) as Partial<AgentMessage>;
+      if (typeof value.id === "string" && typeof value.at === "string" && typeof value.text === "string") {
+        found.push({ id: value.id, at: value.at, text: value.text });
+      }
+      if (take) await fs.rm(file, { force: true });
+    } catch {
+      // Removed while reading: another wait of this session took it
+    }
+  }
+  return found.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+}
+
+/** Remove the messages nobody took for session `pid`: its loop ended. Synchronous, for the exit. */
+export function dropMessages(dataDir: string, pid: number): void {
+  const folder = agentsFolder(dataDir);
+  let names: string[];
+  try {
+    names = readdirSync(folder);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    if (MESSAGE.exec(name)?.[1] === String(pid)) rmSync(path.join(folder, name), { force: true });
   }
 }
 

@@ -142,6 +142,19 @@ describe("formatReviewNotes", () => {
   it("is empty with nothing to copy", () => {
     expect(formatReviewNotes([doc([])]).notes).toEqual([]);
   });
+
+  it("puts the user's message first, and the notes' lines after it", () => {
+    const h = highlight("one table per aggregate", { note: "Why?" });
+    const { text, notes } = formatReviewNotes([doc([h])], undefined, { message: "Answered all.\nGo on to phase 2." });
+    expect(text.startsWith("Message from the user: Answered all.\nGo on to phase 2.\n\nReview notes on adr.md.")).toBe(true);
+    expect(notes[0]?.lines.start).toBe(5);
+    expect(text.split("\n")[5]).toMatch(/^1\. docs\/adr\.md:/);
+  });
+
+  it("sends a message alone without the opening line", () => {
+    expect(formatReviewNotes([], undefined, { message: "  Stop the loop.  " }).text).toBe("Message from the user: Stop the loop.");
+    expect(formatReviewNotes([doc([])], "Fix {documents}.", { message: "Stop." }).text).toBe("Message from the user: Stop.");
+  });
 });
 
 describe("reviewPath", () => {

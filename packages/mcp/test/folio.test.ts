@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { requestStop, requestStopSync, stopRequested } from "../../core/src/agents";
+import { messagesFor, postMessage, requestStop, requestStopSync, stopRequested } from "../../core/src/agents";
 import { MarksStore, newRoundId, realPath } from "../../core/src/marks";
 import type { Highlight } from "../../core/src/marks";
 import { agentName, Folio, FolioError } from "../src/folio";
@@ -175,6 +175,36 @@ describe("waitForReview", () => {
 
     folio.leave();
     expect(() => presence()).toThrow();
+  });
+
+  it("takes a message sent alone, once", async () => {
+    const since = new Date().toISOString();
+    const waiting = wait({ since, timeoutMs: 5_000 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await postMessage(dataDir, process.pid, "All answered: go on to phase 2.");
+    const sent = await waiting;
+    expect(sent).toMatchObject({ text: "Message from the user: All answered: go on to phase 2.", notes: 0, documents: 0, since });
+    expect(sent?.message).toBe("All answered: go on to phase 2.");
+    expect(await messagesFor(dataDir, process.pid)).toEqual([]);
+    expect(await wait({ since, timeoutMs: 300 })).toBeNull();
+  });
+
+  it("gives a message sent with notes first, and only this session's", async () => {
+    const h = await note("Why not a single table?");
+    const since = new Date().toISOString();
+    await postMessage(dataDir, process.pid + 1, "For another session.");
+    await postMessage(dataDir, process.pid, "These are the last ones.");
+    await send(adr(), [h.id]);
+    const sent = await wait({ since, timeoutMs: 5_000 });
+    expect(sent?.text.startsWith("Message from the user: These are the last ones.\n\nReview notes on adr.md.")).toBe(true);
+    expect(sent?.notes).toBe(1);
+    expect((await messagesFor(dataDir, process.pid + 1)).map((m) => m.text)).toEqual(["For another session."]);
+  });
+
+  it("drops the messages nobody took when the session leaves", async () => {
+    await postMessage(dataDir, process.pid, "Too late.");
+    folio.leave();
+    expect(await messagesFor(dataDir, process.pid)).toEqual([]);
   });
 
   it("gives every document of one send, which shares a round id across them", async () => {
@@ -467,5 +497,18 @@ describe("waitForSend", () => {
 
     expect(await command().waitForSend({ since, timeoutMs: 5_000, alive: () => false }, "Claude Code")).toBe("gone");
     expect(() => presence()).toThrow();
+  });
+
+  it("wakes on a message, which the fetch takes", async () => {
+    const since = new Date().toISOString();
+    const waiting = command().waitForSend({ since, timeoutMs: 5_000, alive: () => true }, "Claude Code");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await postMessage(dataDir, SESSION, "Stop the loop.");
+    expect(await waiting).toBe("sent");
+    // Still there for the fetch
+    expect(await messagesFor(dataDir, SESSION)).toHaveLength(1);
+    const server = new Folio({ root, dataDir, settings: () => settings, watch: false, session: SESSION });
+    const fetched = await server.waitForReview({ since, timeoutMs: 1_000 }, "Claude Code");
+    expect(typeof fetched === "object" && fetched?.message).toBe("Stop the loop.");
   });
 });

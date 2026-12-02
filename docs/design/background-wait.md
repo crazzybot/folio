@@ -34,7 +34,7 @@ and notes arrive whenever they're sent.
 4. The user presses **Send** in Folio. The command sees the round, prints
    one line and exits:
 
-   > Notes sent from Folio. Get them with folio_wait_for_review, since:
+   > Notes or a message sent from Folio. Get them with folio_wait_for_review, since:
    > "2026-11-27T18:48:02.000Z", then address them and start the
    > background wait again.
 
@@ -269,30 +269,4 @@ start a new session in the repository:
 
 ## Later: a message in the Send dialog
 
-With the agent waiting on Folio, the user still goes back to the terminal
-to say "all questions are answered, go on to the implementation" or "stop
-the loop". A **Message** box in the Send dialog lets them say it from
-Folio, with the notes or on its own. Its own change, after this one, in
-the dialog ([sending-notes.md](sending-notes.md) §3), the formatter, the
-MCP payload and the skill.
-
-A note on the document as a whole already goes first, but it's kept,
-belongs to one document and waits for a reply. The message is said once,
-to the whole batch, and is the only way to send something when no note
-is picked.
-
-- **Sending.** **Send** and **Copy** work with a note picked or a message
-  typed. The footer says "1 note + message", or "Message only".
-- **In the text.** The message comes first, before the notes, since it
-  frames them. Sent alone, it goes without the opening line
-  (`defaultIntro`): there's nothing to revise.
-- **To the agent.** A `message` field in the payload beside `text`, so the
-  skill tells a message from a round of notes. On a message alone, the
-  skill does what it says, with no replies to write; a message that asks
-  to stop ends the loop, as one typed in the terminal does.
-- **Not a mark.** It has no passage and nothing to reply to, so it isn't
-  stored; at most the dialog keeps the draft until it's sent.
-- **Don't send these notes again** applies to notes only: hidden on a
-  message alone.
-- Later, maybe: buttons for the common ones (**Continue**, **Stop**),
-  once the box has been used for a while.
+Being designed in its own document: [send-message.md](send-message.md).

@@ -12,6 +12,7 @@ import type {
   NavigationState,
   SearchResult,
   SendDocument,
+  SendMessage,
   SentRound,
 } from "./types";
 
@@ -108,9 +109,9 @@ interface MarkdownDesktopApi {
     /**
      * Record a round of sent notes; with `markSent`, open notes become sent.
      * With `agent` (its name), sent to the agents in a review loop on them;
-     * else copied.
+     * else copied. `message`: the user's message, left for the sessions it names.
      */
-    send(docs: readonly SendDocument[], markSent: boolean, agent?: string | null): Promise<SentRound>;
+    send(docs: readonly SendDocument[], markSent: boolean, agent?: string | null, message?: SendMessage | null): Promise<SentRound>;
     /** Undo a round `send` recorded. */
     unsend(round: SentRound): Promise<void>;
     /** The user's reply to a note (highlightId null: the document's note). */

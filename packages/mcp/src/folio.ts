@@ -11,7 +11,7 @@ import { rmSync, watch } from "node:fs";
 import type { FSWatcher } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { agentsFolder, presenceFile, stopFile, stopRequested, writePresence } from "../../core/src/agents";
+import { agentsFolder, dropMessages, messagesFor, presenceFile, stopFile, stopRequested, writePresence } from "../../core/src/agents";
 import type { StopReason } from "../../core/src/agents";
 import { filesOnOtherBranches } from "../../core/src/git";
 import { listMarks, MarkError, MarksStore, newRoundId, realPath } from "../../core/src/marks";
@@ -102,6 +102,8 @@ export interface SentNotes {
   notes: number;
   documents: number;
   since: string;
+  /** The user's message from the Send dialog, also first in `text` (send-message.md). */
+  message?: string;
 }
 
 export interface ReplyRequest {
@@ -336,9 +338,9 @@ export class Folio {
         return stopped;
       }
       if (first) await this.announce({ state: "waiting", since, until: new Date(deadline).toISOString() }, client);
-      if ((await this.roundsAfter(after)).length > 0) {
-        // A send writes one record per document: let the app finish it, so
-        // all its documents come together rather than the first alone
+      if ((await this.roundsAfter(after)).length > 0 || (await messagesFor(this.dataDir, this.session)).length > 0) {
+        // A send writes one record per document, and the message beside
+        // them: let the app finish it, so they all come together
         await this.marksChange(SETTLE_MS, request.signal);
         const sent = await this.sentAfter(after);
         if (sent !== null) {
@@ -397,7 +399,7 @@ export class Folio {
         renewed = Date.now();
       }
       // Picked rounds went to the session already: a round in the same second as since is one
-      if ((await this.roundsAfter(after, true)).length > 0) {
+      if ((await this.roundsAfter(after, true)).length > 0 || (await messagesFor(this.dataDir, this.session)).length > 0) {
         // Let a send that spans documents finish before waking the agent
         await this.marksChange(SETTLE_MS, request.signal);
         return "sent";
@@ -432,6 +434,8 @@ export class Folio {
   leave(): void {
     rmSync(presenceFile(this.dataDir, this.session), { force: true });
     rmSync(stopFile(this.dataDir, this.session), { force: true });
+    // Messages nobody will take now
+    dropMessages(this.dataDir, this.session);
   }
 
   /**
@@ -460,13 +464,17 @@ export class Folio {
       if (highlights.length === 0 && note === undefined) continue;
       picked.push(await this.reviewDocument(doc, highlights, note));
     }
-    if (picked.length === 0) return null;
-    const formatted = formatReviewNotes(picked, reviewIntroSetting(this.settings()), { noteIds: true });
+    // The user's messages to this session, said once: taken with the notes
+    const messages = await messagesFor(this.dataDir, this.session, { take: true });
+    const message = messages.map((m) => m.text.trim()).filter((text) => text !== "").join("\n\n");
+    if (picked.length === 0 && message === "") return null;
+    const formatted = formatReviewNotes(picked, reviewIntroSetting(this.settings()), { noteIds: true, message });
     return {
       text: formatted.text,
       notes: formatted.notes.length + formatted.documentNotes,
       documents: picked.length,
       since: new Date(latest).toISOString(),
+      ...(message === "" ? {} : { message }),
     };
   }
 

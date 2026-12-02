@@ -330,6 +330,48 @@
   padding: var(--space-3) var(--space-5);
 }
 
+/* The user's message, with the notes or alone: above the footer, in both tabs */
+.message {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-3) var(--space-5) 0;
+}
+
+.messageLabel {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.messageInput {
+  width: 100%;
+  min-height: 44px;
+  max-height: 160px;
+  padding: 4px 8px;
+  background: var(--color-input-bg);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+}
+
+.messageInput:focus {
+  border-color: var(--color-accent);
+}
+
+.markSent[hidden] {
+  display: none;
+}
+
+.markSent:has(input:disabled) {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
 /* The live demo's note on Send, above the footer */
 .demoNote {
   margin: 0;

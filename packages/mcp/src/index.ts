@@ -130,7 +130,7 @@ async function backgroundWait(args: WaitArgs): Promise<void> {
   );
   const say = (line: string) => process.stdout.write(`${line}\n`);
   if (result === "sent") {
-    say(`Notes sent from Folio. Get them with folio_wait_for_review, since: "${since}", then address them and start the background wait again.`);
+    say(`Notes or a message sent from Folio. Get them with folio_wait_for_review, since: "${since}", then address them and start the background wait again.`);
   } else if (result === "ended" || result === "closed" || result === "quit") {
     const why = { ended: "The user ended the review loop in Folio", closed: "The user closed this folder in Folio", quit: "Folio was closed" }[result];
     say(`${why}, which ends the review loop. Don't wait again unless the user asks you to; tell them in one line that the loop has ended.`);

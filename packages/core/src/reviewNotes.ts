@@ -318,14 +318,21 @@ function shorten(quote: string): string {
  * file name or "3 documents"; undefined for the default, null for none.
  * The replies so far follow each note, so a note answered back and forth
  * reaches the agent as the whole thread. `noteIds`: for an agent that
- * answers in Folio, each note's id on its location line.
+ * answers in Folio, each note's id on its location line. `message`: the
+ * user's message from the Send dialog (send-message.md), first, since it
+ * frames the notes; with no notes, it goes alone, without the opening line.
  */
 export function formatReviewNotes(
   documents: readonly ReviewDocument[],
   intro?: string | null,
-  { noteIds = false }: { noteIds?: boolean } = {},
+  { noteIds = false, message }: { noteIds?: boolean; message?: string | undefined } = {},
 ): ReviewNotes {
   const out: string[] = [];
+  const said = message?.trim() ?? "";
+  if (said !== "") {
+    const [first = "", ...rest] = said.split(/\r?\n/);
+    out.push(`Message from the user: ${first}`, ...rest, "");
+  }
   const notes: ReviewNote[] = [];
   let withoutLine = 0;
   let leftOut = 0;
@@ -353,7 +360,8 @@ export function formatReviewNotes(
     intro === undefined
       ? defaultIntro(copied, { withNotes: documentNotes > 0, withQuotes: parts.some((part) => part.highlights.length > 0) })
       : (intro?.replace(/\{documents\}/g, documentsLabel(copied)) ?? null);
-  if (opening !== null && opening.trim() !== "") out.push(opening.trim(), "");
+  // A message alone: nothing to revise, so no opening line
+  if (opening !== null && opening.trim() !== "" && (parts.length > 0 || said === "")) out.push(opening.trim(), "");
 
   for (const { doc, highlights, request, comment } of parts) {
     if (documents.length > 1) out.push(`## ${doc.path}`, "");

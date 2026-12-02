@@ -186,8 +186,18 @@ export function createServer(folio: Folio, options: ServerOptions = {}): McpServ
               `No notes sent yet. Call folio_wait_for_review again with since: "${since}" to keep waiting, unless the user asked you to stop.`,
             );
           }
+          if (sent.notes === 0) {
+            // A message alone, from the Send dialog: nothing to reply to
+            return text(
+              `${sent.text}\n\n---\n` +
+                "This is a message from the user, sent from Folio, with no notes: do what it asks, as if they had typed it here. " +
+                "If it asks you to stop the review loop, stop and tell them in one line. " +
+                `Otherwise, once it's done, call folio_wait_for_review with since: "${sent.since}" for the next round.`,
+            );
+          }
           return text(
             `${sent.text}\n\n---\n` +
+              (sent.message === undefined ? "" : "The message at the top is from the user: it frames these notes, so do what it asks with them. ") +
               "Answer each note with folio_reply: noteId as given after \"note\" on its location line; " +
               "for a document's overall note or status change, its path instead. " +
               "Set addressed when you changed the document to address it, recording the user's answer to your question included; leave it out to ask a question or explain why not. " +

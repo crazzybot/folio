@@ -13,6 +13,7 @@ import type {
   MarksListing,
   SearchResult,
   SendDocument,
+  SendMessage,
   SentRound,
   TextAnchor,
 } from "./types";
@@ -47,7 +48,7 @@ function desktopSource(api: NonNullable<Window["markdownApi"]>): DataSource {
       deleteNote: (docId) => api.marks.deleteNote(docId),
       relink: (recordId, docId) => api.marks.relink(recordId, docId),
       forget: (recordId) => api.marks.forget(recordId),
-      send: (docs, markSent, agent) => api.marks.send(docs, markSent, agent),
+      send: (docs, markSent, agent, message) => api.marks.send(docs, markSent, agent, message),
       unsend: (round) => api.marks.unsend(round),
       reply: (docId, highlightId, text, choice) => api.marks.reply(docId, highlightId, text, choice),
       editReply: (docId, highlightId, replyId, text, choice) => api.marks.editReply(docId, highlightId, replyId, text, choice),
@@ -218,8 +219,13 @@ export async function forgetMarks(recordId: string): Promise<void> {
  * `markSent`, open ones become sent. With `agent`, to the agents in a review
  * loop on them; else copied.
  */
-export async function sendNotes(docs: readonly SendDocument[], markSent: boolean, agent: string | null = null): Promise<SentRound> {
-  return source.marks.send(docs, markSent, agent);
+export async function sendNotes(
+  docs: readonly SendDocument[],
+  markSent: boolean,
+  agent: string | null = null,
+  message: SendMessage | null = null,
+): Promise<SentRound> {
+  return source.marks.send(docs, markSent, agent, message);
 }
 
 /** Undo a send. */

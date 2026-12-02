@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentsFolder, isLive, liveAgents, requestStop, requestStopSync, stopFile, stopRequested, writePresence } from "../src/agents";
+import { agentsFolder, dropMessages, isLive, liveAgents, messagesFor, postMessage, requestStop, requestStopSync, stopFile, stopRequested, writePresence } from "../src/agents";
 import type { AgentPresence } from "../src/agents";
 
 const NOW = Date.parse("2026-11-14T12:00:00Z");
@@ -75,5 +75,28 @@ describe("stopRequested", () => {
     // An older app's stop file has no reason: the user ended the loop
     writeFileSync(stopFile(dataDir, 3), "{}");
     expect(await stopRequested(dataDir, 3)).toBe("ended");
+  });
+});
+
+describe("messages", () => {
+  it("are left for one session, read in order, and taken once", async () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "folio-agents-"));
+    expect(await messagesFor(dataDir, 1)).toEqual([]); // no folder yet
+    const first = await postMessage(dataDir, 1, "All answered.");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await postMessage(dataDir, 1, "Go on to phase 2.");
+    await postMessage(dataDir, 2, "Another session's.");
+    // Not a presence file to the app
+    await writePresence(dataDir, { pid: 1, root: "/repo", client: "Claude Code", state: "waiting", since: at(0), until: at(240_000) });
+    expect((await liveAgents(dataDir, NOW, alive)).map((p) => p.pid)).toEqual([1]);
+
+    expect((await messagesFor(dataDir, 1)).map((m) => m.text)).toEqual(["All answered.", "Go on to phase 2."]);
+    const taken = await messagesFor(dataDir, 1, { take: true });
+    expect(taken[0]).toEqual(first);
+    expect(await messagesFor(dataDir, 1)).toEqual([]);
+    expect((await messagesFor(dataDir, 2)).map((m) => m.text)).toEqual(["Another session's."]);
+
+    dropMessages(dataDir, 2);
+    expect(await messagesFor(dataDir, 2)).toEqual([]);
   });
 });

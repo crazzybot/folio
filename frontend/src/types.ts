@@ -241,6 +241,12 @@ export interface SendDocument {
 }
 
 /** A recorded send: per document, the notes it made sent (what Undo sets back to open). */
+/** The user's message from the Send dialog, and the sessions (pids) Send gives it to (send-message.md). */
+export interface SendMessage {
+  text: string;
+  to: number[];
+}
+
 export interface SentRound {
   roundId: string;
   documents: SendDocument[];

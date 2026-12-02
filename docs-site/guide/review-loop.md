@@ -110,6 +110,14 @@ Review Loop** (below).
 - **Send.** With an agent Live, the **Send review notes** dialog names it,
   and **Send** hands the ticked notes straight to it; there's nothing to
   paste. **Copy** is still there, for pasting elsewhere.
+- **Message.** The **Message** box in the dialog says something to the
+  agent with your notes, or on its own: "all questions are answered, go on
+  to the implementation", or "stop the loop". It goes first, before the
+  notes. **Send** works with a message alone, also on a document with no
+  notes while an agent is Live on it; **Copy** puts it at the top of the
+  copied text. Enter starts a new line; `⌘↩` / `Ctrl+Enter` sends.
+  What you type stays in the box until you send it, also if you close the
+  dialog.
 - **Send from the note** (desktop). With an agent Live on the document,
   the note editor and the reply box have **Send** (`⇧⌘↩` /
   `Ctrl+Shift+Enter`): that one note goes to the agent at once, without the
@@ -271,7 +279,8 @@ plan's tasks in order:
 
 The copied text is Markdown. Each note has the document's file path and line
 (`/path/to/spec.md:42`), its section, the quoted passage and your note,
-followed by its replies so far, yours and the agent's.
+followed by its replies so far, yours and the agent's. A message from the
+**Message** box comes first, as "Message from the user: …".
 Highlights without a note, and notes marked **Only me**, are never sent.
 
 `⇧⌘C` / `Ctrl+Shift+C` copies the unsent notes without opening the dialog.

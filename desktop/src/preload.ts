@@ -137,7 +137,8 @@ contextBridge.exposeInMainWorld("markdownApi", {
     deleteNote: (docId: string) => ipcRenderer.invoke("marks:note-delete", docId),
     relink: (recordId: string, docId: string) => ipcRenderer.invoke("marks:relink", recordId, docId),
     forget: (recordId: string) => ipcRenderer.invoke("marks:forget", recordId),
-    send: (docs: unknown, markSent: boolean, agent: string | null = null) => ipcRenderer.invoke("marks:send", docs, markSent, agent),
+    send: (docs: unknown, markSent: boolean, agent: string | null = null, message: unknown = null) =>
+      ipcRenderer.invoke("marks:send", docs, markSent, agent, message),
     unsend: (round: unknown) => ipcRenderer.invoke("marks:unsend", round),
     reply: (docId: string, highlightId: string | null, text: string, choice?: number) =>
       ipcRenderer.invoke("marks:reply", docId, highlightId, text, choice),
