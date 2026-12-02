@@ -39,6 +39,11 @@ turns them into the next release's section.
 
 ### Fixed
 
+- **Back** returns to where you were in the document, however you left
+  it: from the document list, a mark, a reply or a link. Before, it
+  went to the top unless you had followed a link in the document. The
+  place is kept by its text, so notes shown inline or a resized window
+  don't move it.
 - The messages in a note's conversation can be selected and copied
   in the popover and the document note panel, as in the notes column.
 

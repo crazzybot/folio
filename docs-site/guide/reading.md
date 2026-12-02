@@ -16,6 +16,13 @@ menu names it, such as **Open in Visual Studio Code**) or **Reveal in
 Finder** (**Show in Folder** on Windows and Linux). A folder's menu has
 **Reveal in Finder** too, and **Open Folder as Workspace**.
 
+**Back** and **Forward** (`⌘[` / `⌘]`, `Alt+Left` / `Alt+Right`) return to
+where you were in the document, however you left it: the document list, a
+link, a mark or a search result. The place is kept by its text, so notes
+shown inline, a narrower window or the document changing above it don't
+lose it. Opening a document from the list or a link starts at its top, or
+at the section the link points to.
+
 ## Statuses and tags
 
 Folio reads a document's status from front matter `status:`, or a `Status:`

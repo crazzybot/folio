@@ -15,7 +15,8 @@ import { fullWindowCaption } from "../fullWindowCaption";
 const desktopApi = window.markdownApi;
 import { resolveImageSrc, resolveLink } from "../links";
 import type { ImageSource, LinkTarget } from "../links";
-import { saveScrollPosition } from "../scrollHistory";
+import { onHistoryLeave, readingPositionOf, rememberReadingPosition, restoreReadingPosition } from "../readingPosition";
+import type { ReadingPosition } from "../readingPosition";
 import { restoreViewAnchor, viewAnchor } from "../viewAnchor";
 import type { ViewAnchor } from "../viewAnchor";
 import rehypeHeadingIds from "../headingIds";
@@ -68,8 +69,10 @@ interface MarkdownViewerProps {
   anchor?: string | null;
   /** Identifies the current history entry; changes on every navigation. */
   navigationKey?: string;
-  /** Scroll position to return to for this history entry (Back/Forward), or null. */
-  restoreScrollTop?: number | null;
+  /** Where the reader left this history entry, to return there (Back/Forward), or null. */
+  restorePosition?: ReadingPosition | null;
+  /** Set to a function that remembers where the reader is, for the app to call before it navigates. */
+  rememberPositionRef?: React.MutableRefObject<(() => void) | null>;
   /** Called when the user clicks an in-document '#...' link. */
   onAnchorClick?: (anchorId: string) => void;
   /** All workspace documents — used to resolve links between documents. */
@@ -325,6 +328,9 @@ function ExternalLinkIcon({ label = "(opens in browser)" }: { label?: string }):
 // Smaller images (icons, badges) don't get the expand button: it would cover them
 const EXPANDABLE_MIN_SIZE = 48;
 
+/** How long a returned-to reading position is kept in place while the document finishes drawing. */
+const SETTLE_MS = 1500;
+
 function MarkdownImage({
   src,
   alt,
@@ -563,7 +569,8 @@ export default function MarkdownViewer({
   selectedId,
   anchor,
   navigationKey,
-  restoreScrollTop = null,
+  restorePosition = null,
+  rememberPositionRef,
   onAnchorClick,
   documents = [],
   attachments = NO_ATTACHMENTS,
@@ -699,18 +706,48 @@ export default function MarkdownViewer({
   );
 
   // -------------------------------------------------------------------------
-  // Scroll restoration (Back/Forward)
+  // Reading position (docs/design/reading-position.md)
   //
-  // A position saved on this history entry takes precedence over Effects 1
-  // and 2 (anchor / top): they skip while it is pending, and the restore
-  // effect below applies it once this entry's document is rendered.
+  // Where the reader is gets remembered as they leave a history entry: the
+  // app calls `remember` before it navigates, and Back/Forward are caught
+  // here before the router sees them. A position to return to takes
+  // precedence over Effects 1 and 2 (anchor / top): they skip while it is
+  // pending, and Effect 3 applies it once this entry's document is rendered.
   //
   // Must stay declared before Effects 1 and 2 so they see the pending value.
   // -------------------------------------------------------------------------
-  const pendingRestoreRef = useRef<number | null>(null);
+  const pendingRestoreRef = useRef<ReadingPosition | null>(null);
+
+  // What's shown, as of the last render, for `remember`
+  const shownRef = useRef({ navigationKey, selectedId, contentId, ready: false });
+  useLayoutEffect(() => {
+    shownRef.current = { navigationKey, selectedId, contentId, ready: !loading && content !== null };
+  });
+  const remember = useCallback(() => {
+    const { navigationKey, selectedId, contentId, ready } = shownRef.current;
+    const container = scrollRef.current;
+    const article = articleRef.current;
+    // Not while the entry's document is still loading: the one shown isn't it
+    if (navigationKey === undefined || selectedId === null || contentId !== selectedId || !ready) return;
+    if (container === null || article === null) return;
+    const position = readingPositionOf(container, article);
+    if (position !== null) rememberReadingPosition(navigationKey, position);
+  }, []);
+  useEffect(() => {
+    if (rememberPositionRef === undefined) return;
+    rememberPositionRef.current = remember;
+    return () => {
+      rememberPositionRef.current = null;
+    };
+  }, [rememberPositionRef, remember]);
+  // Back/Forward, while the document left is still shown
+  useEffect(() => {
+    onHistoryLeave(remember);
+    return () => onHistoryLeave(null);
+  }, [remember]);
 
   useEffect(() => {
-    pendingRestoreRef.current = restoreScrollTop;
+    pendingRestoreRef.current = restorePosition;
     // Only a new history entry brings a new position to restore.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigationKey]);
@@ -805,17 +842,44 @@ export default function MarkdownViewer({
   }, [anchor, loading, content, contentId]);
 
   // -------------------------------------------------------------------------
-  // Effect 3 — apply a pending scroll restoration
+  // Effect 3 — apply a pending reading position
   //
   // Waits for this entry's document: right after a document switch the old
   // content is still shown (not yet loading), hence the contentId check.
+  // Diagrams and images drawn after the text push it down: it's kept in
+  // place for a moment, until the reader scrolls themselves.
   // -------------------------------------------------------------------------
+  const settlingRef = useRef<(() => void) | null>(null);
   useEffect(() => {
-    const top = pendingRestoreRef.current;
-    if (top === null || loading || content === null || contentId !== selectedId) return;
+    const position = pendingRestoreRef.current;
+    const container = scrollRef.current;
+    const article = articleRef.current;
+    if (position === null || loading || content === null || contentId !== selectedId) return;
+    if (container === null || article === null) return;
     pendingRestoreRef.current = null;
-    if (scrollRef.current) scrollRef.current.scrollTop = top;
+    settlingRef.current?.();
+    const anchor = restoreReadingPosition(container, article, position);
+    if (anchor === null || anchor.atTop) return;
+    const observer = new ResizeObserver(() => restoreViewAnchor(container, article, anchor));
+    observer.observe(article);
+    const stop = () => {
+      settlingRef.current = null;
+      observer.disconnect();
+      clearTimeout(timer);
+      container.removeEventListener("wheel", stop);
+      container.removeEventListener("pointerdown", stop);
+      container.removeEventListener("touchstart", stop);
+      window.removeEventListener("keydown", stop);
+    };
+    const timer = setTimeout(stop, SETTLE_MS);
+    container.addEventListener("wheel", stop, { passive: true });
+    container.addEventListener("pointerdown", stop, { passive: true });
+    container.addEventListener("touchstart", stop, { passive: true });
+    window.addEventListener("keydown", stop);
+    settlingRef.current = stop;
   }, [navigationKey, loading, content, contentId, selectedId]);
+  // Another entry, or the viewer gone: no longer kept there
+  useEffect(() => () => settlingRef.current?.(), [navigationKey]);
 
   // -------------------------------------------------------------------------
   // Effect 4 — search highlights
@@ -1116,29 +1180,21 @@ export default function MarkdownViewer({
     findAnchorTarget(anchorId)?.scrollIntoView({ behavior: "auto", block: "start" });
   }, []);
 
-  // Following a link in the document remembers where the reader was, so
-  // Back returns there (Effect 3). Sidebar selections don't record it.
-  const saveScroll = useCallback(() => {
-    if (scrollRef.current) saveScrollPosition(scrollRef.current.scrollTop);
-  }, []);
-
   const linkHandlers = useMemo<LinkHandlers>(
     () => ({
       resolve: (href) => resolveLink(href, currentLocation, idsByLocation),
       resolveImage: (src) => resolveImageSrc(src, currentLocation),
       onAnchor: (anchorId) => {
-        saveScroll();
+        // Where the reader was, for Back, before scrolling away from it
+        remember();
         // Scroll now — re-clicking the anchor already in the URL changes
         // nothing that Effect 2 would react to — then record it in history.
         scrollToAnchor(anchorId);
         onAnchorClick?.(anchorId);
       },
-      onOpenDocument: (id, anchorId) => {
-        saveScroll();
-        onOpenDocument?.(id, anchorId);
-      },
+      onOpenDocument: (id, anchorId) => onOpenDocument?.(id, anchorId),
     }),
-    [currentLocation, idsByLocation, saveScroll, scrollToAnchor, onAnchorClick, onOpenDocument],
+    [currentLocation, idsByLocation, remember, scrollToAnchor, onAnchorClick, onOpenDocument],
   );
 
   // ── Highlights found in the text (MarksLayer), for the outline and the
@@ -1184,10 +1240,9 @@ export default function MarkdownViewer({
     (index: number) => {
       const box = articleRef.current === null ? undefined : taskBoxes(articleRef.current)[index];
       if (box === undefined) return;
-      saveScroll();
       (box.closest("li") ?? box).scrollIntoView({ behavior: "auto", block: "center" });
     },
-    [saveScroll],
+    [],
   );
   // Above the text: the marks layer lists the highlights it couldn't find in it there,
   // and in the pinned header's details while they're open

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Routes, Route, useNavigate, useNavigationType, useParams, useLocation } from "react-router-dom";
 import { fetchAttachments, fetchDocumentContent, fetchLastRead, fetchWorkspace } from "./api";
 import type { WorkspaceInfo } from "./dataSource";
-import { savedScrollPosition } from "./scrollHistory";
+import { readingPositionForEntry } from "./readingPosition";
 import DocumentList from "./components/DocumentList";
 import DocumentNoteEditor from "./components/DocumentNoteEditor";
 import type { NoteEditorAnchor } from "./components/DocumentNoteEditor";
@@ -160,14 +160,24 @@ function AppInner(): React.ReactElement {
   const location = useLocation();
   const anchor = location.hash.length > 0 ? location.hash.slice(1) : null;
 
-  // Back/Forward (and reload) are POP navigations: return to the scroll
-  // position saved when a link in that document was followed, if any.
-  const navigationType = useNavigationType();
-  const restoreScrollTop = navigationType === "POP" ? savedScrollPosition() : null;
-
   // Decode the URL segment back to the raw document id.
   // selectedId preserves the existing string | null contract for all children.
   const selectedId: string | null = docId !== undefined ? decodeURIComponent(docId) : null;
+
+  // ── Reading position (docs/design/reading-position.md) ───────────────────
+  // Every navigation remembers where the reader was: `go` asks the viewer
+  // first, and the viewer catches Back/Forward itself. Back/Forward (POP)
+  // return to where that history entry was left.
+  const navigationType = useNavigationType();
+  const rememberPosition = useRef<(() => void) | null>(null);
+  const go = useCallback(
+    (to: string) => {
+      rememberPosition.current?.();
+      navigate(to);
+    },
+    [navigate],
+  );
+  const restorePosition = navigationType === "POP" ? readingPositionForEntry(location.key) : null;
 
   // ── Focus on Folder: the list, search and count narrow to one folder ───────
   const [focus, setFocus] = useFolderFocus();
@@ -297,11 +307,11 @@ function AppInner(): React.ReactElement {
   useEffect(() => {
     function onOpenDocument(e: Event) {
       const id = (e as CustomEvent<unknown>).detail;
-      if (typeof id === "string") navigate("/doc/" + encodeURIComponent(id));
+      if (typeof id === "string") go("/doc/" + encodeURIComponent(id));
     }
     window.addEventListener("folio:open-document", onOpenDocument);
     return () => window.removeEventListener("folio:open-document", onOpenDocument);
-  }, [navigate]);
+  }, [go]);
 
   // ── Display options (header menu) ─────────────────────────────────────────
   const [theme, setTheme] = useTheme();
@@ -382,15 +392,16 @@ function AppInner(): React.ReactElement {
   const handleSelect = useCallback(
     (id: string, occurrence?: number) => {
       if (occurrence !== undefined) setSearchFocus({ docId: id, occurrence, nonce: Date.now() });
-      if (id !== selectedId || occurrence === undefined) navigate("/doc/" + encodeURIComponent(id));
+      if (id !== selectedId || occurrence === undefined) go("/doc/" + encodeURIComponent(id));
     },
-    [navigate, selectedId],
+    [go, selectedId],
   );
 
   // ── Anchor-click handler passed to MarkdownViewer ─────────────────────────
   // Called when the user clicks an in-document '#...' link (e.g. a TOC entry).
   // We push a full history entry so the browser Back button restores the
   // previous location (document + anchor, or document root if no anchor).
+  // The viewer remembered where the reader was before it scrolled to it.
   const handleAnchorClick = useCallback(
     (anchorId: string) => {
       if (selectedId === null) return; // guard: no document selected yet
@@ -404,9 +415,9 @@ function AppInner(): React.ReactElement {
   // pushing a history entry like any other document switch.
   const handleOpenDocument = useCallback(
     (id: string, anchorId: string | null) => {
-      navigate("/doc/" + encodeURIComponent(id) + (anchorId ? "#" + anchorId : ""));
+      go("/doc/" + encodeURIComponent(id) + (anchorId ? "#" + anchorId : ""));
     },
-    [navigate],
+    [go],
   );
 
   // ── Drag handlers ──────────────────────────────────────────────────────────
@@ -697,9 +708,9 @@ function AppInner(): React.ReactElement {
         const box = (noteButtonRef.current ?? moreAnchorRef.current)?.getBoundingClientRect();
         if (box !== undefined) setNoteEditor({ docId, right: box.right, bottom: box.bottom });
       } else if (target !== null) setMarkFocus({ docId, target, open: "highlight" in target, nonce: Date.now() });
-      if (docId !== selectedId) navigate("/doc/" + encodeURIComponent(docId));
+      if (docId !== selectedId) go("/doc/" + encodeURIComponent(docId));
     },
-    [navigate, selectedId],
+    [go, selectedId],
   );
   const contentLoading = contentState.status === "loading";
   const contentError =
@@ -731,9 +742,9 @@ function AppInner(): React.ReactElement {
     if (repliedElsewhere) setFocus(null);
     if (note.highlightId !== null) {
       setMarkFocus({ docId: note.docId, target: { highlight: note.highlightId }, open: true, nonce: Date.now() });
-      if (note.docId !== selectedId) navigate("/doc/" + encodeURIComponent(note.docId));
+      if (note.docId !== selectedId) go("/doc/" + encodeURIComponent(note.docId));
     } else openMark(note.docId, { documentNote: true });
-  }, [replied, repliedElsewhere, setFocus, selectedId, navigate, openMark]);
+  }, [replied, repliedElsewhere, setFocus, selectedId, go, openMark]);
   // A click on the desktop's reply notification does the same: it counts the
   // whole workspace, so it too ends the focus when the note is outside it
   const showRepliedRef = useRef(showNextReplied);
@@ -1430,7 +1441,8 @@ function AppInner(): React.ReactElement {
             selectedId={selectedId}
             anchor={anchor}
             navigationKey={location.key}
-            restoreScrollTop={restoreScrollTop}
+            restorePosition={restorePosition}
+            rememberPositionRef={rememberPosition}
             onAnchorClick={handleAnchorClick}
             documents={documents}
             attachments={attachments}
