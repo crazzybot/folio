@@ -29,6 +29,25 @@
   color: var(--color-text);
 }
 
+/* "Status: proposed → accepted", each with its icon */
+.statusChange {
+  white-space: nowrap;
+}
+
+.status {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.statusIcon {
+  align-self: center;
+}
+
+.noStatus {
+  color: var(--color-text-subtle);
+}
+
 .sections {
   overflow-wrap: anywhere;
 }

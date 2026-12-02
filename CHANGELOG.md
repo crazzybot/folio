@@ -10,6 +10,8 @@ turns them into the next release's section.
 
 ### Added
 
+- When a document's status changed since you read it, the changes card
+  says so: "Status: proposed → accepted".
 - A **Message** box in the **Send review notes** dialog: tell the agent
   what to do next, such as "all questions are answered, go on to the
   implementation" or "stop the loop", with your notes or on its own.
