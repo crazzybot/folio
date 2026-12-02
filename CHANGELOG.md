@@ -8,6 +8,8 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+## [0.15.1] — 2026-12-02
+
 ### Changed
 
 - The outline is a drop-down from its button in the document bar, over
@@ -757,6 +759,7 @@ the `folio-data` volume.
 First release: signed and notarized macOS builds (Apple Silicon and Intel),
 Windows and Linux builds, and in-app updates.
 
+[0.15.1]: https://github.com/crazzybot/folio/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/crazzybot/folio/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/crazzybot/folio/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/crazzybot/folio/compare/v0.12.1...v0.13.0
