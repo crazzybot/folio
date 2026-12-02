@@ -34,6 +34,9 @@ turns them into the next release's section.
   under it, so the title bar keeps room for the document's path. Once you
   scroll down, the status line that stayed at the top of the view shows on
   the bar's left, and its arrow opens the whole header under the bar.
+- The agent panel's **Copy**, **Restart** and **Hide** are icon buttons,
+  with their names in tooltips, so its header no longer reads as part of
+  the title bar.
 - In Claude Code, `/folio:review-loop` waits for your notes in the
   background: the session stays free while you review, and your notes wake
   the agent when you send them. Allow `Bash(~/.folio/bin/folio-wait *)` in

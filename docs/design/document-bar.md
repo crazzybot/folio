@@ -1,6 +1,6 @@
 # The document bar
 
-Status: in-progress: phase 1 of 2.
+Status: implemented (2026-12-01).
 Builds on [document-toolbar.md](document-toolbar.md) (the buttons, their
 order and folding) and on the pinned summary of the document's header
 (`DocumentHeader.tsx`).
@@ -32,7 +32,7 @@ not found), pinned to the top of the view.
 | The details | The chevron before the summary opens the whole header in a sheet under the bar, over the text. The bar doesn't move (§3) |
 | Where the bar spans | The document's column: not over the outline, which goes from the title bar down (§1) |
 | A narrow window | The buttons fold into **⋯** as before, now to leave the summary its room rather than the path (§4) |
-| The agent panel's header | Icon buttons for **Copy**, **Restart** and **Hide**, and an edge of its own (§5) |
+| The agent panel's header | Icon buttons for **Copy**, **Restart** and **Hide** (§5) |
 
 ## 1. Two rows
 
@@ -117,6 +117,15 @@ buttons (**Copy**, **Restart**, **Hide**) made it read as more of the
 title bar's controls. They become icon buttons with tooltips, as the
 move button is, and the review loop's command keeps its label. Their
 `aria-label`s don't change.
+
+- **Copy**: two sheets; a tick for two seconds once copied.
+- **Restart**: a circular arrow.
+- **Hide**: a chevron toward the edge the panel is docked at (down at the
+  bottom, right on the right).
+
+The panel already has an edge of its own: its header is on the surface
+colour, and on the right a border separates it from the documents. With
+the text buttons gone, that's enough.
 
 ## Phases
 
