@@ -92,3 +92,7 @@ folio-mcp [--root <folder>] [--data-dir <folder>]
 - `--data-dir`: where Folio keeps marks. Default: `~/.folio`.
 
 Requires Node 20.19 or later. MIT licensed.
+
+If the agent reports that `npx` or `node` isn't found, though Node works in
+your terminal, see
+[If the server doesn't connect](https://crazzybot.github.io/folio/docs/guide/review-loop#if-the-server-doesn-t-connect).
