@@ -1,6 +1,6 @@
 # A message in the Send dialog
 
-Status: accepted. Builds on [sending-notes.md](sending-notes.md) §3 and
+Status: implemented. Builds on [sending-notes.md](sending-notes.md) §3 and
 [review-loop.md](review-loop.md).
 
 With the agent waiting on Folio, the user still goes back to the terminal
