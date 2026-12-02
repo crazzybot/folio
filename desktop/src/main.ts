@@ -1589,6 +1589,14 @@ function buildMenu(): Menu {
         },
         { label: "Edit Custom CSS…", click: withWindow(editCustomCss) },
         { type: "separator" },
+        // The outline's drop-down, or unpinning it (docs/design/outline-dropdown.md).
+        // The page handles the key, as for the notes modes below
+        {
+          label: "Outline",
+          accelerator: "Shift+CmdOrCtrl+O",
+          registerAccelerator: false,
+          click: withWindow((win) => win.webContents.send("find:command", "outline")),
+        },
         // Where notes are shown (docs/design/notes-column.md). The page keeps
         // the setting and handles the key, as for the Edit menu's commands; so
         // these aren't radio items, which would need the page's choice here

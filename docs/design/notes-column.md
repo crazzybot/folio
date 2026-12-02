@@ -31,7 +31,7 @@ This proposes three modes: **Inline** (kept, showing the latest message),
 | What inline shows | The latest message of the thread, with a line naming the first one and how many there are (§1) |
 | What a card in the column shows | The same as an inline note: the latest message and the thread's summary (§2) |
 | When a card shows the whole thread | When it's selected: its passage or card clicked. Not on hover (§3) |
-| Where the column goes | Right of the text, the text and column centred together as one unit; the outline stays at the window's right edge, right of the column (§4) |
+| Where the column goes | Right of the text, the text and column centred together as one unit; a pinned outline stays at the window's right edge, right of the column (§4; the outline is a drop-down otherwise, [outline-dropdown.md](outline-dropdown.md)) |
 | A window too narrow | **Beside** shows notes inline, and goes back to the column once there's room. The choice stays **Beside**, and the menu says so: its item reads **Beside** with "Inline on narrow windows" under it (§4) |
 | The column's width | Fixed, 300 px |
 | Margin icons in **Beside** | Not shown: each card carries the state icon |
@@ -139,16 +139,18 @@ beside the text: there's nothing to put in a card.
   resizable: the cards' layout is simpler with one width, and 300 px fits
   three lines of a short message.
 - The column scrolls with the document: it's inside the document's
-  scrolling area. The outline (220 px) stays outside it, at the window's
-  right edge, so from left to right: document list, text, notes column,
-  outline. The outline already turns into a drawer under 960 px.
+  scrolling area. A pinned outline (220 px) stays outside it, at the
+  window's right edge, so from left to right: document list, text, notes
+  column, outline. The outline is otherwise a drop-down over the text
+  ([outline-dropdown.md](outline-dropdown.md)).
 - The text keeps its reading width (720, 880 or 1200 px), and the text and
   the column are centred together. When the window is too narrow for both,
   the text narrows first, down to 560 px; under that, notes are shown
   inline.
 - With **Reading width: Full** the text takes what the column leaves.
-- The room for the column is what the document list, the outline and
-  the agent panel leave.
+- The room for the column is what the document list and the agent panel
+  leave. A pinned outline docks only where the column still fits beside
+  it; else it's shown as the drop-down (outline-dropdown.md §2).
 - The agent panel docked on the right ([agent-panel-position.md](agent-panel-position.md))
   takes its width first: the column fits in what's left, or falls back
   to inline.

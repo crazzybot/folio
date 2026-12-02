@@ -39,6 +39,24 @@ The document's own buttons are in the **document bar** under it:
 the notes mode, **Aa**, **⋯** and **Send**. Once you scroll down, the
 document's status and tasks show on the bar's left.
 
+## The outline
+
+**Outline** in the document bar (`⇧⌘O` / `Ctrl+Shift+O`, or **View →
+Outline** in the desktop app) opens the document's headings in a drop-down
+over the text. The section you're reading is highlighted, with its tasks,
+bookmark and highlights counted beside each heading. Click a heading to go
+there, or move with `↑` `↓` `Home` `End` and press `Enter`. `Esc` or a
+click elsewhere closes it; scrolling the text doesn't.
+
+The path in the title bar ends with the section you're reading:
+`development.md › Checks`. Click it to open the outline.
+
+To keep the outline in view, click the pin in its header: it becomes a
+column on the right, and stays pinned for every document. **Outline** then
+unpins it. The notes column comes first: when the window has no room for
+both, the outline is shown as the drop-down until there is. Under 960px
+the outline is always a drop-down.
+
 ## Statuses and tags
 
 Folio reads a document's status from front matter `status:`, or a `Status:`

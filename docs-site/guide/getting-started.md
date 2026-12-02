@@ -55,11 +55,14 @@ workspace.
 - **Sidebar, left:** the document list, with a search box above it, and the
   **Marks** tab with every highlight, note and bookmark.
 - **Document, centre:** the open document, with its status and tags above it.
-- **Outline, right:** the open document's headings. The section you're
-  reading is highlighted as you scroll.
+- **Outline:** the open document's headings, in a drop-down from the
+  **Outline** button in the document bar (`⇧⌘O` / `Ctrl+Shift+O`). The
+  section you're reading is highlighted, and named at the end of the path
+  in the title bar. Click the pin in the outline's header to keep it as a
+  column on the right.
 
-In a window narrower than 960px, the outline slides in from the right when
-you open it. Below 768px, the document list slides in from the left too.
+In a window narrower than 768px, the document list slides in from the
+left when you open it.
 
 ## Next steps
 

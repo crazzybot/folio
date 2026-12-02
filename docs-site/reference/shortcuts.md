@@ -20,6 +20,7 @@
 | Find in the document | `⌘F` | `Ctrl+F` |
 | Next / previous match | `⌘G` / `⇧⌘G` | `F3` / `Shift+F3` |
 | Full-text search | `⇧⌘F` | `Ctrl+Shift+F` |
+| Outline | `⇧⌘O` | `Ctrl+Shift+O` |
 
 ## Marking up
 

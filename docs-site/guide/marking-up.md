@@ -48,7 +48,8 @@ one. In the desktop app, they're also under **View → Notes**.
   everything the popover has: colour, edit, reply, send, resolve. `Esc` or a
   click elsewhere closes it. A new note is written in a card there too. When the window is too narrow for the column,
   notes are shown inline, and the menu says "Shown inline: widen the window".
-  Hiding the outline or the document list makes room.
+  Hiding the document list makes room; a pinned outline gives way to the
+  notes column on its own.
 - **Inline**: each note is in the text, under its passage.
 - **Icons**: only an icon in the margin, which shows where the note is in the
   review. Click it, or the highlight, to read the note. Printing in this mode
