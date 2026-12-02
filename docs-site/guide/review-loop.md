@@ -30,7 +30,7 @@ read and mark them up in Folio, and your notes go back to the agent.
 
 Instead of copying and pasting, the agent can get your notes itself, through
 Folio's MCP server, and answer each one in Folio. In Claude Code, install
-Folio's plugin:
+Folio's plugin, running these one at a time:
 
 ```
 /plugin marketplace add crazzybot/folio
@@ -49,7 +49,7 @@ Node 20.19 or later. The server reads your documents and never writes to
 them; the agent edits them with its own tools.
 
 **Settings → Coding agents** (`⌘,` / `Ctrl+,`) has both setups, each with
-a **Copy** button.
+a **Copy** button. For Claude Code, it ticks each step Folio finds done.
 
 ### If the server doesn't connect
 
@@ -79,10 +79,20 @@ for that session only.
 
 In the desktop app, Claude Code can run in a panel below or beside your
 documents, so you don't need a separate terminal. Open it with **View → Toggle Agent
-Panel** (`⌘J` / `Ctrl+J`) or the terminal button in the status bar. The
+Panel** (`⌘J` / `Ctrl+J`) or the **Claude Code** button at the right end of the status bar. The
 session starts in the workspace, or in the focused folder. To start it in
 another folder, choose **Open Agent Here** in the folder's context menu.
 
+- **Setup.** Until Folio's plugin is installed, a list of steps shows
+  under the panel's header: **Claude Code**, **Folio plugin**, and **No
+  prompt each round (optional)**. Folio ticks each step when it finds it
+  done in Claude Code's settings. **Copy 1st Command** and **Copy 2nd
+  Command** copy the plugin's two commands: paste each in the panel and
+  press Enter, one at a time. **Copy Rule** copies
+  the permission rule for `/permissions` → **Allow**. If you install the
+  plugin while a session runs, click **Restart Session** to use it. The
+  list goes once the plugin is installed. **Settings → Coding agents**
+  shows the same steps.
 - **Hide** (the arrow at the header's right end) closes the panel and
   keeps the session running; open it again to pick up where you were.
   **Restart** (the circular arrow) ends the session and starts a new one.

@@ -35,6 +35,8 @@ import { randomUUID } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { agentEnv, agentLaunch, isClaudeCommand, missingAgent, REVIEW_LOOP_COMMAND } from "./agentLaunch";
+import { MARKETPLACE_COMMAND, PLUGIN_INSTALL_COMMAND, readClaudeFiles, WAIT_PERMISSION_RULE } from "./agentSetup";
+import type { ClaudeFiles } from "./agentSetup";
 import { isDescendant, readProcessTable } from "./processTree";
 
 const DEFAULT_HEIGHT = 320;
@@ -54,6 +56,9 @@ const REPLAY_LIMIT = 512 * 1024;
 // can be missed (the process table read while it changes)
 const LOOP_POLL_MS = 2000;
 const LOOP_POLL_FOR_MS = 120_000;
+// While setup isn't done and the panel shows: read Claude Code's files this
+// often, so a step is ticked soon after the user does it in the session
+const SETUP_POLL_MS = 3000;
 
 /** Where the panel docks. */
 export type PanelPosition = "bottom" | "right";
@@ -97,6 +102,34 @@ export interface PanelPlace {
 /** The review loop of the panel's session, from its Presence file. */
 export type LoopState = "off" | "waiting" | "working";
 
+/**
+ * The setup strip's steps (background-wait.md, "First run"): Claude Code
+ * runs, the Folio plugin is installed, the wait is allowed (optional).
+ */
+export interface AgentSetup extends ClaudeFiles {
+  claude: boolean;
+  /** The plugin was installed after the session started: it needs a new one. */
+  restart: boolean;
+}
+
+/** Whether the strip can go: the required steps are done. */
+export function setupDone(setup: AgentSetup): boolean {
+  return setup.claude && setup.plugin && !setup.restart;
+}
+
+/** What the strip's Copy buttons copy. */
+export type SetupCopy = keyof typeof SETUP_COPIES;
+
+const SETUP_COPIES = {
+  marketplace: MARKETPLACE_COMMAND,
+  install: PLUGIN_INSTALL_COMMAND,
+  rule: WAIT_PERMISSION_RULE,
+};
+
+export function isSetupCopy(value: unknown): value is SetupCopy {
+  return typeof value === "string" && Object.hasOwn(SETUP_COPIES, value);
+}
+
 /** A review loop running now (AgentTracker's sessions). */
 export interface RunningLoop {
   /** Its MCP server's process. */
@@ -133,6 +166,8 @@ export interface AgentPanelOptions {
   loops: () => readonly RunningLoop[];
   /** End the review loop of session `pid`, as End Review Loop does. */
   endLoop: (pid: number) => void;
+  /** Reads Claude Code's files for the setup strip; readClaudeFiles unless a test replaces it. */
+  claudeFiles?: (folder: string) => Promise<ClaudeFiles>;
 }
 
 export class AgentPanel {
@@ -158,6 +193,13 @@ export class AgentPanel {
   /** The MCP server whose review loop runs in the session, for the header's Stop. */
   private loopPid: number | null = null;
   private loopCheck = 0;
+  /** A session has started, and the shell found Claude Code for the last one. */
+  private started = false;
+  private claudeMissing = false;
+  /** Whether the plugin was installed when the session started; null until read. */
+  private pluginAtStart: boolean | null = null;
+  private setup: AgentSetup | null = null;
+  private setupTimer: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly win: BrowserWindow,
@@ -202,11 +244,13 @@ export class AgentPanel {
     view.webContents.focus();
     view.webContents.send("agent:focus");
     this.options.onVisible(true);
+    void this.checkSetup();
   }
 
   hide(): void {
     this.visible = false;
     this.view?.setVisible(false);
+    this.pollSetup();
     this.layout();
     if (!this.win.isDestroyed()) this.win.webContents.focus();
     this.options.onVisible(false);
@@ -250,6 +294,7 @@ export class AgentPanel {
     this.send("agent:data", this.replay);
     this.sendInfo();
     this.send("agent:loop", this.loop);
+    if (this.setup !== null) this.send("agent:setup", this.setup);
   }
 
 
@@ -309,6 +354,48 @@ export class AgentPanel {
     this.setLoop(state);
   }
 
+  /** Whether Claude Code ran in the panel's last session, for Settings → Coding agents. */
+  get claudeFound(): boolean {
+    return isClaudeCommand(this.options.command) && this.started && !this.claudeMissing;
+  }
+
+  /**
+   * The setup strip's Copy: one of the plugin's commands or the permission
+   * rule, to paste in the session. Folio never types them in.
+   */
+  copySetup(what: SetupCopy): void {
+    clipboard.writeText(SETUP_COPIES[what]);
+  }
+
+  /**
+   * Read Claude Code's files again and tell the page the steps. Only for
+   * Claude Code: the plugin is its own.
+   */
+  async checkSetup(): Promise<void> {
+    if (!isClaudeCommand(this.options.command)) return;
+    const pty = this.pty;
+    const read = this.options.claudeFiles ?? ((folder: string) => readClaudeFiles(folder));
+    const files = await read(this.sessionFolder ?? this.folder());
+    // Another session since: its own check has the say
+    if (pty !== this.pty) return;
+    if (pty !== null && this.pluginAtStart === null) this.pluginAtStart = files.plugin;
+    this.setup = { ...files, claude: this.claudeFound, restart: files.plugin && this.pluginAtStart === false };
+    this.send("agent:setup", this.setup);
+    this.pollSetup();
+  }
+
+  /** Check again every few seconds while the strip shows. */
+  private pollSetup(): void {
+    const poll = this.visible && this.pty !== null && this.setup !== null && !setupDone(this.setup);
+    if (poll && this.setupTimer === null) {
+      this.setupTimer = setInterval(() => void this.checkSetup(), SETUP_POLL_MS);
+      this.setupTimer.unref();
+    } else if (!poll && this.setupTimer !== null) {
+      clearInterval(this.setupTimer);
+      this.setupTimer = null;
+    }
+  }
+
   /** The header's Stop: end the session's review loop. */
   endLoop(): void {
     if (this.loopPid !== null) this.options.endLoop(this.loopPid);
@@ -342,7 +429,9 @@ export class AgentPanel {
     this.session = null;
     this.replay = "";
     this.loopPid = null;
+    this.pluginAtStart = null;
     this.setLoop("off");
+    this.pollSetup();
     if (pty === null) return;
     try {
       pty.kill();
@@ -376,6 +465,9 @@ export class AgentPanel {
     this.pty = pty;
     this.session = session;
     this.sessionFolder = folder;
+    this.started = true;
+    this.claudeMissing = false;
+    this.pluginAtStart = null;
     // A session that was ended or replaced may still report; only the current one counts
     pty.onData((data) => {
       if (this.pty !== pty) return;
@@ -386,9 +478,13 @@ export class AgentPanel {
       if (this.pty !== pty) return;
       this.pty = null;
       this.setLoop("off");
-      this.send("agent:exit", { code: exitCode, missing: missingAgent(this.options.command, exitCode, process.platform) });
+      const missing = missingAgent(this.options.command, exitCode, process.platform);
+      if (missing !== null) this.claudeMissing = true;
+      this.send("agent:exit", { code: exitCode, missing });
+      void this.checkSetup();
     });
     this.sendInfo();
+    void this.checkSetup();
   }
 
   private sendInfo(): void {
@@ -495,6 +591,9 @@ export function registerAgentIpc(find: (sender: WebContents) => AgentPanel | nul
   on("agent:restart", (panel) => panel.restart());
   on("agent:copy-review-loop", (panel) => panel.copyReviewLoopCommand());
   on("agent:end-loop", (panel) => panel.endLoop());
+  on("agent:copy-setup", (panel, what) => {
+    if (isSetupCopy(what)) panel.copySetup(what);
+  });
   on("agent:hide", (panel) => panel.hide());
   on("agent:height", (panel, height) => {
     if (isSize(height)) panel.setHeight(height);

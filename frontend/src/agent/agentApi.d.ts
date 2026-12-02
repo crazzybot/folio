@@ -11,6 +11,8 @@ export interface AgentApi {
   copyReviewLoopCommand(): void;
   /** End the session's review loop, as End Review Loop does. */
   endLoop(): void;
+  /** Put the setup strip's text on the clipboard: the plugin's commands, or the permission rule. */
+  copySetup(what: "marketplace" | "install" | "rule"): void;
   hide(): void;
   /** The panel's new height while its top edge is dragged. */
   setHeight(height: number): void;
@@ -25,6 +27,8 @@ export interface AgentApi {
   onInfo(callback: (info: { title: string; folder: string; reviewLoop: string | null }) => void): () => void;
   /** The session's review loop: off, waiting for notes, or working on them. */
   onLoop(callback: (state: LoopState) => void): () => void;
+  /** What's left to set up for a review loop in Claude Code (agentPanel.ts); never sent for other agents. */
+  onSetup(callback: (setup: AgentSetup) => void): () => void;
   /** The panel was shown: take the keyboard. */
   onFocus(callback: () => void): () => void;
   /** Where the panel shows, and whether the window has room for it on the right. */
@@ -37,6 +41,14 @@ export interface AgentExit {
   code: number;
   /** The program that wasn't found, and Claude Code's install guide when it's `claude`. */
   missing: { program: string; installUrl: string | null } | null;
+}
+
+export interface AgentSetup {
+  claude: boolean;
+  plugin: boolean;
+  waitAllowed: boolean;
+  /** The plugin was installed after the session started: it needs a new one. */
+  restart: boolean;
 }
 
 export type LoopState = "off" | "waiting" | "working";

@@ -374,8 +374,13 @@
 
 /* The agent panel's button, at the right end: pressed while the panel shows */
 .statusBtn.agentBtn {
+  width: auto;
+  gap: 5px;
   margin-left: 0;
   margin-right: -4px;
+  padding: 0 6px;
+  font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 .statusBtn[aria-pressed="true"] {

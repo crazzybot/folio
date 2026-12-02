@@ -1749,6 +1749,8 @@ function AppInner(): React.ReactElement {
               <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
               <path d="M4.5 6.5l2 1.5-2 1.5M8 10h3.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
+            {/* Named, so a new user finds the panel (background-wait.md, "First run") */}
+            <span aria-hidden="true">Claude Code</span>
           </button>
         )}
       </footer>

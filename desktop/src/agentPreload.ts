@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld("agentApi", {
   restart: () => ipcRenderer.send("agent:restart"),
   copyReviewLoopCommand: () => ipcRenderer.send("agent:copy-review-loop"),
   endLoop: () => ipcRenderer.send("agent:end-loop"),
+  copySetup: (what: "marketplace" | "install" | "rule") => ipcRenderer.send("agent:copy-setup", what),
   hide: () => ipcRenderer.send("agent:hide"),
   setHeight: (height: number) => ipcRenderer.send("agent:height", height),
   setWidth: (width: number) => ipcRenderer.send("agent:width", width),
@@ -32,6 +33,8 @@ contextBridge.exposeInMainWorld("agentApi", {
     subscribe("agent:exit", callback),
   onInfo: (callback: (info: { title: string; folder: string; reviewLoop: string | null }) => void) => subscribe("agent:info", callback),
   onLoop: (callback: (state: "off" | "waiting" | "working") => void) => subscribe("agent:loop", callback),
+  onSetup: (callback: (setup: { claude: boolean; plugin: boolean; waitAllowed: boolean; restart: boolean }) => void) =>
+    subscribe("agent:setup", callback),
   onFocus: (callback: () => void) => subscribe("agent:focus", callback),
   onPlace: (callback: (place: { position: "bottom" | "right"; rightFits: boolean }) => void) => subscribe("agent:place", callback),
 });

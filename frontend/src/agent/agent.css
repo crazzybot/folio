@@ -156,3 +156,87 @@ body {
 .terminal .xterm-viewport {
   background-color: var(--color-bg) !important;
 }
+
+/* The setup strip (main.ts setupStrip): the steps left before a review
+   loop, under the header until the plugin is installed */
+.setup {
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+}
+
+.setup[hidden],
+.setup button[hidden] {
+  display: none;
+}
+
+.setup ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 22px;
+}
+
+/* A ring until the step is done, then a tick */
+.setup .tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--color-text-muted);
+  border-radius: 50%;
+  color: transparent;
+}
+
+.setup .tick svg {
+  width: 10px;
+  height: 10px;
+}
+
+.setup li[data-done="true"] .tick {
+  border-color: var(--color-status-accepted);
+  background: var(--color-status-accepted);
+  color: var(--color-bg);
+}
+
+.setup li[data-done="true"] .name {
+  color: var(--color-text-muted);
+}
+
+.setup .hint {
+  color: var(--color-text-muted);
+}
+
+.setup button {
+  padding: 1px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.setup button:hover {
+  background: var(--color-hover-bg);
+  color: var(--color-text-strong);
+}
+
+/* While setup isn't done, /folio:review-loop wouldn't work yet */
+:root[data-setup="open"] .loopOffer {
+  display: none;
+}

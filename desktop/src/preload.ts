@@ -225,6 +225,8 @@ contextBridge.exposeInMainWorld("markdownApi", {
   agentPanel: {
     toggle: (focusedFolder: string | null) => ipcRenderer.invoke("agent-panel:toggle", focusedFolder),
     isVisible: () => ipcRenderer.invoke("agent-panel:visible"),
+    /** What's left to set up for a review loop in Claude Code (Settings → Coding agents). */
+    setup: () => ipcRenderer.invoke("agent-panel:setup"),
     onVisibleChange: (callback: (visible: boolean) => void) => {
       const listener = (_event: IpcRendererEvent, visible: boolean) => callback(visible);
       ipcRenderer.on("agent-panel:visible", listener);

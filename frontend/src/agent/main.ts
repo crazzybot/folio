@@ -10,7 +10,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import "@xterm/xterm/css/xterm.css";
 import "../index.css";
 import "./agent.css";
-import type { AgentApi, AgentExit, LoopState, PanelPosition } from "./agentApi";
+import type { AgentApi, AgentExit, AgentSetup, LoopState, PanelPosition } from "./agentApi";
 
 const lightQuery = window.matchMedia("(prefers-color-scheme: light)");
 
@@ -187,6 +187,99 @@ function header(api: AgentApi, terminal: Terminal): Header {
   return { root, title, setLoop, setPlace };
 }
 
+interface SetupStrip {
+  root: HTMLElement;
+  update(setup: AgentSetup): void;
+}
+
+/**
+ * The setup strip under the header (background-wait.md, "First run"): what's
+ * left before a review loop, each step ticked when Folio finds it done in
+ * Claude Code's files. It copies, never types: only the user's keys go in
+ * the session. It goes once Claude Code runs and the plugin is installed,
+ * and the header's offer of /folio:review-loop shows in its place.
+ */
+function setupStrip(api: AgentApi, terminal: Terminal, restartSession: () => void): SetupStrip {
+  const root = document.createElement("section");
+  root.className = "setup";
+  root.setAttribute("aria-label", "Set Up Claude Code for Folio");
+  root.hidden = true;
+  const list = document.createElement("ol");
+  root.append(list);
+
+  const step = (name: string) => {
+    const item = document.createElement("li");
+    const tick = document.createElement("span");
+    tick.className = "tick";
+    tick.append(strokeIcon(...COPIED_ICON));
+    const label = document.createElement("span");
+    label.className = "name";
+    label.textContent = name;
+    const hint = document.createElement("span");
+    hint.className = "hint";
+    item.append(tick, label, hint);
+    list.append(item);
+    return { item, hint };
+  };
+  const copyButton = (label: string, what: "marketplace" | "install" | "rule") => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    let timer: number | undefined;
+    button.addEventListener("click", () => {
+      api.copySetup(what);
+      button.textContent = "Copied";
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => (button.textContent = label), 2000);
+      // Ready for ⌘V / Ctrl+V
+      terminal.focus();
+    });
+    return button;
+  };
+
+  const claude = step("Claude Code");
+  const plugin = step("Folio plugin");
+  // One command per button: Claude Code runs only the first line of a paste
+  const copyMarketplace = copyButton("Copy 1st Command", "marketplace");
+  copyMarketplace.setAttribute("aria-label", "Copy Marketplace Command");
+  copyMarketplace.title = "/plugin marketplace add crazzybot/folio";
+  const copyInstall = copyButton("Copy 2nd Command", "install");
+  copyInstall.setAttribute("aria-label", "Copy Install Command");
+  copyInstall.title = "/plugin install folio@folio";
+  const restart = document.createElement("button");
+  restart.type = "button";
+  restart.textContent = "Restart Session";
+  restart.addEventListener("click", restartSession);
+  plugin.item.append(copyMarketplace, copyInstall, restart);
+  const wait = step("No prompt each round (optional)");
+  const copyRule = copyButton("Copy Rule", "rule");
+  copyRule.setAttribute("aria-label", "Copy Permission Rule");
+  wait.item.append(copyRule);
+
+  const update = (setup: AgentSetup) => {
+    const open = !(setup.claude && setup.plugin && !setup.restart);
+    root.hidden = !open;
+    // The header's offer of /folio:review-loop waits for the plugin (agent.css)
+    if (open) document.documentElement.dataset["setup"] = "open";
+    else delete document.documentElement.dataset["setup"];
+    claude.item.dataset["done"] = String(setup.claude);
+    claude.hint.textContent = setup.claude ? "" : "Not running: see below";
+    plugin.item.dataset["done"] = String(setup.plugin && !setup.restart);
+    plugin.hint.textContent = setup.restart
+      ? "Installed: restart the session to use it"
+      : setup.plugin
+        ? ""
+        : "Paste each command here and press Enter, one at a time";
+    copyMarketplace.hidden = setup.plugin;
+    copyInstall.hidden = setup.plugin;
+    restart.hidden = !setup.restart;
+    wait.item.dataset["done"] = String(setup.waitAllowed);
+    wait.hint.textContent = setup.waitAllowed ? "" : "Paste the rule in /permissions → Allow";
+    copyRule.hidden = setup.waitAllowed;
+  };
+  return { root, update };
+}
+
 /**
  * Follows a drag of the panel's top or left edge from `event` until the
  * pointer is released, calling `onMove` with the panel's new size. In screen
@@ -234,6 +327,10 @@ function start(api: AgentApi): void {
     theme: terminalTheme(),
   });
   const bar = header(api, terminal);
+  const strip = setupStrip(api, terminal, () => {
+    terminal.reset();
+    api.restart();
+  });
   const host = document.createElement("div");
   host.className = "terminal";
   // On the right, the left edge resizes the panel
@@ -241,7 +338,7 @@ function start(api: AgentApi): void {
   sash.className = "sash";
   sash.setAttribute("aria-hidden", "true");
   sash.addEventListener("pointerdown", (event) => drag(sash, event, (width) => api.setWidth(width)));
-  document.body.append(bar.root, host, sash);
+  document.body.append(bar.root, strip.root, host, sash);
 
   const fit = new FitAddon();
   terminal.loadAddon(fit);
@@ -278,6 +375,7 @@ function start(api: AgentApi): void {
     loopState = state;
     bar.setLoop(loopState, loopCommand);
   });
+  api.onSetup((setup) => strip.update(setup));
   api.onFocus(() => terminal.focus());
   api.onPlace(({ position, rightFits }) => bar.setPlace(position, rightFits));
 

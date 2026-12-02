@@ -148,8 +148,8 @@ step should be found from the one before it, without reading the docs:
    for the review as `/folio:review-loop` does.
 7. Highlight and comment, and send the notes.
 
-Steps 3 to 5 are the ones to make easier to find. The design below is
-its own change, after this one; this doc only adds step 5.
+Steps 3 to 5 are the ones to make easier to find. The design below
+shipped as its own change, after the background wait.
 
 ### First run
 
@@ -163,7 +163,7 @@ setup isn't done: three steps, each ticked when Folio finds it done.
 | Step | Ticked when | Offers |
 |---|---|---|
 | Claude Code | The session starts (the panel already says how to install it when the shell can't find `claude`) | — |
-| Folio plugin | `~/.claude/plugins/installed_plugins.json` lists `folio@folio` | **Copy** the two `/plugin` commands, to paste in the panel |
+| Folio plugin | `~/.claude/plugins/installed_plugins.json` lists `folio@folio` | **Copy** each of the two `/plugin` commands, one button each: Claude Code runs only the first line of a paste |
 | No prompt each round (optional) | `~/.claude/settings.json` allows `Bash(~/.folio/bin/folio-wait *)` | **Copy** the rule, and the line "Paste it in /permissions → Allow" |
 
 When the first two are ticked, the strip becomes the panel's offer of
@@ -171,10 +171,14 @@ today, `/folio:draft` or `/folio:review-loop` to copy, and the strip goes.
 It can't be dismissed before then: it shows until the plugin is installed.
 
 - Folio reads those two files, never writes them, and checks again when
-  the panel opens and when the session restarts. To test before building
-  the strip: whether Claude Code uses a plugin installed in the running
-  session. If it only uses it from the next one, the step says "Restart
-  the session" until it is; if not, that line goes.
+  the panel opens, when the session restarts, and every 3 s while the
+  strip shows. `CLAUDE_CONFIG_DIR` replaces `~/.claude` when it's set. A
+  plugin installed for a project counts in that project's folders only.
+- A plugin installed after the session started may only load in the next
+  one, so the step then says "Installed: restart the session to use it",
+  with **Restart Session**, until the session is a new one. Not tested
+  whether Claude Code loads it in the running session; if it does, that
+  line can go.
 - It copies, never types: the panel's rule that only the user's keys go in
   the session stays.
 - **Settings → Coding agents** shows the same three steps, ticked the same

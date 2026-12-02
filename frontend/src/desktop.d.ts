@@ -158,6 +158,8 @@ interface MarkdownDesktopApi {
     /** Show or hide it; a new session starts in `focusedFolder` (workspace location), or the workspace. */
     toggle(focusedFolder: string | null): Promise<void>;
     isVisible(): Promise<boolean>;
+    /** What's left to set up for a review loop in Claude Code, as the panel's setup strip shows it. */
+    setup(): Promise<{ claude: boolean; plugin: boolean; waitAllowed: boolean; restart: boolean }>;
     onVisibleChange(callback: (visible: boolean) => void): () => void;
     /** The status bar's height in CSS pixels: the panel sits above it. */
     setBottomGap(gap: number): void;
