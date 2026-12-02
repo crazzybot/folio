@@ -208,7 +208,7 @@ export default function DocumentHeader({
                     title={statusNew(status, openNote) ? "The status your note asked for: open the note" : "Suggest a status change"}
                   >
                     <StatusIcon status={status} className={styles.statusIcon} />
-                    {statusText(doc.meta)}
+                    <span className={styles.statusText}>{statusText(doc.meta)}</span>
                     {statusNew(status, openNote) && <span className={styles.new}>New</span>}
                   </button>
                 )}

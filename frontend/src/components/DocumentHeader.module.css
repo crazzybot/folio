@@ -75,8 +75,9 @@
   color: var(--color-text);
 }
 
+/* A long status shortens too, once "Changed…" can't (.changed) */
 .status {
-  flex-shrink: 0;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -85,6 +86,13 @@
 
 .statusIcon {
   flex-shrink: 0;
+}
+
+.statusText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The status opens the note on the document, as in the header (DocumentProperties.module.css) */
@@ -106,8 +114,10 @@
   background: var(--color-hover-bg);
 }
 
-/* Shortened first, but never past "Changed…" */
+/* Shortened first, but never past "Changed…": its shrink takes nearly all
+   the shortfall until then */
 .changed {
+  flex-shrink: 1000;
   min-width: 6em;
   display: inline-flex;
   align-items: center;
