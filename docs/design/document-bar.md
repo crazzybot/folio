@@ -30,7 +30,7 @@ not found), pinned to the top of the view.
 | The document's buttons | A bar of their own under the title bar, over the document: the **document bar**. Same buttons, same order, same groups (§1) |
 | The pinned summary | Moves into the document bar, left of the buttons, while the header is scrolled past. No second strip over the text (§2) |
 | The details | The chevron before the summary opens the whole header in a sheet under the bar, over the text. The bar doesn't move (§3) |
-| Where the bar spans | The document's column: not over the outline, which goes from the title bar down (§1) |
+| Where the bar spans | The document's column: not over a pinned outline, which goes from the title bar down (§1). The outline is otherwise a drop-down from the bar ([outline-dropdown.md](outline-dropdown.md)) |
 | A narrow window | The buttons fold into **⋯** as before, now to leave the summary its room rather than the path (§4) |
 | The agent panel's header | Icon buttons for **Copy**, **Restart** and **Hide** (§5) |
 
@@ -47,8 +47,9 @@ window buttons. The path has the rest of the row; it still shortens to the
 file name when the window is narrow (`Breadcrumb.tsx`).
 
 The document bar is part of the document's column (`MarkdownViewer`),
-above the find bar and the text. The outline, when shown beside the text,
-runs from the title bar down, as the document list does. The buttons keep
+above the find bar and the text. The outline, when pinned beside the text,
+runs from the title bar down, as the document list does; otherwise it's a
+drop-down from the bar ([outline-dropdown.md](outline-dropdown.md)). The buttons keep
 their size, styles and labels, so `scripts/media/` finds them as before.
 
 With no document open, the bar shows its buttons, disabled where they

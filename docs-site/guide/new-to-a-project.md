@@ -31,7 +31,7 @@ you read your way in, without an agent and without changing a file.
 - **Search titles and headings** as you type in the search box, or the
   full text with `⇧⌘F` / `Ctrl+Shift+F`, when you meet a term you don't
   know. See [Search](./reading#search).
-- **The outline** beside each document jumps to any section.
+- **The outline** (`⇧⌘O` / `Ctrl+Shift+O`) jumps to any section.
 
 ## Keep track as you read
 

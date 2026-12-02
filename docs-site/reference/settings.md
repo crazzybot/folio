@@ -3,7 +3,7 @@
 Open the settings panel with **Folio → Settings…** on macOS or **File →
 Settings…** on Windows and Linux (`⌘,` / `Ctrl+,`), or with the gear at the
 start of the status bar. It has the appearance, document style,
-reading width, font size, the sidebar and the outline. In the desktop app it
+reading width, font size, the sidebar and whether the outline is pinned. In the desktop app it
 also has the workspace folder, skipped folders, scan depth, your editor,
 custom CSS, review notes and coding agents.
 
@@ -70,7 +70,7 @@ use `[data-doc-style="book"] .folio-document` (or `default`, `compact`).
 
 Between launches, the desktop app remembers the window's size and position,
 and how you left the view: the sidebar's width, the folder tree and which
-folders are open, the outline, reading width, font size and the full-text
+folders are open, whether the outline is pinned, reading width, font size and the full-text
 search toggle. These files sit beside `settings.json` and aren't meant to be
 edited by hand.
 

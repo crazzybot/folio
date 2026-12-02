@@ -27,7 +27,7 @@ import type { MarkFocus } from "./MarksLayer";
 import type { Bookmark, BookmarkHeading, DocumentNote, Highlight, HighlightColor, NoteState, Round, TextAnchor } from "../types";
 import FindBar from "./FindBar";
 import Outline from "./Outline";
-import type { OutlineHeading } from "./Outline";
+import type { OutlineDropdown, OutlineHeading } from "./Outline";
 import type { DocumentMeta } from "../types";
 
 // Register only the languages we need (tree-shakeable subset)
@@ -62,7 +62,7 @@ interface MarkdownViewerProps {
   /** The document's buttons, at the right of the document bar over the text (document-bar.md). */
   toolbar?: React.ReactNode;
   /** The document bar, where the buttons measure the room they leave (`[data-bar-room]`). */
-  barRef?: React.Ref<HTMLDivElement>;
+  barRef?: React.RefObject<HTMLDivElement | null>;
   content: string | null;
   /** Id of the document `content` belongs to; lags `selectedId` while the next one loads. */
   contentId?: string | null;
@@ -99,8 +99,23 @@ interface MarkdownViewerProps {
   searchQuery?: string;
   /** A search match to scroll to once its document is shown. */
   searchFocus?: SearchFocus | null;
-  /** Show the outline of headings beside the document. */
-  showOutline?: boolean;
+  /**
+   * The outline (docs/design/outline-dropdown.md): `pinned` asks for the
+   * column beside the text, which the notes column's room comes before
+   * (`onOutlineDockedChange` tells whether it's shown); else, or while it
+   * isn't, it's a drop-down under `anchorRef`, shown while `open`.
+   */
+  outline?: {
+    pinned: boolean;
+    open: boolean;
+    onClose: () => void;
+    anchorRef: OutlineDropdown["anchorRef"];
+    /** The drop-down's pin; none where the window is too narrow for the column. */
+    onPinnedChange?: ((pinned: boolean) => void) | undefined;
+  };
+  onOutlineDockedChange?: (docked: boolean) => void;
+  /** The heading of the section being read, for the path; null above the first. */
+  onSectionChange?: (section: { id: string; text: string } | null) => void;
   /** Show notes in the text under their passages, not only as margin icons (docs/design/inline-notes.md). */
   inlineNotes?: boolean;
   /**
@@ -110,8 +125,6 @@ interface MarkdownViewerProps {
    */
   notesBeside?: boolean;
   onNotesShownInline?: (inline: boolean) => void;
-  /** In a narrow window, the outline is a drawer over the document instead (whatever `showOutline`). */
-  outlineDrawer?: { open: boolean; onClose: () => void };
   /** The shown document's highlights and bookmarks. */
   highlights?: readonly Highlight[];
   bookmarks?: readonly Bookmark[];
@@ -555,6 +568,9 @@ const NO_ATTACHMENTS: string[] = [];
 // the column and the gap before it (340 px, --notes-column-room), and the
 // article's side padding (2 × 32 px)
 const NOTES_COLUMN_MIN_VIEW = 560 + 340 + 64;
+// The pinned outline's width, and the drop-down's (Outline.module.css)
+const OUTLINE_COLUMN_WIDTH = 220;
+const OUTLINE_DROPDOWN_WIDTH = 320;
 
 const NO_HIGHLIGHTS: readonly Highlight[] = [];
 const NO_BOOKMARKS: readonly Bookmark[] = [];
@@ -605,11 +621,12 @@ export default function MarkdownViewer({
   changes,
   searchQuery = "",
   searchFocus = null,
-  showOutline = false,
+  outline,
+  onOutlineDockedChange,
+  onSectionChange,
   inlineNotes = false,
   notesBeside = false,
   onNotesShownInline,
-  outlineDrawer,
   highlights = NO_HIGHLIGHTS,
   bookmarks = NO_BOOKMARKS,
   markFocus = null,
@@ -629,6 +646,31 @@ export default function MarkdownViewer({
     return () => observer.disconnect();
   }, [notesBeside]);
   const notesColumn = notesBeside && roomForColumn;
+
+  // A pinned outline docks beside the text unless the notes column needs its
+  // room: shown beside without it, but not with it (outline-dropdown.md §2)
+  const frameRef = useRef<HTMLDivElement>(null);
+  // The view's width with the outline not docked: the frame's, less the
+  // text's scrollbar. Measured before the outline can dock, so pinning it
+  // doesn't dock it for a frame where the notes column has the room
+  const [viewWithoutOutline, setViewWithoutOutline] = useState<number | null>(null);
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (frame === null) return;
+    const observer = new ResizeObserver(() => {
+      const scroller = scrollRef.current;
+      setViewWithoutOutline(frame.clientWidth - (scroller === null ? 0 : scroller.offsetWidth - scroller.clientWidth));
+    });
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, []);
+  const outlineDocked =
+    outline?.pinned === true &&
+    viewWithoutOutline !== null &&
+    !(notesBeside && viewWithoutOutline >= NOTES_COLUMN_MIN_VIEW && viewWithoutOutline - OUTLINE_COLUMN_WIDTH < NOTES_COLUMN_MIN_VIEW);
+  useEffect(() => {
+    onOutlineDockedChange?.(outlineDocked);
+  }, [onOutlineDockedChange, outlineDocked]);
   const notesInline = inlineNotes || (notesBeside && !roomForColumn);
   useEffect(() => {
     onNotesShownInline?.(notesBeside && !roomForColumn);
@@ -1155,11 +1197,11 @@ export default function MarkdownViewer({
     setOutlineHeadings((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
   }, [content, contentId, loading]);
 
-  // The section being read, while the outline is in view (a closed drawer isn't)
-  const trackActiveHeading = outlineDrawer === undefined ? showOutline : outlineDrawer.open;
+  // The section being read, for the outline and the path, which always shows it
+  const [reachedHeadingId, setReachedHeadingId] = useState<string | null>(null);
   useEffect(() => {
     const scroller = scrollRef.current;
-    if (!trackActiveHeading || scroller === null) return;
+    if (scroller === null) return;
     let frame = 0;
 
     function update() {
@@ -1176,6 +1218,7 @@ export default function MarkdownViewer({
           else break;
         }
       }
+      setReachedHeadingId(active?.id ?? null);
       setActiveHeadingId(active?.id ?? elements[0]?.id ?? null);
     }
     function onScroll() {
@@ -1194,7 +1237,11 @@ export default function MarkdownViewer({
       resizes.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [trackActiveHeading, outlineHeadings]);
+  }, [outlineHeadings]);
+  const reachedText = outlineHeadings.find((h) => h.id === reachedHeadingId)?.text ?? null;
+  useEffect(() => {
+    onSectionChange?.(reachedHeadingId === null || reachedText === null ? null : { id: reachedHeadingId, text: reachedText });
+  }, [onSectionChange, reachedHeadingId, reachedText]);
 
   // -------------------------------------------------------------------------
   // Link handlers shared with MarkdownLink via context
@@ -1329,14 +1376,61 @@ export default function MarkdownViewer({
     [ready, contentId, onLocatedChange],
   );
 
+  // The drop-down hangs under its button (or ⋯, where it has folded), from
+  // the bar's bottom edge; right-aligned with the bar where it would run past
+  const ownBarRef = useRef<HTMLDivElement>(null);
+  const documentBarRef = barRef ?? ownBarRef;
+  const dropdownOpen = outline !== undefined && outline.open && !outlineDocked;
+  const outlineAnchorRef = outline?.anchorRef;
+  const [dropdownLeft, setDropdownLeft] = useState(0);
+  useLayoutEffect(() => {
+    const bar = documentBarRef.current;
+    if (!dropdownOpen || bar === null) return;
+    function place() {
+      const anchor = outlineAnchorRef?.current;
+      if (bar === null || anchor === null || anchor === undefined) return;
+      const left = anchor.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+      setDropdownLeft(Math.max(8, Math.min(left, bar.clientWidth - OUTLINE_DROPDOWN_WIDTH - 8)));
+    }
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [dropdownOpen, outlineAnchorRef, documentBarRef]);
+
+  const showOutline = !loading && error === null && content !== null;
+  const outlineProps = {
+    headings: outlineHeadings,
+    activeId: activeHeadingId,
+    highlightCounts: outlineCounts,
+    bookmarked: outlineBookmarked,
+    taskCounts: outlineTasks,
+  };
+
   return (
-    <div className={styles.viewerFrame}>
+    <div ref={frameRef} className={styles.viewerFrame}>
       <div className={`${styles.documentColumn} ${notesColumn ? styles.withNotesColumn : ""}`}>
         {/* The document's buttons, and on their left the header's summary
             (DocumentHeader), which takes the room they leave */}
-        <div ref={barRef} className={styles.documentBar}>
+        <div ref={documentBarRef} className={styles.documentBar}>
           <div ref={setSummarySlot} className={styles.barSummary} data-bar-room="" />
           {toolbar}
+          {dropdownOpen && outline !== undefined && showOutline && (
+            <Outline
+              {...outlineProps}
+              onSelect={(id) => {
+                outline.onClose();
+                linkHandlers.onAnchor(id);
+              }}
+              dropdown={{
+                onClose: outline.onClose,
+                anchorRef: outline.anchorRef,
+                pinned: outline.pinned,
+                onPinnedChange: outline.onPinnedChange,
+                style: { left: dropdownLeft },
+              }}
+            />
+          )}
         </div>
         <div className={styles.documentBody}>
           {findOpen && (
@@ -1474,24 +1568,7 @@ export default function MarkdownViewer({
           </div>
         </div>
       </div>
-      {(showOutline || outlineDrawer !== undefined) && !loading && error === null && content !== null && (
-        <Outline
-          headings={outlineHeadings}
-          activeId={activeHeadingId}
-          onSelect={
-            outlineDrawer === undefined
-              ? linkHandlers.onAnchor
-              : (id) => {
-                  outlineDrawer.onClose();
-                  linkHandlers.onAnchor(id);
-                }
-          }
-          {...(outlineDrawer === undefined ? {} : { drawer: { open: outlineDrawer.open, onClose: outlineDrawer.onClose } })}
-          highlightCounts={outlineCounts}
-          bookmarked={outlineBookmarked}
-          taskCounts={outlineTasks}
-        />
-      )}
+      {outlineDocked && showOutline && <Outline {...outlineProps} onSelect={linkHandlers.onAnchor} />}
     </div>
   );
 }

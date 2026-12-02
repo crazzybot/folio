@@ -31,7 +31,7 @@ import {
   useGroupByFolder,
   nextNotePlace,
   useNotePlace,
-  useOutlineVisible,
+  useOutlinePinned,
   useReadingWidth,
   useMarkSent,
   useReviewIntro,
@@ -74,7 +74,7 @@ import type { Located } from "./marksView";
 import styles from "./App.module.css";
 import type { DocumentMeta, HighlightColor, ReadVersion, SendMessage, TextAnchor } from "./types";
 import { getItem, setItem } from "./storage";
-import { OUTLINE_DRAWER_WIDTH, SIDEBAR_DRAWER_WIDTH, useDrawerFocus, useNarrowerThan } from "./drawer";
+import { OUTLINE_PIN_WIDTH, SIDEBAR_DRAWER_WIDTH, useDrawerFocus, useNarrowerThan } from "./drawer";
 
 const PANEL_MIN_WIDTH = 160;
 const PANEL_DEFAULT_WIDTH = 260;
@@ -119,6 +119,7 @@ const FORWARD_SHORTCUT = IS_MAC_DESKTOP ? "⌘]" : "Alt+→";
 const REVIEW_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⇧⌘C" : "Ctrl+Shift+C";
 const NOTES_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⌥⌘N" : "Ctrl+Alt+N";
 const PRINT_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⌘P" : "Ctrl+P";
+const OUTLINE_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⇧⌘O" : "Ctrl+Shift+O";
 
 /** What the Send dialog is opened on: a document, its source, and which of its notes. */
 interface SendScope {
@@ -351,7 +352,7 @@ function AppInner(): React.ReactElement {
   const [fontSize, setFontSize] = useFontSize();
   const [docStyle, setDocStyle] = useDocStyle();
   useCustomCss();
-  const [showOutline, setShowOutline] = useOutlineVisible();
+  const [outlinePinned, setOutlinePinned] = useOutlinePinned();
   const [notePlace, setNotePlace] = useNotePlace();
   // Beside chosen, but the view too narrow for the column: notes are shown inline
   const [notesShownInline, setNotesShownInline] = useState(false);
@@ -498,26 +499,41 @@ function AppInner(): React.ReactElement {
     setCollapsed((c) => !c);
   }, []);
 
-  // ── Drawers: in a narrow window the panels slide in over the document, one
-  // at a time, and close once used. Not remembered: the panels' settings
-  // above are for when there's room, and apply again when there is ─────────
+  // ── The drawer: in a narrow window the document list slides in over the
+  // document, and closes once used. Not remembered: the list's setting above
+  // is for when there's room, and applies again when there is ──────────────
   const sidebarAsDrawer = useNarrowerThan(SIDEBAR_DRAWER_WIDTH);
-  const outlineAsDrawer = useNarrowerThan(OUTLINE_DRAWER_WIDTH);
-  const [drawer, setDrawer] = useState<"documents" | "outline" | null>(null);
+  const [drawer, setDrawer] = useState<"documents" | null>(null);
   // Resizing or rotating into another layout closes the open drawer
-  const drawerLayout = `${sidebarAsDrawer} ${outlineAsDrawer}`;
-  const [shownDrawerLayout, setShownDrawerLayout] = useState(drawerLayout);
-  if (drawerLayout !== shownDrawerLayout) {
-    setShownDrawerLayout(drawerLayout);
+  const [shownDrawerLayout, setShownDrawerLayout] = useState(sidebarAsDrawer);
+  if (sidebarAsDrawer !== shownDrawerLayout) {
+    setShownDrawerLayout(sidebarAsDrawer);
     setDrawer(null);
   }
   const closeDrawer = useCallback(() => setDrawer(null), []);
   const sidebarShown = sidebarAsDrawer ? drawer === "documents" : !collapsed;
-  const outlinePressed = outlineAsDrawer ? drawer === "outline" : showOutline;
+
+  // ── The outline (docs/design/outline-dropdown.md): a drop-down from its
+  // button, or pinned as a column beside the text where there's room for it,
+  // the notes column's first ───────────────────────────────────────────────
+  const outlineTooNarrowToPin = useNarrowerThan(OUTLINE_PIN_WIDTH);
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [outlineDocked, setOutlineDocked] = useState(false);
+  const outlinePressed = outlineDocked || outlineOpen;
+  const closeOutline = useCallback(() => setOutlineOpen(false), []);
+  const onOutlineDockedChange = useCallback((docked: boolean) => {
+    setOutlineDocked(docked);
+    // Docked, it's no longer the drop-down, and shouldn't come back as one open
+    if (docked) setOutlineOpen(false);
+  }, []);
+  // The button, or ⌘⇧O, unpins a docked outline; else opens or closes the drop-down
   const toggleOutline = useCallback(() => {
-    if (outlineAsDrawer) setDrawer((d) => (d === "outline" ? null : "outline"));
-    else setShowOutline(!showOutline);
-  }, [outlineAsDrawer, showOutline, setShowOutline]);
+    if (outlineDocked) setOutlinePinned(false);
+    else setOutlineOpen((open) => !open);
+  }, [outlineDocked, setOutlinePinned]);
+  const outlineButtonRef = useRef<HTMLButtonElement>(null);
+  // The heading of the section being read, in the path
+  const [readingSection, setReadingSection] = useState<{ id: string; text: string } | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   useDrawerFocus(sidebarAsDrawer && drawer === "documents", sidebarRef);
 
@@ -1010,6 +1026,24 @@ function AppInner(): React.ReactElement {
     };
   }, [copyReviewNotes]);
 
+  // ⇧⌘O / Ctrl+Shift+O, or View → Outline: the outline
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && e.code === "KeyO") {
+        e.preventDefault();
+        if (contentValue !== null) toggleOutline();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    const unsubscribe = window.markdownApi?.onFindCommand((command) => {
+      if (command === "outline" && contentValue !== null) toggleOutline();
+    });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      unsubscribe?.();
+    };
+  }, [toggleOutline, contentValue]);
+
   // ⌥⌘N / Ctrl+Alt+N (or View → Notes): the next of Inline, Beside and Icons,
   // or the one picked in the desktop menu
   useEffect(() => {
@@ -1190,11 +1224,13 @@ function AppInner(): React.ReactElement {
 
       {!folded.has("outline") && (
         <button
+          ref={outlineButtonRef}
           className={`${styles.iconBtn} ${outlinePressed ? styles.iconBtnPressed : ""}`}
           onClick={toggleOutline}
+          disabled={contentValue === null}
           aria-pressed={outlinePressed}
           aria-label={outlinePressed ? "Hide outline" : "Show outline"}
-          title={outlinePressed ? "Hide outline" : "Show outline"}
+          title={`${outlinePressed ? "Hide outline" : "Show outline"} (${OUTLINE_SHORTCUT})`}
           type="button"
         >
           <OutlineIcon shown={outlinePressed} />
@@ -1265,7 +1301,16 @@ function AppInner(): React.ReactElement {
               ]
             : []),
           ...(folded.has("outline")
-            ? [{ id: "outline", label: outlinePressed ? "Hide outline" : "Show outline", onSelect: toggleOutline, icon: <OutlineIcon shown={outlinePressed} /> }]
+            ? [
+                {
+                  id: "outline",
+                  label: outlinePressed ? "Hide outline" : "Show outline",
+                  shortcut: OUTLINE_SHORTCUT,
+                  disabled: contentValue === null,
+                  onSelect: toggleOutline,
+                  icon: <OutlineIcon shown={outlinePressed} />,
+                },
+              ]
             : []),
           {
             id: "print",
@@ -1484,7 +1529,12 @@ function AppInner(): React.ReactElement {
             )}
             <RecentMenu items={recentItems} onOpen={openRecent} onRemove={removeRecent} shortcut={RECENT_SHORTCUT} buttonClassName={styles.iconBtn} />
 
-            <Breadcrumb location={selectedDoc?.location ?? null} onFolderClick={focusFolder} />
+            <Breadcrumb
+              location={selectedDoc?.location ?? null}
+              onFolderClick={focusFolder}
+              section={contentId !== null && contentId === selectedDoc?.id ? (readingSection?.text ?? null) : null}
+              onSectionClick={outlineDocked ? undefined : () => setOutlineOpen(true)}
+            />
 
           </header>
 
@@ -1527,11 +1577,18 @@ function AppInner(): React.ReactElement {
             onEditDocumentNote={openNoteEditor}
             searchQuery={searchQuery}
             searchFocus={searchFocus}
-            showOutline={showOutline}
+            outline={{
+              pinned: outlinePinned && !outlineTooNarrowToPin,
+              open: outlineOpen,
+              onClose: closeOutline,
+              anchorRef: folded.has("outline") ? moreAnchorRef : outlineButtonRef,
+              onPinnedChange: outlineTooNarrowToPin ? undefined : setOutlinePinned,
+            }}
+            onOutlineDockedChange={onOutlineDockedChange}
+            onSectionChange={setReadingSection}
             inlineNotes={notePlace.id === "inline"}
             notesBeside={notePlace.id === "beside"}
             onNotesShownInline={setNotesShownInline}
-            {...(outlineAsDrawer ? { outlineDrawer: { open: drawer === "outline", onClose: closeDrawer } } : {})}
             {...(shownMarks === undefined ? {} : { highlights: shownMarks.highlights, bookmarks: shownMarks.bookmarks })}
             {...(markHandlers === undefined ? {} : { markHandlers })}
             markFocus={markFocus}
@@ -1542,7 +1599,7 @@ function AppInner(): React.ReactElement {
       </div>
 
       {/* Behind an open drawer: a tap outside it closes it */}
-      {(sidebarAsDrawer || outlineAsDrawer) && (
+      {sidebarAsDrawer && (
         <div
           className={`${styles.scrim} ${drawer !== null ? styles.scrimShown : ""}`}
           onClick={closeDrawer}
@@ -1599,8 +1656,8 @@ function AppInner(): React.ReactElement {
           onFontSizeChange={setFontSize}
           groupByFolder={groupByFolder}
           onGroupByFolderChange={setGroupByFolder}
-          showOutline={showOutline}
-          onShowOutlineChange={setShowOutline}
+          outlinePinned={outlinePinned}
+          onOutlinePinnedChange={setOutlinePinned}
           searchDocumentText={searchDocumentText}
           onSearchDocumentTextChange={setSearchDocumentText}
           reviewIntroOn={reviewIntro.on}

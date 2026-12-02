@@ -8,6 +8,18 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Changed
+
+- The outline is a drop-down from its button in the document bar, over
+  the text, so the notes column keeps its room. Pick a heading to go
+  there; `↑` `↓` move through them, `⇧⌘O` / `Ctrl+Shift+O` or **View →
+  Outline** open it. The pin in its header keeps it as a column beside
+  the text; when the window is too narrow for the column and the notes
+  beside the text, the notes keep their room and the outline is a
+  drop-down until there's room again. A pinned outline stays pinned.
+- The title bar's path ends with the section you're reading:
+  `development.md › Checks`. Click it to open the outline.
+
 ## [0.15.0] — 2026-12-01
 
 ### Added

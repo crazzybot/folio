@@ -2,7 +2,7 @@ import React from "react";
 import styles from "./DrawerCloseButton.module.css";
 
 interface DrawerCloseButtonProps {
-  /** The way the drawer slides out: « for the sidebar, » for the outline. */
+  /** The way the drawer slides out: « for the document list. */
   direction: "left" | "right";
   label: string;
   onClick: () => void;

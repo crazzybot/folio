@@ -2,12 +2,12 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { RefObject } from "react";
 import { subscribeVisibleArea, visibleWidth } from "./viewport";
 
-// In a narrow window (a phone), the side panels aren't shown beside the
-// document: they slide in over it, one at a time, and close once used.
+// In a narrow window (a phone), the document list isn't shown beside the
+// document: it slides in over it, and closes once used.
 
-/** Too narrow for the outline beside the document: it becomes a drawer. */
-export const OUTLINE_DRAWER_WIDTH = 960;
-/** Too narrow for the document list beside the document: it becomes a drawer too. */
+/** Too narrow for the outline pinned beside the document: it's only a drop-down. */
+export const OUTLINE_PIN_WIDTH = 960;
+/** Too narrow for the document list beside the document: it becomes a drawer. */
 export const SIDEBAR_DRAWER_WIDTH = 768;
 
 /**

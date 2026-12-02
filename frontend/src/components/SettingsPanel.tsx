@@ -23,8 +23,8 @@ interface SettingsPanelProps {
   onFontSizeChange: (id: FontSize["id"]) => void;
   groupByFolder: boolean;
   onGroupByFolderChange: (on: boolean) => void;
-  showOutline: boolean;
-  onShowOutlineChange: (on: boolean) => void;
+  outlinePinned: boolean;
+  onOutlinePinnedChange: (on: boolean) => void;
   searchDocumentText: boolean;
   onSearchDocumentTextChange: (on: boolean) => void;
   reviewIntroOn: boolean;
@@ -107,7 +107,7 @@ export default function SettingsPanel(props: SettingsPanelProps): React.ReactEle
 
           <Section title="Sidebar and outline">
             <Toggle label="Group documents by folder" checked={props.groupByFolder} onChange={props.onGroupByFolderChange} />
-            <Toggle label="Show the outline beside the document" checked={props.showOutline} onChange={props.onShowOutlineChange} />
+            <Toggle label="Pin the outline beside the document" checked={props.outlinePinned} onChange={props.onOutlinePinnedChange} />
             <Toggle
               label="Search document text, not just titles and headings"
               hint={IS_MAC ? "Also ⇧⌘F" : "Also Ctrl+Shift+F"}

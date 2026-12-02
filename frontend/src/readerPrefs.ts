@@ -98,9 +98,13 @@ function useStoredFlag(storageKey: string, fallback: boolean): [boolean, (on: bo
   return [on, choose];
 }
 
-/** Whether the outline of headings is shown beside the document (header toggle). */
-export function useOutlineVisible(): [boolean, (visible: boolean) => void] {
-  return useStoredFlag("folio.outline", true);
+/**
+ * Whether the outline is pinned as a column beside the document; else it's
+ * a drop-down from its button (docs/design/outline-dropdown.md). The key
+ * said whether the column was shown, so a reader who had it shown keeps it.
+ */
+export function useOutlinePinned(): [boolean, (pinned: boolean) => void] {
+  return useStoredFlag("folio.outline", false);
 }
 
 /** How front matter is shown in the document header: as a table of properties, or as written. */

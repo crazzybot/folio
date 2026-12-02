@@ -1,4 +1,4 @@
-/* ─── Outline (right of the document) ─────────────────────────────────────── */
+/* ─── Outline: pinned, right of the document ──────────────────────────────── */
 .outline {
   flex-shrink: 0;
   width: 220px;
@@ -133,30 +133,36 @@
   border-left-color: var(--color-accent);
 }
 
-/* ─── Drawer (narrow window): slides in from the right, over the document ── */
-.drawer {
-  position: fixed;
-  top: 0;
-  /* Ends above or beside the desktop app's agent panel, which covers the page there */
-  right: var(--agent-panel-width, 0px);
-  bottom: var(--agent-panel-inset, 0px);
-  z-index: 31;
-  width: min(85vw, 300px);
+/* ─── Drop-down (docs/design/outline-dropdown.md): hangs from the document
+   bar, under its button, over the text and the notes column ─────────────── */
+.dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: 10;
+  width: 320px;
+  max-height: 70vh;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
   outline: none;
-  transform: translateX(100%);
-  visibility: hidden;
-  transition: transform var(--transition-normal), visibility 0s var(--transition-normal);
 }
 
-.drawerOpen {
-  transform: none;
-  visibility: visible;
-  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.25);
-  transition: transform var(--transition-normal);
+.dropdown .list {
+  padding-bottom: var(--space-2);
 }
 
-/* The heading, with the button that closes the drawer at the end */
-.drawerHeader {
+/* A phone: the bar's full width, so headings aren't cut to a few letters */
+@media (max-width: 480px) {
+  .dropdown {
+    left: var(--space-2) !important;
+    right: var(--space-2);
+    width: auto;
+  }
+}
+
+/* The heading, with the pin at the end */
+.dropdownHeader {
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -164,18 +170,47 @@
   padding-right: var(--space-2);
 }
 
-/* Rows big enough to tap */
-@media (pointer: coarse) {
-  .drawer .item {
-    height: 36px;
-    line-height: 36px;
-  }
+.pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .drawer,
-  .drawerOpen {
-    transition: none;
+.pin:hover {
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+}
+
+.pin:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: -1px;
+}
+
+.pinned,
+.pinned:hover {
+  color: var(--color-accent);
+}
+
+/* Why a pinned outline is a drop-down for now */
+.pinnedHint {
+  flex-shrink: 0;
+  padding: 0 var(--space-3) var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+/* Rows big enough to tap */
+@media (pointer: coarse) {
+  .dropdown .item {
+    height: 36px;
+    line-height: 36px;
   }
 }
 
