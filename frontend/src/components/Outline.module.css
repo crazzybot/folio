@@ -20,6 +20,15 @@
   color: var(--color-text-muted);
 }
 
+/* Pinned, the heading is level with the document bar beside it
+   (MarkdownViewer.module.css .documentBar): as tall, its text centred */
+.outline:not(.dropdown) > .heading {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 var(--space-3);
+}
+
 .empty {
   padding: 0 var(--space-3);
   font-size: var(--text-sm);
