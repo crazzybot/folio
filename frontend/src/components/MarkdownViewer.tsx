@@ -73,6 +73,8 @@ interface MarkdownViewerProps {
   restorePosition?: ReadingPosition | null;
   /** Set to a function that remembers where the reader is, for the app to call before it navigates. */
   rememberPositionRef?: React.MutableRefObject<(() => void) | null>;
+  /** Where the reader left a document, and the heading of the section they were in (the Recent menu). */
+  onLeave?: (docId: string, position: ReadingPosition, section: string | null) => void;
   /** Called when the user clicks an in-document '#...' link. */
   onAnchorClick?: (anchorId: string) => void;
   /** All workspace documents — used to resolve links between documents. */
@@ -328,6 +330,21 @@ function ExternalLinkIcon({ label = "(opens in browser)" }: { label?: string }):
 // Smaller images (icons, badges) don't get the expand button: it would cover them
 const EXPANDABLE_MIN_SIZE = 48;
 
+/** The heading of the section at the middle of the view: the last one above it. */
+function sectionAt(container: HTMLElement, article: HTMLElement): string | null {
+  const middle = container.getBoundingClientRect().top + container.clientHeight / 2;
+  let section: string | null = null;
+  for (const heading of article.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")) {
+    if (heading.closest("[data-marks-skip]") !== null) continue;
+    if (heading.getBoundingClientRect().top > middle) break;
+    section = heading.textContent?.replace(/\s+/g, " ").trim() || null;
+  }
+  return section;
+}
+
+/** How long after scrolling stops the reading position is remembered. */
+const REMEMBER_AFTER_SCROLL_MS = 500;
+
 /** How long a returned-to reading position is kept in place while the document finishes drawing. */
 const SETTLE_MS = 1500;
 
@@ -571,6 +588,7 @@ export default function MarkdownViewer({
   navigationKey,
   restorePosition = null,
   rememberPositionRef,
+  onLeave,
   onAnchorClick,
   documents = [],
   attachments = NO_ATTACHMENTS,
@@ -719,19 +737,21 @@ export default function MarkdownViewer({
   const pendingRestoreRef = useRef<ReadingPosition | null>(null);
 
   // What's shown, as of the last render, for `remember`
-  const shownRef = useRef({ navigationKey, selectedId, contentId, ready: false });
+  const shownRef = useRef({ navigationKey, selectedId, contentId, ready: false, onLeave });
   useLayoutEffect(() => {
-    shownRef.current = { navigationKey, selectedId, contentId, ready: !loading && content !== null };
+    shownRef.current = { navigationKey, selectedId, contentId, ready: !loading && content !== null, onLeave };
   });
   const remember = useCallback(() => {
-    const { navigationKey, selectedId, contentId, ready } = shownRef.current;
+    const { navigationKey, selectedId, contentId, ready, onLeave } = shownRef.current;
     const container = scrollRef.current;
     const article = articleRef.current;
     // Not while the entry's document is still loading: the one shown isn't it
     if (navigationKey === undefined || selectedId === null || contentId !== selectedId || !ready) return;
     if (container === null || article === null) return;
     const position = readingPositionOf(container, article);
-    if (position !== null) rememberReadingPosition(navigationKey, position);
+    if (position === null) return;
+    rememberReadingPosition(navigationKey, position);
+    onLeave?.(selectedId, position, position.atTop ? null : sectionAt(container, article));
   }, []);
   useEffect(() => {
     if (rememberPositionRef === undefined) return;
@@ -744,6 +764,23 @@ export default function MarkdownViewer({
   useEffect(() => {
     onHistoryLeave(remember);
     return () => onHistoryLeave(null);
+  }, [remember]);
+  // And once the reader stops scrolling, for the Recent menu: closing the
+  // window or the app leaves no time to (the main process drops what a
+  // closing page sends)
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (container === null) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      clearTimeout(timer);
+      timer = setTimeout(remember, REMEMBER_AFTER_SCROLL_MS);
+    };
+    container.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      container.removeEventListener("scroll", onScroll);
+    };
   }, [remember]);
 
   useEffect(() => {

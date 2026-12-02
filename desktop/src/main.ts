@@ -1653,6 +1653,13 @@ function buildMenu(): Menu {
           enabled: navigation?.canGoForward ?? false,
           click: withWindow(goForward),
         },
+        { type: "separator" },
+        {
+          // The renderer opens its Recent menu, or goes down it while it's open
+          label: "Recent Documents…",
+          accelerator: "Ctrl+Tab",
+          click: withWindow((win) => win.webContents.send("find:command", "recent")),
+        },
       ],
     },
     { role: "windowMenu" },

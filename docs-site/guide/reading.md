@@ -23,6 +23,16 @@ shown inline, a narrower window or the document changing above it don't
 lose it. Opening a document from the list or a link starts at its top, or
 at the section the link points to.
 
+To go back to a document you read earlier, open **Recent**: the clock
+beside **Back** and **Forward**, or `⌃Tab` / `Ctrl+Tab` (**Go → Recent
+Documents…**). It lists the last 15 documents you read, newest first, with
+the section you were in, and opens each one where you left it. A document
+joins the list once it has been on screen for 3 seconds, as it does to count
+as read, so documents you only clicked through stay out. A dot means it
+changed since you read it. Press `⌃Tab` again to move down the list, and
+`Enter` to open; **✕** removes a document from the list. The list is kept for
+each workspace, and Folio reopens the last document where you were.
+
 ## Statuses and tags
 
 Folio reads a document's status from front matter `status:`, or a `Status:`

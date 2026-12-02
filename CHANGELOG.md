@@ -10,6 +10,10 @@ turns them into the next release's section.
 
 ### Added
 
+- A **Recent** menu beside **Back** and **Forward** (`⌃Tab` /
+  `Ctrl+Tab`, or **Go → Recent Documents…**) lists the last 15 documents
+  you read, with the section you were in. Choose one to go back to where
+  you left it. Folio also reopens the last document where you were.
 - When a document's status changed since you read it, the changes card
   says so: "Status: proposed → accepted".
 - A **Message** box in the **Send review notes** dialog: tell the agent
