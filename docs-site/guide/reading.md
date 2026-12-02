@@ -99,7 +99,8 @@ before counts as read when it comes back, so switching git branches doesn't
 mark documents unread.
 
 A changed document opens with a card above it, under its status: since
-when, how many sections changed, and which ones, each a link to its
+when, how the status changed if it did ("Status: proposed → accepted"),
+how many sections changed, and which ones, each a link to its
 section. Added sections are marked "(new)", and removed ones are struck
 through. It stays until you open another document, even once the document
 counts as read. **Mark as Read** is there while it's unread; ✕ closes it.

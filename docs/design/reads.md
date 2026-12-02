@@ -1,6 +1,7 @@
 # New and changed documents
 
-Status: implemented (2026-11-13).
+Status: implemented (2026-11-13); the status change in the banner on
+2026-12-01.
 
 Agents regenerate specs and ADRs often, and a reviewer can't re-read a
 whole folder to find what changed. Folio remembers which version of each
@@ -19,6 +20,7 @@ since, and which sections of a changed document changed.
 | Old versions | The text of each version recorded as read, in `~/.folio/snapshots/`, gzipped and named by SHA-1, so shared versions are kept once. Not over 2 MB (the search limit). No git needed |
 | What "changed" means for sections | A section is a heading and its lines up to the next heading of any level; it changed when its text differs, whitespace aside. Text before the first heading and the front matter count on their own |
 | Live demo | The same rules, with records kept in the browser like the demo's marks |
+| A status change | Shown as such: "Status: proposed → accepted". The old status is read from the snapshot of the version read, by the same rules as the scanner (front matter's `status`, else the `Status:` line or `## Status` section). Compared by the status word, so a change in its details alone ("superseded by ADR-0005" → "…ADR-0006") shows only as a changed section. Without a snapshot, or with no status in either version, nothing is shown |
 
 ## Model
 
@@ -105,6 +107,14 @@ a version that wasn't shown is never recorded as read.
   document was opened, and the banner stays until another document is
   opened: reading it for 3 seconds marks it read but doesn't hide what
   changed.
+- **Status change.** When the status changed since the
+  version read, the banner's first line after the date says so: "Changed
+  since you read it on 3 Nov · Status: proposed → accepted · 4 sections",
+  each status with its icon, as in the header. A status added or removed reads
+  "Status: none → draft" and "Status: draft → none". The section the
+  status line is in still counts as changed, as any edit does.
+  Only the banner: the list row and the hover card already show the
+  current status, and the old one there would crowd them.
 - **Pinned summary.** Once the header is scrolled out of view, a line stays
   over the top of the text: the status, the document note's icon (unless
   it's resolved), "Changed: Design, Storage" and "2 notes not found" (notes
@@ -138,6 +148,10 @@ same calls (`frontend/src/demo/reads.ts`).
   `headings.ts` (the scanner's heading parsing, without Node, so the
   frontend compiles it too).
 - `frontend/src/components/ChangesBanner.tsx`: the banner.
+- `packages/core/src/metadata.ts`: `extractMeta`, out of `scanner.ts`
+  (which needs Node) so the frontend compiles it too, and
+  `statusChange`. `App.tsx` gives it the snapshot text it already fetches
+  for `sectionChanges`. The scanner's output doesn't change.
 - `frontend/src/reads.ts`: a document's state and the words for it;
   `frontend/src/useReads.ts`: the records, kept up to date, and marking the
   shown document read.

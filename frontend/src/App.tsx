@@ -52,6 +52,7 @@ import { BookmarkIcon, EditorIcon, OutlineIcon, PrintIcon } from "./components/H
 import { useToolbarFold } from "./components/useToolbarFold";
 import NotesMenu from "./components/NotesMenu";
 import { sectionChanges } from "../../packages/core/src/sections";
+import { statusChange } from "../../packages/core/src/metadata";
 import { slugify } from "./slug";
 import { BranchIcon, WorktreeIcon } from "./components/GitIcons";
 import { agentNames, agentsFor, useAgents } from "./agents";
@@ -562,6 +563,10 @@ function AppInner(): React.ReactElement {
   const shownChangeBase = changeBase !== null && changeBase.docId === contentId && !changeBase.closed ? changeBase : null;
   const changes = useMemo(
     () => (shownChangeBase?.text == null || contentValue === null ? null : sectionChanges(shownChangeBase.text, contentValue)),
+    [shownChangeBase, contentValue],
+  );
+  const shownStatusChange = useMemo(
+    () => (shownChangeBase?.text == null || contentValue === null ? null : statusChange(shownChangeBase.text, contentValue)),
     [shownChangeBase, contentValue],
   );
   // Remember the shown document for the next launch (one that loaded, not a missing one)
@@ -1437,6 +1442,7 @@ function AppInner(): React.ReactElement {
                     readAt: shownChangeBase.read.at,
                     baseline: shownChangeBase.baseline,
                     changes,
+                    statusChange: shownStatusChange,
                     unread: reads.unreadIds.has(contentId),
                     onOpenSection: (heading) => handleOpenDocument(contentId, slugify(heading.text)),
                     onMarkRead: () => {
