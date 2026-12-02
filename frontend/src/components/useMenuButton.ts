@@ -116,5 +116,8 @@ export function useMenuButton({ rows = false }: { rows?: boolean } = {}) {
   /** Props for the menu itself. */
   const menuProps = { id: menuId, ref: menuRef, role: "menu" as const, onKeyDown: onMenuKeyDown };
 
-  return { open, close, rootRef, menuId, buttonProps, menuProps };
+  /** Open the menu from elsewhere, such as a keyboard shortcut. */
+  const show = useCallback(() => setOpen(true), []);
+
+  return { open, close, show, rootRef, menuId, buttonProps, menuProps };
 }

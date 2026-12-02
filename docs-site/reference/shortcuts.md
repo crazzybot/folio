@@ -11,6 +11,7 @@
 | Toggle the sidebar | `⌘B` | `Ctrl+B` |
 | Toggle the agent panel | `⌘J` | `Ctrl+J` |
 | Back / Forward | `⌘[` / `⌘]` | `Alt+Left` / `Alt+Right` |
+| Recent documents | `⌃Tab` | `Ctrl+Tab` |
 
 ## Reading
 

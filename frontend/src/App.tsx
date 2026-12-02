@@ -1,8 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Routes, Route, useNavigate, useNavigationType, useParams, useLocation } from "react-router-dom";
+import type { NavigateOptions } from "react-router-dom";
 import { fetchAttachments, fetchDocumentContent, fetchLastRead, fetchWorkspace } from "./api";
 import type { WorkspaceInfo } from "./dataSource";
 import { readingPositionForEntry } from "./readingPosition";
+import type { ReadingPosition } from "./readingPosition";
+import { MAX_RECENT, loadRecent, saveRecent, withLeft, withRemoved, withViewed } from "./recentDocuments";
+import type { RecentDocument } from "./recentDocuments";
+import RecentMenu from "./components/RecentMenu";
+import type { RecentItem } from "./components/RecentMenu";
 import DocumentList from "./components/DocumentList";
 import DocumentNoteEditor from "./components/DocumentNoteEditor";
 import type { NoteEditorAnchor } from "./components/DocumentNoteEditor";
@@ -43,7 +49,7 @@ import { useDocuments } from "./useDocuments";
 import { useShownDocument } from "./useShownDocument";
 import { useStatusMessage } from "./useStatusMessage";
 import { unreadCount } from "./reads";
-import { useMarkReadWhenShown, useReads } from "./useReads";
+import { useMarkReadWhenShown, useReads, useWhenShown } from "./useReads";
 import { IS_DEMO, openReviewLoopDocs } from "./demo/links";
 import DemoBanner from "./components/DemoBanner";
 import DisplayMenu from "./components/DisplayMenu";
@@ -104,6 +110,8 @@ const LAST_DOCUMENT_KEY = "folio.lastDocument";
 // The macOS desktop app hides the title bar and insets the window buttons
 // into the app's own header rows.
 const IS_MAC_DESKTOP = window.markdownApi?.platform === "darwin";
+// The browser keeps Ctrl+Tab for its own tabs: the live demo has no shortcut
+const RECENT_SHORTCUT = IS_MAC_DESKTOP ? "⌃Tab" : window.markdownApi ? "Ctrl+Tab" : null;
 const BOOKMARK_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⌘D" : "Ctrl+D";
 const BACK_SHORTCUT = IS_MAC_DESKTOP ? "⌘[" : "Alt+←";
 const EDITOR_SHORTCUT = IS_MAC_DESKTOP ? "⌘E" : "Ctrl+E";
@@ -167,17 +175,39 @@ function AppInner(): React.ReactElement {
   // ── Reading position (docs/design/reading-position.md) ───────────────────
   // Every navigation remembers where the reader was: `go` asks the viewer
   // first, and the viewer catches Back/Forward itself. Back/Forward (POP)
-  // return to where that history entry was left.
+  // return to where that history entry was left. A document opened from the
+  // Recent menu, or reopened as the app starts (`returning` state), returns
+  // to where it was last left; any other open starts at its top or anchor.
   const navigationType = useNavigationType();
   const rememberPosition = useRef<(() => void) | null>(null);
   const go = useCallback(
-    (to: string) => {
+    (to: string, options?: NavigateOptions) => {
       rememberPosition.current?.();
-      navigate(to);
+      navigate(to, options);
     },
     [navigate],
   );
-  const restorePosition = navigationType === "POP" ? readingPositionForEntry(location.key) : null;
+
+  // ── Recent documents (recent-documents.md) ────────────────────────────────
+  // Saved as soon as it changes: leaving as the window closes has no later
+  // render to save it in
+  const [recent, setRecent] = useState<RecentDocument[]>(loadRecent);
+  const recentRef = useRef(recent);
+  const updateRecent = useCallback((change: (list: readonly RecentDocument[]) => RecentDocument[]) => {
+    const next = change(recentRef.current);
+    recentRef.current = next;
+    saveRecent(next);
+    setRecent(next);
+  }, []);
+  const handleLeave = useCallback(
+    (docId: string, position: ReadingPosition, section: string | null) => updateRecent((list) => withLeft(list, docId, position, section)),
+    [updateRecent],
+  );
+
+  const returning = (location.state as { returning?: unknown } | null)?.returning === true;
+  const restorePosition =
+    (navigationType === "POP" ? readingPositionForEntry(location.key) : null) ??
+    (returning && selectedId !== null ? (recent.find((d) => d.docId === selectedId)?.position ?? null) : null);
 
   // ── Focus on Folder: the list, search and count narrow to one folder ───────
   const [focus, setFocus] = useFolderFocus();
@@ -193,7 +223,9 @@ function AppInner(): React.ReactElement {
     const start = first
       ? (docs.find((doc) => doc.id === lastId) ?? documentsInFolder(docs, focus)[0] ?? docs[0])
       : docs[0];
-    if (start !== undefined) navigate("/doc/" + encodeURIComponent(start.id), { replace: true });
+    if (start === undefined) return;
+    // The document last shown, where the reader left it
+    navigate("/doc/" + encodeURIComponent(start.id), { replace: true, state: start.id === lastId ? { returning: true } : null });
   });
   const focusedDocuments = useMemo(() => documentsInFolder(documents, focus), [documents, focus]);
   // ── New and changed documents (see reads.ts) ──────────────────────────────
@@ -545,6 +577,21 @@ function AppInner(): React.ReactElement {
   // Shown for a few seconds with the window focused: read, at the version shown
   const contentSha1 = contentState.status === "success" ? contentState.sha1 : null;
   useMarkReadWhenShown(contentId, contentSha1, contentId !== null && reads.unreadIds.has(contentId), reads.markRead);
+  // Read, by the same measure: listed in Recent
+  useWhenShown(contentId, contentId !== null, (id) => updateRecent((list) => withViewed(list, id)));
+  const recentItems = useMemo(() => {
+    const byId = new Map(documents.map((doc) => [doc.id, doc]));
+    return recent
+      .flatMap((entry): RecentItem[] => {
+        const doc = byId.get(entry.docId);
+        if (doc === undefined || doc.id === selectedId) return [];
+        const slash = doc.location.lastIndexOf("/");
+        return [{ id: doc.id, title: doc.title, folder: slash < 0 ? "" : doc.location.slice(0, slash), section: entry.section, unread: reads.unreadIds.has(doc.id) }];
+      })
+      .slice(0, MAX_RECENT);
+  }, [recent, documents, selectedId, reads.unreadIds]);
+  const openRecent = useCallback((id: string) => go("/doc/" + encodeURIComponent(id), { state: { returning: true } }), [go]);
+  const removeRecent = useCallback((id: string) => updateRecent((list) => withRemoved(list, id)), [updateRecent]);
 
   // ── What changed since the version last read: captured when a changed
   // document is shown, and kept (with that version's text) until another
@@ -1223,6 +1270,7 @@ function AppInner(): React.ReactElement {
                 </button>
               </>
             )}
+            <RecentMenu items={recentItems} onOpen={openRecent} onRemove={removeRecent} shortcut={RECENT_SHORTCUT} buttonClassName={styles.iconBtn} />
 
             <Breadcrumb location={selectedDoc?.location ?? null} onFolderClick={focusFolder} />
 
@@ -1443,6 +1491,7 @@ function AppInner(): React.ReactElement {
             navigationKey={location.key}
             restorePosition={restorePosition}
             rememberPositionRef={rememberPosition}
+            onLeave={handleLeave}
             onAnchorClick={handleAnchorClick}
             documents={documents}
             attachments={attachments}

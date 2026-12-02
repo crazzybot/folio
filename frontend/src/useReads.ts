@@ -83,18 +83,24 @@ export function useReads(): Reads {
 }
 
 /**
- * Mark the shown document read once it has been on screen for READ_AFTER_MS
- * with the window focused. `sha1` is the version shown; nothing happens
- * while it's null (loading) or the document is already read.
+ * Call `onShown` once `docId` has been on screen for READ_AFTER_MS with the
+ * window focused: what counts as having read it. Nothing happens while
+ * `docId` is null or `enabled` is false; another `version` of it starts the
+ * time again.
  */
-export function useMarkReadWhenShown(docId: string | null, sha1: string | null, unread: boolean, markRead: (docId: string, sha1: string) => void): void {
+export function useWhenShown(docId: string | null, enabled: boolean, onShown: (docId: string) => void, version: string | null = null): void {
+  // The latest callback, without starting the time again when it changes
+  const shown = useRef(onShown);
   useEffect(() => {
-    if (docId === null || sha1 === null || !unread) return;
+    shown.current = onShown;
+  });
+  useEffect(() => {
+    if (docId === null || !enabled) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const start = () => {
       clearTimeout(timer);
       if (document.hasFocus() && document.visibilityState === "visible") {
-        timer = setTimeout(() => markRead(docId, sha1), READ_AFTER_MS);
+        timer = setTimeout(() => shown.current(docId), READ_AFTER_MS);
       }
     };
     const stop = () => clearTimeout(timer);
@@ -108,5 +114,21 @@ export function useMarkReadWhenShown(docId: string | null, sha1: string | null, 
       window.removeEventListener("blur", stop);
       document.removeEventListener("visibilitychange", start);
     };
-  }, [docId, sha1, unread, markRead]);
+  }, [docId, enabled, version]);
+}
+
+/**
+ * Mark the shown document read once it has been on screen for READ_AFTER_MS
+ * with the window focused. `sha1` is the version shown; nothing happens
+ * while it's null (loading) or the document is already read.
+ */
+export function useMarkReadWhenShown(docId: string | null, sha1: string | null, unread: boolean, markRead: (docId: string, sha1: string) => void): void {
+  useWhenShown(
+    docId,
+    sha1 !== null && unread,
+    (id) => {
+      if (sha1 !== null) markRead(id, sha1);
+    },
+    sha1,
+  );
 }
