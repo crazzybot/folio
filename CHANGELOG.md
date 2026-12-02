@@ -8,6 +8,8 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+## [0.15.0] — 2026-12-01
+
 ### Added
 
 - The status bar's agent panel button now reads **Claude Code**. Until
@@ -743,6 +745,7 @@ the `folio-data` volume.
 First release: signed and notarized macOS builds (Apple Silicon and Intel),
 Windows and Linux builds, and in-app updates.
 
+[0.15.0]: https://github.com/crazzybot/folio/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/crazzybot/folio/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/crazzybot/folio/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/crazzybot/folio/compare/v0.12.0...v0.12.1
