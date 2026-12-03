@@ -112,3 +112,14 @@ export function documentsInFolder(documents: DocumentMeta[], folder: string | nu
   if (folder === null) return documents;
   return documents.filter((doc) => inFolder(doc.location, folder));
 }
+
+/**
+ * The document to open first in `folder` (the workspace when null): its own
+ * README.md, in any case, since that's where a repository starts; else its
+ * first document in scan order.
+ */
+export function startDocument(documents: DocumentMeta[], folder: string | null): DocumentMeta | undefined {
+  const inside = documentsInFolder(documents, folder);
+  const readme = (folder === null ? "" : folder + "/") + "readme.md";
+  return inside.find((doc) => doc.location.toLowerCase() === readme) ?? inside[0];
+}

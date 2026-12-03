@@ -38,7 +38,7 @@ import {
   useSearchDocumentText,
 } from "./readerPrefs";
 import useTheme from "./theme";
-import { documentsInFolder, inFolder } from "./documentTree";
+import { documentsInFolder, inFolder, startDocument } from "./documentTree";
 import { useFolderFocus } from "./folderFocus";
 import { recallForWorkspace, rememberForWorkspace } from "./workspaceMemory";
 import { filterByMeta, filterOptions, hasFilters } from "./metaFilter";
@@ -216,14 +216,15 @@ function AppInner(): React.ReactElement {
   // ── The document list ─────────────────────────────────────────────────────
   // Once loaded with no document in the URL, open one (replace: true, so the
   // browser's Back stays clean): the one last shown in this workspace if it's
-  // still there, else the focused folder's first, if it has any. A reload
-  // that finds documents in a workspace that was empty opens its first.
+  // still there, else the focused folder's README.md or first document, if it
+  // has any. A reload that finds documents in a workspace that was empty
+  // opens its README.md or first document.
   const { documents, loading: listLoading, error: listError } = useDocuments((docs, first) => {
     if (selectedId !== null) return;
     const lastId = first ? recallForWorkspace(LAST_DOCUMENT_KEY) : null;
     const start = first
-      ? (docs.find((doc) => doc.id === lastId) ?? documentsInFolder(docs, focus)[0] ?? docs[0])
-      : docs[0];
+      ? (docs.find((doc) => doc.id === lastId) ?? startDocument(docs, focus) ?? startDocument(docs, null))
+      : startDocument(docs, null);
     if (start === undefined) return;
     // The document last shown, where the reader left it
     navigate("/doc/" + encodeURIComponent(start.id), { replace: true, state: start.id === lastId ? { returning: true } : null });
