@@ -28,6 +28,8 @@ let manualCheck = false;
 // Whether that check has already been retried after a network error
 let retried = false;
 let downloaded: UpdateInfo | null = null;
+// Asked before restarting to update, as before quitting (main.ts)
+let mayRestart: () => Promise<boolean> = () => Promise.resolve(true);
 
 function focusedWindow(): BrowserWindow | undefined {
   return BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
@@ -48,11 +50,15 @@ async function offerRestart(info: UpdateInfo): Promise<void> {
     defaultId: 0,
     cancelId: 1,
   });
-  if (response === 0) autoUpdater.quitAndInstall();
+  if (response === 0 && (await mayRestart())) autoUpdater.quitAndInstall();
 }
 
-/** Start checking for updates (installed builds only). */
-export function initUpdater(): void {
+/**
+ * Start checking for updates (installed builds only). `beforeRestart` may
+ * stop Restart Now (false), as it would stop quitting.
+ */
+export function initUpdater(beforeRestart: () => Promise<boolean>): void {
+  mayRestart = beforeRestart;
   if (!app.isPackaged) return;
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;

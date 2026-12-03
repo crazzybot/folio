@@ -96,6 +96,10 @@ another folder, choose **Open Agent Here** in the folder's context menu.
 - **Hide** (the arrow at the header's right end) closes the panel and
   keeps the session running; open it again to pick up where you were.
   **Restart** (the circular arrow) ends the session and starts a new one.
+  While Claude is working on notes you sent, Folio asks before anything
+  ends the session: **Restart**, **Open Agent Here** in another folder,
+  opening another folder, closing the window or quitting. What Claude
+  started on the notes would be lost; **Cancel** keeps it working.
   Point at a button to see its name. Drag the panel's top bar to resize it. Folio keeps its size the
   next time you open it.
 - **Bottom or right.** Choose **View → Agent Panel Position**, or click the

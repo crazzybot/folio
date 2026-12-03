@@ -12,7 +12,9 @@
  *
  * The session is the user's own: Folio starts it only when the panel is
  * opened, and never types into it on its own. Hiding the panel keeps it
- * running; Restart, closing the window or quitting ends it.
+ * running; Restart, closing the window or quitting ends it. While its review
+ * loop works on notes sent from Folio, each of those asks first
+ * (confirmEnd): the work the agent started would be lost.
  *
  * The panel sits above the document page's status bar: at the bottom, the
  * page leaves a gap of the panel's height there (--agent-panel-height); on
@@ -117,6 +119,19 @@ export function setupDone(setup: AgentSetup): boolean {
   return setup.claude && setup.plugin && !setup.restart;
 }
 
+/** What would end the session, for the question asked before it does (confirmEnd). */
+export type SessionEnd = "restart" | "move" | "workspace" | "close" | "quit" | "update";
+
+// What each does, to start the question's detail, and its button
+const SESSION_ENDS: Record<SessionEnd, [doing: string, button: string]> = {
+  restart: ["Restarting", "Restart Session"],
+  move: ["Starting the agent in another folder", "Open Agent Here"],
+  workspace: ["Opening another folder", "Open Folder"],
+  close: ["Closing the window", "Close Window"],
+  quit: ["Quitting Folio", "Quit"],
+  update: ["Restarting Folio to update", "Restart Now"],
+};
+
 /** What the strip's Copy buttons copy. */
 export type SetupCopy = keyof typeof SETUP_COPIES;
 
@@ -166,6 +181,8 @@ export interface AgentPanelOptions {
   loops: () => readonly RunningLoop[];
   /** End the review loop of session `pid`, as End Review Loop does. */
   endLoop: (pid: number) => void;
+  /** Ask the user a warning's question: true when they press `button`, false for Cancel. */
+  ask: (message: string, detail: string, button: string) => Promise<boolean>;
   /** Reads Claude Code's files for the setup strip; readClaudeFiles unless a test replaces it. */
   claudeFiles?: (folder: string) => Promise<ClaudeFiles>;
 }
@@ -200,6 +217,8 @@ export class AgentPanel {
   private pluginAtStart: boolean | null = null;
   private setup: AgentSetup | null = null;
   private setupTimer: NodeJS.Timeout | null = null;
+  /** confirmEnd's question is showing. */
+  private asking = false;
 
   constructor(
     private readonly win: BrowserWindow,
@@ -256,8 +275,43 @@ export class AgentPanel {
     this.options.onVisible(false);
   }
 
+  /** Whether the session's review loop is working on notes sent from Folio. */
+  get isWorking(): boolean {
+    return this.pty !== null && this.loop === "working";
+  }
+
+  /**
+   * Before something ends the session: while it works on notes sent from
+   * Folio, ask the user, since the work it started would be lost. True to
+   * go ahead (the caller ends it); false when they cancel, or the question
+   * is already showing for another action.
+   */
+  async confirmEnd(action: SessionEnd): Promise<boolean> {
+    if (!this.isWorking) return true;
+    if (this.asking) return false;
+    this.asking = true;
+    try {
+      const [doing, button] = SESSION_ENDS[action];
+      const agent = isClaudeCommand(this.options.command) ? "Claude Code" : "The agent";
+      return await this.options.ask(
+        `${agent} is working on your review notes`,
+        `${doing} ends the session, and the work it has started on them will be lost.`,
+        button,
+      );
+    } finally {
+      this.asking = false;
+    }
+  }
+
+  /** Whether opening `workspace` ends the session (see workspaceChanged). */
+  endsWithWorkspace(workspace: string): boolean {
+    const folder = this.requestedInside(workspace) ? this.requestedFolder : workspace;
+    return this.pty !== null && this.sessionFolder !== folder;
+  }
+
   /** Open Agent Here: show the panel with a session in `folder`, ending one elsewhere. */
-  openIn(folder: string): void {
+  async openIn(folder: string): Promise<void> {
+    if (this.pty !== null && this.sessionFolder !== folder && !(await this.confirmEnd("move"))) return;
     this.requestedFolder = folder;
     this.show(folder);
     if (this.pty !== null && this.sessionFolder !== folder) this.restart();
@@ -265,12 +319,7 @@ export class AgentPanel {
 
   /** A new workspace: a session outside it ends, and starts again in it if the panel is open. */
   workspaceChanged(): void {
-    const workspace = this.options.workspace();
-    const inside =
-      workspace !== null &&
-      this.requestedFolder !== null &&
-      (this.requestedFolder === workspace || this.requestedFolder.startsWith(workspace + path.sep));
-    if (!inside) this.requestedFolder = null;
+    if (!this.requestedInside(this.options.workspace())) this.requestedFolder = null;
     if (this.pty === null || this.sessionFolder === this.folder()) return;
     if (this.visible) this.restart();
     else this.end();
@@ -311,6 +360,16 @@ export class AgentPanel {
   restart(): void {
     this.end();
     this.start();
+  }
+
+  /**
+   * The page's Restart, which clears its terminal first: asks while the
+   * agent works on notes. Kept, the page gets the running session back, as
+   * after a reload.
+   */
+  async requestRestart(): Promise<void> {
+    if (await this.confirmEnd("restart")) this.restart();
+    else this.send("agent:data", this.replay);
   }
 
   /**
@@ -451,6 +510,12 @@ export class AgentPanel {
     return this.requestedFolder ?? this.options.workspace() ?? os.homedir();
   }
 
+  /** Whether the folder asked for is `workspace` or inside it. */
+  private requestedInside(workspace: string | null): boolean {
+    const requested = this.requestedFolder;
+    return workspace !== null && requested !== null && (requested === workspace || requested.startsWith(workspace + path.sep));
+  }
+
   private start(): void {
     const folder = this.folder();
     const launch = agentLaunch(this.options.command, process.platform, process.env);
@@ -588,7 +653,7 @@ export function registerAgentIpc(find: (sender: WebContents) => AgentPanel | nul
   on("agent:resize", (panel, cols, rows) => {
     if (isSize(cols) && isSize(rows)) panel.resize(cols, rows);
   });
-  on("agent:restart", (panel) => panel.restart());
+  on("agent:restart", (panel) => void panel.requestRestart());
   on("agent:copy-review-loop", (panel) => panel.copyReviewLoopCommand());
   on("agent:end-loop", (panel) => panel.endLoop());
   on("agent:copy-setup", (panel, what) => {
