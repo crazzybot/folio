@@ -8,6 +8,12 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Changed
+
+- Opening a folder for the first time shows its `README.md`, when it has
+  one, rather than the first document in the list. With **Focus on
+  Folder**, the focused folder's `README.md` opens first.
+
 ## [0.15.1] — 2026-12-02
 
 ### Changed

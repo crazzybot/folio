@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDocumentTree, documentsInFolder, foldersContaining, inFolder } from "./documentTree";
+import { buildDocumentTree, documentsInFolder, foldersContaining, inFolder, startDocument } from "./documentTree";
 import type { TreeNode } from "./documentTree";
 import type { DocumentMeta } from "./types";
 
@@ -124,5 +124,26 @@ describe("documentsInFolder", () => {
 
   it("is empty for a folder without documents", () => {
     expect(documentsInFolder(focusDocs, "missing")).toEqual([]);
+  });
+});
+
+describe("startDocument", () => {
+  const docs = ["CHANGELOG.md", "docs/index.md", "docs/Readme.md", "notes/a.md", "README.md"].map(doc);
+
+  it("opens the workspace's README.md before the first in scan order", () => {
+    expect(startDocument(docs, null)?.location).toBe("README.md");
+  });
+
+  it("opens the focused folder's own README.md, in any case", () => {
+    expect(startDocument(docs, "docs")?.location).toBe("docs/Readme.md");
+  });
+
+  it("ignores a README.md in a subfolder and falls back to the first document", () => {
+    expect(startDocument(docs.slice(0, 4), null)?.location).toBe("CHANGELOG.md");
+    expect(startDocument(docs, "notes")?.location).toBe("notes/a.md");
+  });
+
+  it("is undefined for a folder without documents", () => {
+    expect(startDocument(docs, "missing")).toBeUndefined();
   });
 });
