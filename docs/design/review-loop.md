@@ -120,6 +120,16 @@ While a session waits or works, its server keeps
   agent tells the user the loop ended because Folio was closed. Closing the
   window on macOS leaves the app running on the same workspace, so loops go
   on. A crash writes nothing; those sessions wait until the user stops them.
+- **Ending the agent panel's session while it works.** Restarting the
+  panel's session, **Open Agent Here** in another folder, opening a
+  workspace the session isn't in, closing the window and quitting (or
+  **Restart Now** to update) all end the panel's session. While its loop
+  is `working` (it has picked notes up and not waited again), each first
+  asks: "Claude Code is working on your review notes", with the action's
+  button and **Cancel**, the default. Cancel keeps the session as it was.
+  A termination signal (logout, a process manager) doesn't ask. Sessions
+  outside the panel aren't Folio's to end, and a waiting loop loses
+  nothing, so neither asks (`AgentPanel.confirmEnd`).
 
 ## 4. Picked up
 

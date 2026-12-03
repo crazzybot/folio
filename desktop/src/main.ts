@@ -57,7 +57,7 @@ import { canInstallCommand, installCommand } from "./cli";
 import { ensureCustomCss, readCustomCss, watchCustomCss } from "./customCss";
 import { AgentTracker } from "./agents";
 import { AgentPanel, isPanelPosition, panelSize, registerAgentIpc } from "./agentPanel";
-import type { AgentSetup } from "./agentPanel";
+import type { AgentSetup, SessionEnd } from "./agentPanel";
 import { readClaudeFiles } from "./agentSetup";
 import type { PanelLayout, PanelPosition, PanelSize } from "./agentPanel";
 import { DEFAULT_AGENT_COMMAND } from "./agentLaunch";
@@ -668,7 +668,7 @@ function registerIpcHandlers(): void {
       );
       if (choice === "open") await openWorkspace(win, folder);
       if (choice === "reveal") shell.showItemInFolder(folder);
-      if (choice === "agent") agentPanel?.openIn(folder);
+      if (choice === "agent") await agentPanel?.openIn(folder);
       return choice === "open" || choice === "reveal" || choice === "agent" ? null : choice;
     },
   );
@@ -1085,6 +1085,8 @@ async function openWorkspace(win: BrowserWindow, folder: string, docId?: string)
     });
     return;
   }
+  // Asked before the workspace changes: a session outside the new one ends
+  if (agentPanel?.endsWithWorkspace(folder) === true && !(await agentPanel.confirmEnd("workspace"))) return;
 
   settings = { ...settings, workspace: folder };
   saveSettings(settings);
@@ -1788,7 +1790,31 @@ function createAgentPanel(win: BrowserWindow): AgentPanel {
     backgroundColor: windowBackgroundColor,
     loops: () => agents.current(),
     endLoop: (pid) => void agents.endLoop(pid),
+    ask: async (message, detail, button) => {
+      const { response } = await dialog.showMessageBox(win, {
+        type: "warning",
+        message,
+        detail,
+        buttons: [button, "Cancel"],
+        defaultId: 1,
+        cancelId: 1,
+      });
+      return response === 0;
+    },
   });
+}
+
+/**
+ * Before the window closes, the app quits or restarts to update: while the
+ * agent panel's session works on notes, ask, and end it when the user
+ * agrees, so what follows doesn't ask again.
+ */
+async function agentPanelMayEnd(action: SessionEnd): Promise<boolean> {
+  const panel = agentPanel;
+  if (panel === null || !panel.isWorking) return true;
+  if (!(await panel.confirmEnd(action))) return false;
+  panel.end();
+  return true;
 }
 
 // ─── Third-party licenses ────────────────────────────────────────────────────
@@ -1873,6 +1899,12 @@ function createWindow(): BrowserWindow {
   updateWindowTitle(win);
   void win.loadURL(rendererUrl());
   agentPanel = createAgentPanel(win);
+  // Closing the window ends the panel's session (and quits, but on macOS)
+  win.on("close", (event) => {
+    if (mainWindow !== win || agentPanel?.isWorking !== true) return;
+    event.preventDefault();
+    void agentPanelMayEnd(process.platform === "darwin" ? "close" : "quit").then((close) => close && win.close());
+  });
 
   // A file or folder asked for at launch replaces the first-run folder prompt
   win.webContents.once("did-finish-load", () => {
@@ -1966,7 +1998,7 @@ void app.whenReady().then(() => {
   app.on("browser-window-focus", () => void refreshGit());
   Menu.setApplicationMenu(buildMenu());
   mainWindow = createWindow();
-  initUpdater();
+  initUpdater(() => agentPanelMayEnd("update"));
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();
@@ -1975,16 +2007,25 @@ void app.whenReady().then(() => {
 
 // View preferences are saved with a short delay: write what's pending.
 // Agents waiting for notes stop: none can come once the app is gone
-app.on("before-quit", () => {
+app.on("before-quit", (event) => {
+  // The agent panel's session working on notes: quit once the user agrees
+  if (agentPanel?.isWorking === true) {
+    event.preventDefault();
+    void agentPanelMayEnd("quit").then((quit) => quit && app.quit());
+    return;
+  }
   if (hasPendingViewState()) saveViewState();
   agents.endAllOnQuit();
   agentPanel?.dispose();
 });
 
 // A termination signal (logout, a process manager) quits like ⌘Q, so the
-// save above runs too
+// save above runs too. Nobody is there to ask about the agent's work
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
-  process.on(signal, () => app.quit());
+  process.on(signal, () => {
+    agentPanel?.end();
+    app.quit();
+  });
 }
 
 app.on("window-all-closed", () => {

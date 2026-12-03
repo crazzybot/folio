@@ -118,6 +118,8 @@ function setup(
     windowWidth?: number;
     position?: "bottom" | "right";
     size?: { width: number; height: number };
+    /** The user's answer to a question before the session ends. */
+    answer?: boolean;
   } = {},
 ) {
   let current: string | null = workspace;
@@ -125,6 +127,7 @@ function setup(
   const positions: string[] = [];
   const sizes: { width: number; height: number }[] = [];
   const endedLoops: number[] = [];
+  const asked: { message: string; detail: string; button: string }[] = [];
   const win = fakeWindow(options.windowHeight, options.windowWidth);
   const panel: Panel = new AgentPanel(win as never, {
     url: "app://folio/agent.html",
@@ -141,6 +144,10 @@ function setup(
     backgroundColor: () => "#000",
     loops: () => [],
     endLoop: (pid) => endedLoops.push(pid),
+    ask: (message, detail, button) => {
+      asked.push({ message, detail, button });
+      return Promise.resolve(options.answer ?? true);
+    },
   });
   /** The panel's page: what it was sent, and its view's place. */
   const page = () =>
@@ -154,6 +161,7 @@ function setup(
     positions,
     sizes,
     endedLoops,
+    asked,
     page,
     sent,
     setWorkspace: (folder: string | null) => {
@@ -204,14 +212,15 @@ describe("AgentPanel sessions", () => {
     expect(pty.written).toEqual(["ls\r"]);
   });
 
-  it("moves the session with Open Agent Here, and keeps it for the folder it's in", () => {
-    const { panel } = setup();
+  it("moves the session with Open Agent Here, and keeps it for the folder it's in", async () => {
+    const { panel, asked } = setup();
     const first = open(panel);
     const api = path.join(workspace, "api");
-    panel.openIn(api);
+    await panel.openIn(api);
     expect(first.killed).toBe(true);
     expect(ptys.at(-1)?.cwd).toBe(api);
-    panel.openIn(api);
+    await panel.openIn(api);
+    expect(asked).toEqual([]); // no loop at work
     expect(ptys).toHaveLength(2);
   });
 
@@ -328,6 +337,72 @@ describe("AgentPanel review loop", () => {
     await panel.updateLoop([{ pid: 1, state: "waiting", panelSession: "another panel" }]);
     panel.endLoop();
     expect(endedLoops).toEqual([2]);
+  });
+});
+
+describe("AgentPanel ending a session at work", () => {
+  /** A session whose review loop works on notes sent from Folio. */
+  async function working(options: { answer?: boolean } = {}) {
+    const harness = setup(options);
+    const pty = open(harness.panel);
+    await harness.panel.updateLoop([{ pid: 2, state: "working", panelSession: pty.env["FOLIO_AGENT_SESSION"] }]);
+    return { ...harness, pty };
+  }
+
+  it("asks only while the loop works on notes", async () => {
+    const { panel, asked } = setup();
+    const pty = open(panel);
+    await panel.updateLoop([{ pid: 2, state: "waiting", panelSession: pty.env["FOLIO_AGENT_SESSION"] }]);
+    expect(panel.isWorking).toBe(false);
+    expect(await panel.confirmEnd("quit")).toBe(true);
+    expect(asked).toEqual([]);
+  });
+
+  it("says what would be lost, and what ends it", async () => {
+    const { panel, asked } = await working({ answer: false });
+    expect(await panel.confirmEnd("quit")).toBe(false);
+    expect(asked).toEqual([
+      {
+        message: "Claude Code is working on your review notes",
+        detail: "Quitting Folio ends the session, and the work it has started on them will be lost.",
+        button: "Quit",
+      },
+    ]);
+  });
+
+  it("restarts once the user agrees, and gives a kept session back to the page", async () => {
+    const kept = await working({ answer: false });
+    kept.pty.data("working…");
+    await kept.panel.requestRestart();
+    expect(kept.pty.killed).toBe(false);
+    expect(kept.sent("agent:data")).toEqual(["working…", "working…"]);
+
+    const ended = await working({ answer: true });
+    await ended.panel.requestRestart();
+    expect(ended.pty.killed).toBe(true);
+    expect(ended.asked.map((q) => q.button)).toEqual(["Restart Session"]);
+  });
+
+  it("keeps the session where it is when the user cancels Open Agent Here", async () => {
+    const { panel, pty, asked } = await working({ answer: false });
+    await panel.openIn(path.join(workspace, "api"));
+    expect(pty.killed).toBe(false);
+    expect(asked.map((q) => q.button)).toEqual(["Open Agent Here"]);
+  });
+
+  it("asks one question at a time", async () => {
+    const { panel } = await working();
+    const first = panel.confirmEnd("close");
+    expect(await panel.confirmEnd("quit")).toBe(false);
+    expect(await first).toBe(true);
+  });
+
+  it("knows which workspaces end the session", () => {
+    const { panel } = setup();
+    open(panel, path.join(workspace, "api"));
+    expect(panel.endsWithWorkspace(workspace)).toBe(false);
+    expect(panel.endsWithWorkspace(path.join(workspace, "api"))).toBe(false);
+    expect(panel.endsWithWorkspace(path.join(path.sep, "work", "other"))).toBe(true);
   });
 });
 

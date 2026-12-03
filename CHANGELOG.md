@@ -8,6 +8,13 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Added
+
+- While Claude Code in the agent panel is working on notes you sent,
+  Folio asks before ending its session: on **Restart**, **Open Agent
+  Here** in another folder, opening another folder, closing the window,
+  quitting or restarting to update. **Cancel** keeps it working.
+
 ### Changed
 
 - Opening a folder for the first time shows its `README.md`, when it has
