@@ -23,8 +23,11 @@ project needs nothing but Folio and its plugin to go from an idea to code:
 ```
 
 Every step ends in a review loop: the user answers the agent's notes in
-Folio, approves the document by changing its status, and sends a message
-("go on to the plan") to start the next step.
+Folio, and sends a message ("go on to the plan") to start the next step.
+Specs are approved by their status (`accepted`). A plan has no status of
+its own when it's a section of an accepted spec: asking for the
+implementation approves it, and the first tick moves the spec on to
+`in-progress`.
 
 Many projects already use a framework for this: spec-kit, OpenSpec, BMAD,
 their own templates and folders. The skills must work beside them without
