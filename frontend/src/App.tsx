@@ -67,7 +67,7 @@ import { branchSentence, changesById, folderName, isOnBase, repositoryOf, status
 import SettingsPanel from "./components/SettingsPanel";
 import SendNotesDialog, { ReviewNotesIcon, copyText } from "./components/SendNotesDialog";
 import { formatReviewNotes, reviewPath } from "./reviewNotes";
-import { agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, picked, pickedUpBy, sendDocuments, sendGroups, unsentCount } from "./sending";
+import { agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, othersSentence, othersTitles, othersToSend, picked, pickedUpBy, sendDocuments, sendGroups, unsentCount } from "./sending";
 import { newReplies, repliedNotes, repliesParts, repliesSummary } from "./threads";
 import type { Picked, SendItem, StateFilter } from "./sending";
 import type { Located } from "./marksView";
@@ -825,7 +825,8 @@ function AppInner(): React.ReactElement {
   // (docs/design/review-notes.md), picked in the Send dialog; copying records
   // a round and, with Don't send these notes again, makes them sent
   // (docs/design/sending-notes.md) ──────────────────────────────────────────────
-  const [sending, setSending] = useState<{ title: string; docs: readonly SendScope[] } | null>(null);
+  // `forDocument`: opened for the open document, which may leave notes in others out
+  const [sending, setSending] = useState<{ title: string; docs: readonly SendScope[]; forDocument?: boolean } | null>(null);
   // The Marks view's state filter, set from the Send dialog's counts
   const [marksFilter, setMarksFilter] = useState<{ filter: readonly StateFilter[]; nonce: number } | null>(null);
 
@@ -861,6 +862,37 @@ function AppInner(): React.ReactElement {
     [marksByDoc, located],
   );
   const sendingGroups = useMemo(() => (sending === null ? [] : groupsFor(sending.docs)), [sending, groupsFor]);
+
+  // What the dialog opened for one document leaves out in the others: under
+  // the folders of the agents Live on it, or anywhere with none (send-other-documents.md)
+  const sendingOthers = useMemo(() => {
+    const open = sending?.forDocument === true && sending.docs.length === 1 ? sending.docs[0] : undefined;
+    if (open === undefined) return null;
+    const live = agentsFor(agents, open.doc.location);
+    return othersToSend(documents, marksByDoc, open.doc.id, live.length === 0 ? null : live.map((a) => a.location));
+  }, [sending, agents, documents, marksByDoc]);
+  const sendingOthersBar = useMemo(() => {
+    const sentence = sendingOthers === null ? null : othersSentence(sendingOthers);
+    return sendingOthers === null || sentence === null ? null : { sentence, titles: othersTitles(sendingOthers.docs) };
+  }, [sendingOthers]);
+  // Include them: the other documents' notes join the list, with their sources
+  const includeOthers = useCallback(() => {
+    const open = sending?.docs[0];
+    if (open === undefined || sendingOthers === null) return;
+    const others = sendingOthers.docs;
+    Promise.all(others.map((doc) => fetchDocumentContent(doc.id).then((d) => d.content))).then(
+      (sources) =>
+        setSending((current) =>
+          current === null
+            ? null
+            : {
+                title: `${others.length + 1} documents`,
+                docs: [open, ...others.map((doc, i) => ({ doc, source: sources[i] ?? "", withNote: true }))],
+              },
+        ),
+      () => setStatusMessage({ text: "Couldn't read the other documents" }),
+    );
+  }, [sending, sendingOthers, setStatusMessage]);
 
   /** The text the agent gets for picked notes. */
   const formatPicks = useCallback(
@@ -949,7 +981,7 @@ function AppInner(): React.ReactElement {
 
   const openSendDialog = useCallback(() => {
     const scope = openScope();
-    if (scope !== null && canOpenSend) setSending({ title: scope.doc.filename, docs: [scope] });
+    if (scope !== null && canOpenSend) setSending({ title: scope.doc.filename, docs: [scope], forDocument: true });
   }, [openScope, canOpenSend]);
 
   // From the Marks view: what it shows, with the documents' sources (the open one is loaded already)
@@ -990,12 +1022,12 @@ function AppInner(): React.ReactElement {
     const groups = groupsFor([scope]);
     const picks = picked(groups, defaultSelection(groups));
     if (picks.length === 0) {
-      setSending({ title: scope.doc.filename, docs: [scope] });
+      setSending({ title: scope.doc.filename, docs: [scope], forDocument: true });
       return;
     }
     void copyText(formatPicks(picks).text).then((ok) => {
       if (ok) recordSent(picks, markSent);
-      else setSending({ title: scope.doc.filename, docs: [scope] });
+      else setSending({ title: scope.doc.filename, docs: [scope], forDocument: true });
     });
   }, [openScope, canCopyReview, groupsFor, formatPicks, recordSent, markSent, setStatusMessage]);
 
@@ -1640,6 +1672,8 @@ function AppInner(): React.ReactElement {
             chooseSidebarView("marks");
             showSidebar();
           }}
+          others={sendingOthersBar}
+          onIncludeOthers={includeOthers}
         />
       )}
 

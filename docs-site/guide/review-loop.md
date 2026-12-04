@@ -157,6 +157,13 @@ Review Loop** (below).
   copied text. Enter starts a new line; `⌘↩` / `Ctrl+Enter` sends.
   What you type stays in the box until you send it, also if you close the
   dialog.
+- **Notes in other documents.** Opened from a document's **Send**, the
+  dialog lists that document's notes only. When other documents have notes
+  you haven't sent, such as answers to the agent's questions, a bar at the
+  top says so: "1 answer and 1 note in 2 other documents aren't included".
+  Point at it to see which documents. **Include them** adds them to the
+  list, ticked. With an agent Live, only the documents in its folder
+  count, the ones **Send** reaches.
 - **Send from the note** (desktop). With an agent Live on the document,
   the note editor and the reply box have **Send** (`⇧⌘↩` /
   `Ctrl+Shift+Enter`): that one note goes to the agent at once, without the

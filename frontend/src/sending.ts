@@ -360,3 +360,64 @@ export function sendDocuments(picks: readonly Picked[]): SendDocument[] {
     documentNote: note !== undefined,
   }));
 }
+
+// ─── Notes left in other documents (send-other-documents.md) ─────────────────
+
+/** The notes the Send dialog would tick in documents it wasn't opened for. */
+export interface OthersToSend {
+  /** Replies to the agent: on its questions, or after its answers. */
+  answers: number;
+  /** The user's own notes, not sent yet. */
+  notes: number;
+  /** The documents they're in, in the order given. */
+  docs: DocumentMeta[];
+}
+
+/**
+ * What the dialog opened for one document leaves out: the notes it would
+ * tick in the other documents under `roots` (the folders of the agents Live
+ * on the open document), or in every document when `roots` is null. An
+ * empty root is the whole workspace, as an agent's location is.
+ */
+export function othersToSend(
+  documents: readonly DocumentMeta[],
+  byDoc: ReadonlyMap<string, { highlights: readonly Highlight[]; note?: DocumentNote | undefined }>,
+  openId: string,
+  roots: readonly string[] | null,
+): OthersToSend {
+  const reached = (location: string) => roots === null || roots.some((root) => root === "" || location.startsWith(`${root}/`));
+  const result: OthersToSend = { answers: 0, notes: 0, docs: [] };
+  for (const doc of documents) {
+    if (doc.id === openId || !reached(doc.location)) continue;
+    const marks = byDoc.get(doc.id);
+    if (marks === undefined) continue;
+    // What the dialog ticks needs no text: the marks say it
+    const items = sendGroups([{ doc, source: "", highlights: marks.highlights, note: marks.note }]).flatMap((g) => g.items);
+    if (items.length === 0) continue;
+    result.docs.push(doc);
+    for (const item of items) {
+      const mark = item.highlight ?? item.note;
+      const withAgent = mark?.author?.kind === "agent" || (mark?.replies ?? []).some((r) => r.author.kind === "agent");
+      if (withAgent) result.answers++;
+      else result.notes++;
+    }
+  }
+  return result;
+}
+
+/** The bar's sentence: "3 answers and 1 note in 2 other documents aren't included"; null with nothing left out. */
+export function othersSentence({ answers, notes, docs }: OthersToSend): string | null {
+  const total = answers + notes;
+  if (total === 0) return null;
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const what = [answers > 0 ? count(answers, "answer") : null, notes > 0 ? count(notes, "note") : null].filter((part) => part !== null).join(" and ");
+  const where = `${docs.length} other document${docs.length === 1 ? "" : "s"}`;
+  return `${what} in ${where} ${total === 1 ? "isn't" : "aren't"} included`;
+}
+
+/** The documents' titles for the bar's hover: five, then "and 3 more". */
+export function othersTitles(docs: readonly DocumentMeta[], shown = 5): string {
+  const titles = docs.slice(0, shown).map((doc) => doc.title);
+  const more = docs.length - titles.length;
+  return [...titles, ...(more > 0 ? [`and ${more} more`] : [])].join("\n");
+}
