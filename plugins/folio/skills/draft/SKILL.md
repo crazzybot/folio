@@ -14,9 +14,12 @@ about: the user answers it there, next to the text.
 What to write: $ARGUMENTS
 
 1. Write or revise the documents with your own editing tools, in the
-   project's own style and structure (its templates, folders, status
-   lines). Where something is undecided, write your best proposal in the
-   text, so there's a passage to ask about.
+   project's own style and structure: read its CLAUDE.md (or AGENTS.md),
+   and follow its templates, folders and status lines, or those of the
+   framework it uses (spec-kit, OpenSpec…). Where something is undecided,
+   write your best proposal in the text, so there's a passage to ask
+   about. When you revise a spec that's `implemented`, set it back to
+   `draft`: what it describes isn't built any more.
 2. Put every open point on its passage with `folio_add_notes`, one call
    per document:
    - `decision` when it's a choice: 2 to 4 short `options`, the one you
@@ -32,6 +35,15 @@ What to write: $ARGUMENTS
    left, and that they can answer them in Folio. Then wait for their
    review as `/folio:review-loop` does, and record each answer in the
    document when it comes back.
+4. After each round, read the status lines of the documents you wrote.
+   While any is still a draft, only address the notes and wait again,
+   however the user reviews: in one batch or note by note. When the last
+   one becomes `accepted` (the user's decision, in a status change), the
+   step is done: in your reply to that status change, name the next step
+   once, such as "All 4 accepted. Next: a plan for them, `/folio:plan`."
+   Leave out the documents the user rejected or deferred, and say which.
+   Don't start the next step yourself: the user starts it, with a message
+   from Folio or a request here.
 
 Questions that come up later, while you implement what the documents
 describe, go on the passage of the spec or plan they're about too, so the
