@@ -62,7 +62,6 @@
   z-index: 20;
   width: max-content;
   min-width: 220px;
-  max-width: min(360px, calc(100vw - 16px));
   overflow-y: auto;
   font-size: var(--text-sm);
   color: var(--color-text);

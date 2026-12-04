@@ -34,6 +34,11 @@ turns them into the next release's section.
   one, rather than the first document in the list. With **Focus on
   Folder**, the focused folder's `README.md` opens first.
 
+### Fixed
+
+- The task list under a document's task count no longer goes under the
+  agent panel on the right; it moves left to stay in view.
+
 ## [0.15.1] — 2026-12-02
 
 ### Changed
