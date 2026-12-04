@@ -14,9 +14,18 @@ turns them into the next release's section.
   Folio asks before ending its session: on **Restart**, **Open Agent
   Here** in another folder, opening another folder, closing the window,
   quitting or restarting to update. **Cancel** keeps it working.
+- `/folio:plan` in Folio's Claude Code plugin turns accepted specs into a
+  plan with task lists, for `/folio:implement` to work through: in the
+  spec as a last **Plan** section, or in `plans/` when the change spans
+  several specs. In a project that uses spec-kit or OpenSpec, it writes
+  their tasks file instead.
 
 ### Changed
 
+- `/folio:draft` names the next step once every document it wrote is
+  accepted, and `/folio:implement` ticks each task right after it's done
+  and sets the plan's and specs' status to `in-progress`, then
+  `implemented`.
 - Opening a folder for the first time shows its `README.md`, when it has
   one, rather than the first document in the list. With **Focus on
   Folder**, the focused folder's `README.md` opens first.

@@ -291,6 +291,14 @@ The agent records your answers in the document, and marks each note
 **Addressed**. You can't edit the agent's notes, but you can delete them
 with the bin, like your own.
 
+### From draft to plan
+
+When every document `/folio:draft` wrote is accepted, the agent names the
+next step: a plan for them, with `/folio:plan`. You start it. See
+[Draft, plan, implement](./draft-plan-implement) for the whole cycle:
+where plans go, the statuses the agent sets, and working beside spec-kit
+or OpenSpec.
+
 ### While the agent implements
 
 Once you've reviewed a plan, run `/folio:implement` in Claude Code, with
@@ -298,9 +306,13 @@ Folio's plugin, to have the agent carry it out: for example
 `/folio:implement phase 1 of docs/plan.md`. The agent works through the
 plan's tasks in order:
 
-- **Progress in the plan.** It ticks each task's checkbox in the plan as
-  soon as the task is done, so the plan in Folio shows how far it got:
-  the count beside its status (**3 of 8 tasks**) fills as it goes.
+- **Progress in the plan.** It ticks each task's checkbox in the plan
+  right after the task is done, before starting the next, so the plan in
+  Folio shows how far it got: the count beside its status (**3 of 8
+  tasks**) fills as it goes.
+- **Statuses.** With the first tick, the plan and the specs it builds
+  become `in-progress`; with the last, `implemented`. ADRs stay
+  `accepted`. Revising an implemented spec later sets it back to `draft`.
 - **Questions on the documents.** A question that comes up goes on the
   task in the plan, or on the passage of the spec or ADR it's about, as
   the agent's other notes do. When it's about code, a test or another

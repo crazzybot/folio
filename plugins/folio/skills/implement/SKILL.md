@@ -15,11 +15,23 @@ What to implement: $ARGUMENTS
 
 1. Find the tasks: the plan, phase or tasks named above, or else the
    project's plan. If it isn't clear which, ask in one line here. Read the
-   plan, and the specs and ADRs it builds on.
-2. Work through the tasks in the plan's order. When a task is done, tick
-   its checkbox in the plan (`- [ ]` to `- [x]`) at once, not at the end:
-   Folio shows the plan as it changes. Change nothing else in the plan for
-   that.
+   plan, and the specs and ADRs it builds on. A plan can be a `## Plan`
+   section at the end of a spec, its own document, or a framework's tasks
+   file (spec-kit's or OpenSpec's `tasks.md`): tick the tasks where they
+   are.
+2. Work through the tasks in the plan's order, and tick each one as you
+   go: the user follows the count in Folio as the plan changes.
+   - Tick a task (`- [ ]` to `- [x]`) right after it's done, before you
+     start the next one, even when you finish several in one go. Never
+     tick a batch at the end. Change nothing else in the plan for that.
+   - A task is done when its check passes (its test, the project's
+     checks), not when its code is written.
+   - A task set aside for an answer stays unticked, with the note on it.
+   - Statuses: with the first tick, set the plan's status line, and those
+     of the specs it builds, to `in-progress`; with the last, to
+     `implemented`. Do it yourself, without asking. Never change an ADR's
+     status: it stays `accepted`. Keep the project's own status words, and
+     add no status where a document has none.
 3. Put each question that comes up on the passage it's about with
    `folio_add_notes`, as `/folio:draft` does: on the task in the plan, or
    on the requirement or decision it concerns in the spec or an ADR.
@@ -43,6 +55,8 @@ What to implement: $ARGUMENTS
    should keep.
 7. When you're done, or every task left waits on an answer, say in one or
    two lines what you did: the tasks you ticked, and the notes you left.
+   When every task is ticked, the change is built: say so, and that the
+   user can review it.
    Then wait for the review as `/folio:review-loop` does. When answers come
    back, record each in its document and answer the note with
    `folio_reply`, as in a review, then carry on with the tasks they

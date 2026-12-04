@@ -1,15 +1,15 @@
 # From spec to prototype
 
 For a small project or a proof of concept, the whole cycle can run through
-the documents: Claude Code drafts the spec and the plan, you decide, it
-implements the plan, and you change the code by changing the spec. You
+the documents: Claude Code drafts the spec, you decide, it plans and
+implements it, and you change the code by changing the spec. You
 review the decisions in Folio; the code stays the agent's work, and you
 read it only when you want to.
 
 ```
- draft ──► decide ──► implement ──► try it
-   ▲                                  │
-   └──────── revise the spec ◄────────┘
+ draft ──► decide ──► plan ──► implement ──► try it
+   ▲                                           │
+   └───────────── revise the spec ◄────────────┘
 ```
 
 This suits prototypes and small tools. For a large codebase, review the
@@ -31,8 +31,7 @@ Agent Panel** (`⌘J` / `Ctrl+J`). Claude Code starts in the folder.
 Ask for the documents with `/folio:draft`, for example:
 
 ```
-/folio:draft a spec, the ADRs and a plan with task lists for a small
-browser game: <your idea>
+/folio:draft a spec and the ADRs for a small browser game: <your idea>
 ```
 
 Claude Code writes them and puts every open decision on the passage it's
@@ -46,12 +45,23 @@ decision, answer a question in words, mark up anything else you'd change.
 When a document is ready, ask for it to be accepted in the
 [note on the whole document](./marking-up#a-note-on-the-whole-document).
 **Send** your notes; the agent records each answer in the documents and
-replies on the note. Repeat until the spec and the plan say what you want.
+replies on the note. Repeat until the documents say what you want. When the last one is
+accepted, the agent says the next step is a plan.
 
-## 3. Implement
+## 3. Plan
+
+Run `/folio:plan`, or send the message "plan it" from Folio. The agent
+turns the accepted spec into task lists, in phases: in the spec, as its
+last section, **Plan**, or, when the change spans several specs, in a
+document of its own in `plans/`. It puts its open points on the tasks
+and waits. Review the plan as you reviewed the spec. See
+[Draft, plan, implement](./draft-plan-implement#_2-plan).
+
+## 4. Implement
 
 Ask the agent to carry out the plan with `/folio:implement`, for example
-`/folio:implement phase 1 of docs/plan.md`.
+`/folio:implement phase 1 of docs/spec.md`. Asking for it approves the
+plan.
 
 - **Follow it in the plan.** It ticks each task's checkbox as soon as the
   task is done; Folio shows the plan as it changes.
@@ -69,12 +79,13 @@ When it's done, it waits for your answers as in a
 tasks they unblocked. Claude Code still asks for permission to run commands
 in the panel: answer there.
 
-## 4. Try it, and revise the spec
+## 5. Try it, and revise the spec
 
 Ask for what you want in the panel, such as "run the game". The agent does
 it, then goes back to waiting for your notes.
 
 What you'd change goes on the spec, as a note on the passage it's about:
 "the pieces fall too slowly" on the passage that sets the speed. Send it.
-The agent revises the spec, and the next `/folio:implement` builds it. The
+The agent revises the spec, and the next `/folio:plan` and
+`/folio:implement` build it. The
 documents keep every decision, so the spec describes the project as it is.
