@@ -1,9 +1,14 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { TaskItem } from "../taskList";
 import type { TaskCount } from "../types";
+import { visibleHeight, visibleWidth } from "../viewport";
 import menuStyles from "./Menu.module.css";
 import styles from "./TaskProgress.module.css";
 import { useMenuButton } from "./useMenuButton";
+
+/** The menu's widest, and its distance from the edges of the visible page. */
+const MENU_MAX_WIDTH = 360;
+const MARGIN = 8;
 
 /** "3 of 8 tasks". */
 export function tasksText({ done, total }: TaskCount): string {
@@ -74,7 +79,8 @@ export default function TaskProgress({
   const { open, close, rootRef, buttonProps, menuProps } = useMenuButton();
   // Read when the menu opens: the text may have changed since the last time
   const items = useMemo(() => (open && listTasks !== undefined ? listTasks() : []), [open, listTasks]);
-  // Fixed under the button: the header's details under the document bar scroll, and would clip it
+  // Fixed under the button: the header's details under the document bar scroll, and would clip it.
+  // Kept clear of the desktop app's agent panel, which covers the page beside or below it.
   const [place, setPlace] = useState<React.CSSProperties>({});
 
   useLayoutEffect(() => {
@@ -82,10 +88,12 @@ export default function TaskProgress({
     if (!open || button == null) return;
     const rect = button.getBoundingClientRect();
     const top = rect.bottom + 4;
+    const maxWidth = Math.min(MENU_MAX_WIDTH, visibleWidth() - 2 * MARGIN);
     setPlace({
       top,
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - 368)),
-      maxHeight: Math.max(120, window.innerHeight - top - 16),
+      left: Math.max(MARGIN, Math.min(rect.left, visibleWidth() - maxWidth - MARGIN)),
+      maxWidth,
+      maxHeight: Math.max(120, visibleHeight() - top - 16),
     });
   }, [open, rootRef]);
 
