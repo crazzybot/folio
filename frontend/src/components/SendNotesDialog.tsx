@@ -66,6 +66,14 @@ interface SendNotesDialogProps {
   /** Show the counted, unlisted notes in the Marks view. */
   onShowPrivate: () => void;
   onShowUnplaced: () => void;
+  /**
+   * Opened for one document: what it leaves out in the others, as the bar's
+   * sentence and the documents' titles for its hover (send-other-documents.md);
+   * null when nothing is left out.
+   */
+  others?: { sentence: string; titles: string } | null;
+  /** Include them: add the other documents' notes to the list. */
+  onIncludeOthers?: () => void;
 }
 
 // How long the check shows before the dialog closes
@@ -95,6 +103,8 @@ export default function SendNotesDialog({
   onMakePrivate,
   onShowPrivate,
   onShowUnplaced,
+  others = null,
+  onIncludeOthers,
 }: SendNotesDialogProps): React.ReactElement {
   const dialogRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -112,6 +122,15 @@ export default function SendNotesDialog({
   const said = message.trim();
   const live = agents.length > 0;
   const recorded = useRef(false);
+
+  // Documents added since opening (Include them) come in ticked, as open notes always are
+  const shownDocs = useRef(new Set(groups.map((g) => g.doc.id)));
+  useEffect(() => {
+    const added = groups.filter((g) => !shownDocs.current.has(g.doc.id));
+    if (added.length === 0) return;
+    for (const g of added) shownDocs.current.add(g.doc.id);
+    setChosen((prev) => new Set([...prev, ...defaultSelection(added)]));
+  }, [groups]);
 
   // Notes made private (or removed) since opening leave the selection
   const keys = useMemo(() => new Set(groups.flatMap((g) => [...g.items, ...g.sentBefore].map((i) => i.key))), [groups]);
@@ -304,6 +323,21 @@ export default function SendNotesDialog({
             </svg>
           </button>
         </header>
+
+        {others !== null && onIncludeOthers !== undefined && (
+          <div className={styles.others} role="status">
+            <svg className={styles.othersIcon} width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+              <circle cx="8" cy="8" r="6.5" strokeWidth="1.3" />
+              <path d="M8 7.2v4M8 4.8v.1" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            <span className={styles.othersText} title={others.titles}>
+              {others.sentence}
+            </span>
+            <button type="button" className={styles.othersInclude} onClick={onIncludeOthers}>
+              Include them
+            </button>
+          </div>
+        )}
 
         {tab === "list" ? (
           <div ref={listRef} className={styles.list} onKeyDown={onListKeyDown}>

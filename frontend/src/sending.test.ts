@@ -18,6 +18,9 @@ import {
   progressSentence,
   loopSentence,
   needsYou,
+  othersSentence,
+  othersTitles,
+  othersToSend,
   noteFilterOf,
   sendableNote,
   sendDocuments,
@@ -283,5 +286,68 @@ describe("answered notes", () => {
   it("wait on the user", () => {
     expect(needsYou("answered")).toBe(true);
     expect(loopSentence("answered", null, "Claude Code")).toBe("Answered by Claude Code · reply or resolve it");
+  });
+});
+
+describe("notes left in other documents", () => {
+  const claude = { kind: "agent" as const, name: "Claude Code" };
+  const spec = doc("docs/spec.md");
+  const adr = doc("docs/adr/0001.md");
+  const plan = doc("docs/plan.md");
+  const other = doc("other/notes.md");
+  const documents = [spec, adr, plan, other];
+  const byDoc = new Map([
+    // The open document: never counted
+    ["docs/spec.md", { highlights: [highlight("s", 0, "Mine")] }],
+    // An answer to the agent's question, saved to send, and one of the user's notes
+    [
+      "docs/adr/0001.md",
+      {
+        highlights: [
+          highlight("q", 0, "Postgres?", { author: claude, kind: "question", state: "open", replies: [userReply] }),
+          highlight("n", 5, "Why 100?"),
+        ],
+      },
+    ],
+    // Sent, private and resolved: not what the dialog ticks; a reply after the agent's answer is
+    [
+      "docs/plan.md",
+      {
+        highlights: [
+          highlight("sent", 0, "Sent", { state: "sent" }),
+          highlight("private", 2, null),
+          highlight("resolved", 4, "Done", { state: "resolved" }),
+          highlight("reply", 6, "Why?", { state: "open", replies: [agentReply, userReply] }),
+        ],
+      },
+    ],
+    ["other/notes.md", { highlights: [], note: docNote() }],
+  ]);
+
+  it("counts answers and notes apart, in the documents the dialog would tick them in", () => {
+    const left = othersToSend(documents, byDoc, spec.id, null);
+    expect([left.answers, left.notes, left.docs.map((d) => d.id)]).toEqual([2, 2, ["docs/adr/0001.md", "docs/plan.md", "other/notes.md"]]);
+  });
+
+  it("keeps to the folders of the agents Live on the open document", () => {
+    const left = othersToSend(documents, byDoc, spec.id, ["docs"]);
+    expect([left.answers, left.notes, left.docs.length]).toEqual([2, 1, 2]);
+    // An agent on the whole workspace reaches every document
+    expect(othersToSend(documents, byDoc, spec.id, [""]).docs.length).toBe(3);
+    expect(othersToSend(documents, byDoc, spec.id, ["elsewhere"]).docs).toEqual([]);
+  });
+
+  it("says what's left out, answers first", () => {
+    const docs = [adr, plan];
+    expect(othersSentence({ answers: 3, notes: 1, docs })).toBe("3 answers and 1 note in 2 other documents aren't included");
+    expect(othersSentence({ answers: 0, notes: 4, docs })).toBe("4 notes in 2 other documents aren't included");
+    expect(othersSentence({ answers: 1, notes: 0, docs: [adr] })).toBe("1 answer in 1 other document isn't included");
+    expect(othersSentence({ answers: 0, notes: 0, docs: [] })).toBeNull();
+  });
+
+  it("names five documents on hover, then how many more", () => {
+    expect(othersTitles([adr, plan])).toBe("docs/adr/0001.md\ndocs/plan.md");
+    const seven = Array.from({ length: 7 }, (_, i) => doc(`d${i}.md`));
+    expect(othersTitles(seven)).toBe("d0.md\nd1.md\nd2.md\nd3.md\nd4.md\nand 2 more");
   });
 });

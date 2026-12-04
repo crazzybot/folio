@@ -10,6 +10,10 @@ turns them into the next release's section.
 
 ### Added
 
+- The **Send review notes** dialog, opened from a document, says when
+  other documents have notes you haven't sent, such as answers to the
+  agent's questions: "1 answer and 1 note in 2 other documents aren't
+  included". **Include them** adds them to the list.
 - While Claude Code in the agent panel is working on notes you sent,
   Folio asks before ending its session: on **Restart**, **Open Agent
   Here** in another folder, opening another folder, closing the window,
