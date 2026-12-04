@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canReply, newReplies, newsOf, repliedNotes, repliesParts, repliesSummary, latestMessage, replyTime, threadSummary } from "./threads";
+import { canReply, newReplies, newsByDoc, newsOf, newsText, repliedNotes, repliesParts, repliesSummary, latestMessage, replyTime, threadSummary } from "./threads";
 import type { NoteKind, Reply, Thread } from "./types";
 
 const claude = (text: string, at: string): Reply => ({ id: text, author: { kind: "agent", name: "Claude Code" }, text, at });
@@ -44,6 +44,13 @@ describe("repliedNotes and repliesSummary", () => {
       { docId: "a", highlightId: "h1", authors: ["Claude Code"], news: "reply" },
       { docId: "b", highlightId: "h3", authors: ["Codex"], news: "reply" },
     ]);
+  });
+
+  it("counts the notes with something new in each document", () => {
+    expect(newsByDoc(repliedNotes(byDoc))).toEqual(new Map([["a", 2], ["b", 1]]));
+    expect(newsByDoc([])).toEqual(new Map());
+    expect(newsText(1)).toBe("Something new from the agent on a note");
+    expect(newsText(2)).toBe("Something new from the agent on 2 notes");
   });
 
   it("says who replied to how many", () => {

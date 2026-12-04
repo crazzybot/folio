@@ -96,6 +96,18 @@ export function repliedNotes(
   return found;
 }
 
+/** How many notes have something new from an agent, by document id (documents without any are absent). */
+export function newsByDoc(notes: readonly RepliedNote[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const note of notes) counts.set(note.docId, (counts.get(note.docId) ?? 0) + 1);
+  return counts;
+}
+
+/** "Something new from the agent on 2 notes": a document row's tooltip and its hover card. */
+export function newsText(count: number): string {
+  return `Something new from the agent on ${count === 1 ? "a note" : `${count} notes`}`;
+}
+
 /**
  * The status bar's sentence in parts (agentNews.ts): who, "Claude Code";
  * what they did first, "asked"; its count, "7 questions", in a pill; and
