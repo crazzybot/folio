@@ -10,6 +10,8 @@ import type { FilterOption, MetaFilters } from "../metaFilter";
 import { isRetired, statusText } from "../status";
 import { agentsAtFolder, agentsOnFolder } from "../agents";
 import LivePill from "./LivePill";
+import NoteStateIcon from "./NoteStateIcon";
+import { newsText } from "../threads";
 import { branchFilterLabel, branchSentence, changeSentence, isOnBase, repositoryAtFolder, repositoryOf } from "../git";
 import { readSentence, readStateOf } from "../reads";
 import type { ReadState } from "../reads";
@@ -137,6 +139,8 @@ interface DocumentListProps {
   resolvedCounts?: ReadonlyMap<string, number>;
   /** Number of the agent's questions waiting on the user, by document id (documents without any are absent). */
   questionCounts?: ReadonlyMap<string, number>;
+  /** Number of notes with a new reply or note from an agent, by document id (documents without any are absent). */
+  newsCounts?: ReadonlyMap<string, number>;
   /** Documents bookmarked as a whole. */
   bookmarkedIds?: ReadonlySet<string>;
   /** The workspace's git repositories (desktop): folder icons and hover cards. */
@@ -193,6 +197,7 @@ export default function DocumentList({
   onFiltersChange,
   highlightCounts = NO_COUNTS,
   questionCounts = NO_COUNTS,
+  newsCounts = NO_COUNTS,
   resolvedCounts = NO_COUNTS,
   bookmarkedIds = NO_IDS,
   git = null,
@@ -396,6 +401,8 @@ export default function DocumentList({
     () => countByFolder(documents, (doc) => questionCounts.get(doc.id) ?? 0),
     [documents, questionCounts],
   );
+  // How many documents in each folder have something new from an agent
+  const newsByFolder = useMemo(() => countByFolder(documents, (doc) => (newsCounts.has(doc.id) ? 1 : 0)), [documents, newsCounts]);
   const focusQuestions = useMemo(
     () => documents.reduce((sum, doc) => sum + (questionCounts.get(doc.id) ?? 0), 0),
     [documents, questionCounts],
@@ -951,6 +958,13 @@ export default function DocumentList({
                       ? (questionsByFolder.get(row.folderKey) ?? 0)
                       : 0
                 }
+                newsCount={
+                  row.kind === "document"
+                    ? (newsCounts.get(row.doc.id) ?? 0)
+                    : row.kind === "folder"
+                      ? (newsByFolder.get(row.folderKey) ?? 0)
+                      : 0
+                }
                 highlightCount={
                   row.kind === "document"
                     ? (highlightCounts.get(row.doc.id) ?? 0)
@@ -972,6 +986,7 @@ export default function DocumentList({
               highlightCount={highlightCounts.get(cardRow.doc.id) ?? 0}
               resolvedCount={resolvedCounts.get(cardRow.doc.id) ?? 0}
               questionCount={questionCounts.get(cardRow.doc.id) ?? 0}
+              newsCount={newsCounts.get(cardRow.doc.id) ?? 0}
               note={documentNotes.get(cardRow.doc.id)}
               read={readSentence(reads.get(cardRow.doc.id))}
               change={branchChanges?.get(cardRow.doc.id) ?? null}
@@ -987,6 +1002,7 @@ export default function DocumentList({
               repository={repositoryOf(git, cardRow.folderKey)}
               unread={unreadByFolder.get(cardRow.folderKey) ?? 0}
               questions={questionsByFolder.get(cardRow.folderKey) ?? 0}
+              news={newsByFolder.get(cardRow.folderKey) ?? 0}
             />
           )}
         </HoverCard>
@@ -1068,6 +1084,8 @@ interface RowItemProps {
   highlightCount: number;
   /** The agent's questions waiting on the user: a document's, or all of a folder's. */
   questionCount: number;
+  /** Something new from an agent: a document's notes with it, or a folder's documents. */
+  newsCount: number;
   /** A document bookmarked as a whole. */
   bookmarked: boolean;
   /** For a folder: the nested git repository whose root it is, if any. */
@@ -1098,6 +1116,7 @@ function RowItem({
   onFocusFolder,
   highlightCount,
   questionCount,
+  newsCount,
   bookmarked,
   repository,
   agents,
@@ -1167,6 +1186,15 @@ function RowItem({
             {unread}
           </span>
         )}
+        {!row.expanded && newsCount > 0 && (
+          <span
+            className={`${styles.agentNews} ${styles.folderNews}`}
+            title={`${newsCount} ${newsCount === 1 ? "document" : "documents"} with something new from the agent`}
+            aria-label={`${newsCount} with news from the agent`}
+          >
+            <NoteStateIcon kind="answered" size={12} />
+          </span>
+        )}
         {!row.expanded && questionCount > 0 && <FolderQuestions count={questionCount} />}
         {!row.expanded && highlightCount > 0 && (
           <span className={styles.folderMarks} aria-label="Has highlights" />
@@ -1203,13 +1231,14 @@ function RowItem({
     const matches = matchCount === null ? "" : ` — ${matchCount} ${matchCount === 1 ? "match" : "matches"}`;
     const marked = highlightCount === 0 ? "" : ` — ${highlightCount} ${highlightCount === 1 ? "highlight" : "highlights"}`;
     const asked = questionCount === 0 ? "" : ` — ${questionCount} ${questionCount === 1 ? "question" : "questions"} from the agent`;
+    const news = newsCount === 0 ? "" : ` — ${newsText(newsCount).toLowerCase()}`;
     return (
       <li
         {...common}
         className={`${styles.entry} ${selected ? styles.entrySelected : ""} ${status !== null && isRetired(status) ? styles.entryRetired : ""}`}
         style={tree ? { paddingLeft: TREE_PADDING + row.level * INDENT + CHEVRON } : undefined}
         aria-selected={selected}
-        aria-label={`${doc.title} — ${doc.location}${described}${readState === "read" ? "" : ` — ${readState}`}${changeText === null ? "" : ` — ${lowerFirst(changeText)}`}${bookmarked ? " — bookmarked" : ""}${matches}${marked}${asked}`}
+        aria-label={`${doc.title} — ${doc.location}${described}${readState === "read" ? "" : ` — ${readState}`}${changeText === null ? "" : ` — ${lowerFirst(changeText)}`}${bookmarked ? " — bookmarked" : ""}${matches}${marked}${news}${asked}`}
         onContextMenu={(e) => {
           // Desktop: a native menu (Mark as Read, Open in Editor, Reveal in
           // Finder…); the browser keeps its own
@@ -1250,6 +1279,11 @@ function RowItem({
           <svg className={styles.bookmarked} width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M4 2h8v12l-4-3-4 3z" fill="currentColor" />
           </svg>
+        )}
+        {matchCount === null && newsCount > 0 && (
+          <span className={styles.agentNews} title={newsText(newsCount)} aria-hidden="true">
+            <NoteStateIcon kind="answered" size={12} />
+          </span>
         )}
         {matchCount === null && questionCount > 0 && (
           <span

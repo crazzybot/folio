@@ -212,6 +212,12 @@ description.
   in that folder; when only other folders have new replies, it says so, such
   as "Claude Code replied to 2 notes in other folders", and a click shows all
   documents again. Opening a note marks its replies as read.
+- **In the Documents list.** A document with new replies, or with a note
+  from the agent you haven't opened, shows a blue speech bubble at the end
+  of its row. Its hover card says how many notes, such as "Something new
+  from the agent on 2 notes". A collapsed folder shows the bubble when
+  documents inside it have something new. The bubble goes once you've
+  opened each of those notes.
 - **Notes beside the text or inline.** A note with replies shows the
   latest message, who wrote it and when, and a line naming the first message
   with how many there are, and **New** if some are unread. Click it to read
@@ -287,7 +293,7 @@ questions on the spec as notes".
   does, and a **New question**, **New decision** or **New comment** label
   in the **Marks** view. The **Documents** list shows how
   many questions wait on you in each document, in a blue pill (such as
-  **?2**). In the **Marks** view, the filter's **From** › **The agent**
+  **?2**), and a blue speech bubble while it has notes you haven't opened. In the **Marks** view, the filter's **From** › **The agent**
   lists only them. **Needs your attention** lists every note where the
   agent wrote last: its questions, decisions and comments, and its answers
   to your notes. A note stays there after you open it, until you reply or

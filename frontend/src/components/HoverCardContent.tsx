@@ -9,6 +9,7 @@ import { BranchIcon, WorktreeIcon } from "./GitIcons";
 import NoteRequest from "./NoteRequest";
 import NoteStateIcon from "./NoteStateIcon";
 import StatusIcon from "./StatusIcon";
+import { newsText } from "../threads";
 import { tasksText } from "./TaskProgress";
 import styles from "./HoverCard.module.css";
 
@@ -21,6 +22,7 @@ export function DocumentCard({
   highlightCount,
   resolvedCount = 0,
   questionCount = 0,
+  newsCount = 0,
   note,
   read = null,
   change = null,
@@ -35,6 +37,8 @@ export function DocumentCard({
   resolvedCount?: number;
   /** The agent's questions waiting on the user's answer (agent-questions.md). */
   questionCount?: number;
+  /** Notes with a reply or note from an agent the user hasn't seen. */
+  newsCount?: number;
   /** The user's note on the document: its request and the comment's first line. */
   note?: DocumentNote | undefined;
   /** "Changed since you read it on 3 Nov", "New since you last looked"; null when read. */
@@ -67,6 +71,11 @@ export function DocumentCard({
       {people.length > 0 && <div className={styles.detail}>{people.join(", ")}</div>}
       {tags.length > 0 && <div className={styles.detail}>{tags.map((tag) => `#${tag}`).join("  ")}</div>}
       {marks.length > 0 && <div className={styles.detail}>{marks.join(" · ")}</div>}
+      {newsCount > 0 && (
+        <div className={styles.questions}>
+          <NoteStateIcon kind="answered" size={14} /> {newsText(newsCount)}
+        </div>
+      )}
       {questionCount > 0 && (
         <div className={styles.questions}>
           <NoteStateIcon kind="question" size={14} /> {plural(questionCount, "question", "questions")} for you
@@ -169,6 +178,7 @@ export function FolderCard({
   repository = null,
   unread = 0,
   questions = 0,
+  news = 0,
 }: {
   folder: string;
   label: string;
@@ -179,6 +189,8 @@ export function FolderCard({
   unread?: number;
   /** The agent's questions waiting on the user in documents under it. */
   questions?: number;
+  /** Documents under it with something new from an agent. */
+  news?: number;
 }): React.ReactElement {
   const inside = documentsInFolder(documents, folder);
   const highlighted = inside.filter((doc) => (highlightCounts.get(doc.id) ?? 0) > 0).length;
@@ -189,6 +201,7 @@ export function FolderCard({
       <div className={styles.detail}>
         {plural(inside.length, "document", "documents")}
         {unread > 0 && ` · ${unread} unread`}
+        {news > 0 && ` · ${news} with news from the agent`}
         {questions > 0 && ` · ${plural(questions, "question", "questions")} from the agent`}
         {highlighted > 0 && ` · ${highlighted} with highlights`}
       </div>

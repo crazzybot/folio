@@ -68,7 +68,7 @@ import SettingsPanel from "./components/SettingsPanel";
 import SendNotesDialog, { ReviewNotesIcon, copyText } from "./components/SendNotesDialog";
 import { formatReviewNotes, reviewPath } from "./reviewNotes";
 import { agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, othersSentence, othersTitles, othersToSend, picked, pickedUpBy, sendDocuments, sendGroups, unsentCount } from "./sending";
-import { newReplies, repliedNotes, repliesParts, repliesSummary } from "./threads";
+import { newReplies, newsByDoc, repliedNotes, repliesParts, repliesSummary } from "./threads";
 import type { Picked, SendItem, StateFilter } from "./sending";
 import type { Located } from "./marksView";
 import styles from "./App.module.css";
@@ -791,6 +791,9 @@ function AppInner(): React.ReactElement {
   // other folders' count, "in other folders", whose click ends the focus so
   // the note's document is listed
   const allReplied = useMemo(() => repliedNotes(marks.byDoc), [marks.byDoc]);
+  // The Documents list marks where they are, so a reply in a document that
+  // isn't open is found without the status bar
+  const newsCounts = useMemo(() => newsByDoc(allReplied), [allReplied]);
   const repliedInFocus = useMemo(() => {
     if (focus === null) return allReplied;
     const ids = new Set(focusedDocuments.map((doc) => doc.id));
@@ -1477,6 +1480,7 @@ function AppInner(): React.ReactElement {
             highlightCounts={highlightCounts}
             resolvedCounts={resolvedCounts}
             questionCounts={questionCounts}
+            newsCounts={newsCounts}
             git={git}
             agents={agents}
             branchChanges={branchChanges}

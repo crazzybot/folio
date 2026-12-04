@@ -10,6 +10,11 @@ turns them into the next release's section.
 
 ### Added
 
+- The **Documents** list marks documents with something new from the
+  agent: a reply, question or comment you haven't opened. Their rows show
+  a blue speech bubble, and so do collapsed folders that hold them. The
+  hover card says how many notes, such as "Something new from the agent on
+  2 notes".
 - The **Send review notes** dialog, opened from a document, says when
   other documents have notes you haven't sent, such as answers to the
   agent's questions: "1 answer and 1 note in 2 other documents aren't

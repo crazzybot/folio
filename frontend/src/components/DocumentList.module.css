@@ -630,6 +630,23 @@
   margin-left: 6px;
 }
 
+/* A reply or note from an agent not seen yet: the note icon for answered, before the questions */
+.agentNews {
+  flex-shrink: 0;
+  margin-left: auto;
+  display: flex;
+}
+
+.agentNews + .questionCount,
+.agentNews + .marksCount {
+  margin-left: 6px;
+}
+
+/* A folder's: beside its name, as its questions are */
+.folderNews {
+  margin-left: 6px;
+}
+
 .marksDot,
 .folderMarks {
   width: 6px;
@@ -706,6 +723,7 @@
 }
 
 .bookmarked + .marksCount,
-.bookmarked + .questionCount {
+.bookmarked + .questionCount,
+.bookmarked + .agentNews {
   margin-left: 6px;
 }

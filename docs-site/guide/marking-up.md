@@ -137,7 +137,9 @@ the outline how many each section has. Resolved notes aren't counted, as
 the **Marks** view hides them until you pick **Resolved**; a document's
 hover card still mentions them ("2 highlights · 3 resolved"). A blue pill
 before the count, such as **?2**, shows the agent's questions waiting on
-your answer, and the hover card says "2 questions for you".
+your answer, and the hover card says "2 questions for you". A blue speech
+bubble shows that the agent replied or left a note you haven't opened yet
+(see [New replies](./review-loop#replies)).
 
 ## When a passage is deleted
 

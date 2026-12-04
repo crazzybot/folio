@@ -74,6 +74,11 @@ it goes with the next round.
   the whole workspace. A click that opens a note outside the focused folder
   (the status bar's or the notification's) ends the focus, so the note's
   document is listed.
+- **Documents list**: a document whose notes have something the status bar
+  counts (new replies, or the agent's own notes not opened) shows the
+  **answered** note icon at the end of its row, and a collapsed folder
+  holding one shows it beside its name. The hover card counts the notes:
+  "Something new from the agent on 2 notes". It goes with the last `seen`.
 - The live demo keeps replies in the page, as its other marks.
 - **Settings → Coding agents** (desktop only: the demo's marks are in the
   page, out of an agent's reach): the plugin's two install lines and the
