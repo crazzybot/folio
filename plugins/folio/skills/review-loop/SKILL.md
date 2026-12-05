@@ -39,6 +39,9 @@ pick them up as they arrive.
      and language, and change only what the notes ask for. A status change
      in a note is the user's own decision (approving a document included):
      change the status line to the exact word they chose.
+   - When a note changes what a document describes and that part is
+     built, change the code with the document, in the same step, and
+     check it as the project does.
    - Answer every note with `folio_reply`, in a sentence or two: what you
      changed, with `addressed: true`; or why you didn't, with `addressed`
      left out; or a question, with `kind: "question"` and `addressed` left

@@ -106,7 +106,12 @@ them straight to it. It addresses them, answers each one, and waits for the
 next round. A **Live** pill in Folio shows where it's waiting; **End Review
 Loop** stops it. See [Review in a loop](https://crazzybot.github.io/folio/docs/guide/review-loop#review-in-a-loop).
 
-To have the agent write documents for you to review, run `/folio:draft`
+To have the agent build a change, run `/folio:build`, or just ask for it:
+it writes the specs and ADRs as it builds, records each decision and its
+reason, asks only what blocks it, and waits for your review of both. See
+[Build first](https://crazzybot.github.io/folio/docs/guide/build-first).
+
+To agree on the documents before any code, run `/folio:draft`
 with what to write: it puts each open question on the passage it's about,
 as a note you answer in Folio. Once you've accepted the specs,
 `/folio:plan` turns them into task lists. `/folio:implement` carries out

@@ -47,8 +47,9 @@ export function createServer(folio: Folio, options: ServerOptions = {}): McpServ
       instructions:
         "Folio is where the user reads and reviews this project's Markdown documents. " +
         "Use these tools when the user asks you to address, apply or work through their review notes or comments from Folio. " +
-        "Work can go from draft to plan to implementation: write specs and put open questions on their passages as notes; " +
-        "once the user accepts them, plan the change as task lists; then implement it, ticking each task in the plan as soon as it's done.",
+        "When the user asks for a change, build it and keep the specs and ADRs in step as you go: " +
+        "record each decision and its reason, ask only what blocks you, and never quietly change a rule a document states. " +
+        "When the user asks to agree on documents before code, draft, then plan, then implement.",
     },
   );
 

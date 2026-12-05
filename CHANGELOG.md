@@ -28,8 +28,19 @@ turns them into the next release's section.
   spec as a last **Plan** section, or in `plans/` when the change spans
   several specs. In a project that uses spec-kit or OpenSpec, it writes
   their tasks file instead.
+- `/folio:build` in Folio's Claude Code plugin builds a change and writes
+  its specs and ADRs as it goes: each decision with its reason and what
+  it was chosen over. It asks only what blocks it, puts at most five
+  notes on the passages, and keeps the rules you settled. It's the
+  default when you ask for a change; `/folio:draft`, `/folio:plan` and
+  `/folio:implement` stay for agreeing on the documents before code.
 
 ### Changed
+
+- `/folio:review` and `/folio:review-loop` change the code with the
+  document when a note is about something already built.
+  `/folio:implement` shrinks a finished plan to a few lines on what was
+  built, and builds a spec that has no plan when you ask it to.
 
 - `/folio:draft` names the next step once every document it wrote is
   accepted, and `/folio:implement` ticks each task right after it's done

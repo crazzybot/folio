@@ -11,9 +11,9 @@ the app does. It works whether or not Folio is open.
 
 ## Setup
 
-Claude Code, with Folio's plugin, which adds the `/folio:review`,
-`/folio:review-loop`, `/folio:draft`, `/folio:plan` and `/folio:implement`
-commands:
+Claude Code, with Folio's plugin, which adds the `/folio:build`,
+`/folio:review`, `/folio:review-loop`, `/folio:draft`, `/folio:plan` and
+`/folio:implement` commands:
 
 ```
 /plugin marketplace add crazzybot/folio

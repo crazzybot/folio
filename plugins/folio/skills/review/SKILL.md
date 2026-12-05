@@ -21,6 +21,12 @@ Documents to review: $ARGUMENTS
    only what the notes ask for. A status change in a note is the user's
    own decision (approving a document included): change the status line
    to the exact word they chose.
+
+   When a note changes what a document describes and that part is built
+   (a rule, a number, a behaviour), change the code with the document, in
+   the same step, and check it as the project does: its tests, and a
+   look at the result when it's visual. A document that describes what's
+   not built yet changes alone.
 3. Answer every note with `folio_reply`, in a sentence or two:
    - what you changed, with `addressed: true`; when your edit replaced the
      quoted text, also the text that now stands in its place as `passage`,

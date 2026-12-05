@@ -2,7 +2,10 @@
 
 Status: implemented (2026-12-04). Builds on [review-loop.md](review-loop.md),
 [agent-questions.md](agent-questions.md), [task-progress.md](task-progress.md)
-and [send-message.md](send-message.md).
+and [send-message.md](send-message.md). Made the second way by
+[build-first.md](build-first.md): for a change, the agent builds first and
+writes the specs as it goes; this lifecycle is for agreeing on the
+documents before code.
 
 The Folio plugin has `/folio:draft`, `/folio:implement`, `/folio:review` and
 `/folio:review-loop`. Together they almost make a way of working: the agent
