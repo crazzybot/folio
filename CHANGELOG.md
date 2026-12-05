@@ -31,9 +31,11 @@ turns them into the next release's section.
 - `/folio:build` in Folio's Claude Code plugin builds a change and writes
   its specs and ADRs as it goes: each decision with its reason and what
   it was chosen over. It asks only what blocks it, puts at most five
-  notes on the passages, and keeps the rules you settled. It's the
-  default when you ask for a change; `/folio:draft`, `/folio:plan` and
-  `/folio:implement` stay for agreeing on the documents before code.
+  notes on the passages, and keeps the rules you settled. When you ask
+  for a change, the agent builds first for new work, UI and most
+  changes, and drafts first with `/folio:draft`, `/folio:plan` and
+  `/folio:implement` for a change that's expensive to reverse, such as a
+  stored format or a public interface. It says which way it took.
 
 ### Changed
 

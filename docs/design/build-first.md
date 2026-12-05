@@ -11,9 +11,11 @@ the code waits on the documents, and the documents wait on the user.
 This design adds a second way, **build first**: the agent builds and
 writes the specs and ADRs at the same time, records each decision and its
 reason where it belongs, asks only what blocks it, and the user reviews
-the documents and the result together. It becomes the default when the
-user asks for a change to the product. Decide first stays for when the
-user wants to agree on the documents before any code is written.
+the documents and the result together. When the user asks for a
+change, the agent chooses the way by what a wrong start would cost, and
+says which: build first for new work, UI and most changes; decide first
+for a change that's expensive to reverse, and whenever the user wants to
+agree on the documents before any code is written.
 
 ## Why
 
@@ -54,7 +56,7 @@ Three lessons:
 | Question | Decision |
 |---|---|
 | The two ways | **Build first** (build and document together, review after) and **decide first** (draft → plan → implement, as now) |
-| The default | Build first, when the user asks for a change to the product. Decide first when the user asks for documents only (`/folio:draft`, "write a spec"), asks to agree before code, or the project's CLAUDE.md says so |
+| Choosing the way | By what a wrong start would cost, not by how the request is worded (chosen in review over build first for every change). Build first for new work, UI, look and feel, and most changes. Decide first for a stored or shared format, a public interface or protocol, a migration or a security boundary; and when the user asks for documents only (`/folio:draft`, "write a spec"), asks to agree before code, or the project's CLAUDE.md says so. The agent says which way it took, in one line, so the user can redirect it |
 | The skill | A new `/folio:build`. `draft`, `plan` and `implement` keep their flow |
 | Which documents | The agent decides, unless the user names them: a spec per area whose rules a later change could break, an ADR for a choice that's expensive to reverse. A small change revises the passages it touches and adds no document |
 | What a decision records | The rule, why, and what it was chosen over. Not a description of the code |
@@ -80,10 +82,35 @@ Decide first (when asked)
 Build first suits work where seeing the result is cheaper than
 describing it: prototypes, games, UI, a first version, most changes to a
 working product. Decide first suits work where a wrong start is
-expensive: a team agreeing on an interface, a migration, a change that
-others build on. Each can follow the other in one project: a change is
-built first, and a later, riskier one is drafted and accepted before
-code.
+expensive: a format that's stored or shared (files on disk, IDs in
+links, a schema), a public interface or protocol, a migration, a
+security boundary, a change others build on. Each can follow the other
+in one project: a change is built first, and a later, riskier one is
+drafted and accepted before code.
+
+The game runs are the evidence for build first, and they were about
+taste: a small, new project where nothing else depended on the code.
+Folio itself was built the other way, `analyze → design → build`: an
+analysis the user read, then a design with its phases, then the code. It
+worked well because most of Folio's decisions (document IDs, the marks
+format, the sanitizer, the MCP protocol) are expensive to reverse. So
+the agent chooses by risk, not by how the request is worded:
+
+- **It says which way it took**, in one line with the reason ("Drafting
+  first: this changes the marks format"), so the user can redirect it.
+- **The riskiest part decides.** A UI change that also changes a stored
+  format is drafted first.
+- **A skill the user names wins.** The agent chooses only when the user
+  asks for a change without naming one:
+
+  | The user | The way |
+  |---|---|
+  | Runs `/folio:draft`, asks for documents only, or to agree first | Decide first, always |
+  | Runs `/folio:build` | Build first. A part that's expensive to reverse is asked about on its passage, as a `question`, before it's built |
+  | Asks for a change in the chat, naming no skill | The agent chooses by risk, and says which |
+- **An analysis comes first when asked for**, as a document for the user
+  to read (`/folio:draft`); the design that follows carries its plan
+  (`/folio:plan` writes it into the spec).
 
 ## 2. `/folio:build`
 
@@ -92,6 +119,8 @@ code.
 1. **Read what's there.** The project's CLAUDE.md (or AGENTS.md), its
    framework's folders and templates, and the specs and ADRs that cover
    the change. A rule they state is a constraint, not a suggestion (§4).
+   Then **choose the way** (§1) and say it in one line; a change that's
+   expensive to reverse goes to `/folio:draft` instead.
 2. **Choose the documents**, unless the user named them. A first build of
    a game might get a gameplay spec, a look-and-feel spec and an ADR for
    the renderer; a small change gets none, only revised passages. The
@@ -176,9 +205,11 @@ A new session knows only what's written. So:
   document, and check it as `/folio:build` does. Today they revise the
   documents only, so in build first a note on "Each wreck takes 10"
   would change the spec and leave the game as it was.
-- **`/folio:draft`:** its description says it's for writing documents
-  for review before building; a request to change the product goes to
-  `/folio:build`. Steps unchanged.
+- **`/folio:draft`:** run by the user, it always drafts first. Its
+  description, which the agent reads when choosing on its own, says
+  it's for documents to review before building and the first step of a
+  change that's expensive to reverse; other changes to the product go
+  to `/folio:build`. Steps unchanged.
 - **`/folio:implement`:** unchanged, except that a spec with no plan can
   be built as `/folio:build` does, when the user asks for it, and that
   it shrinks a plan to a record when its last task is ticked (§4).
@@ -191,15 +222,20 @@ The skills install no hooks and write no config
 session follows build first because what it reads at the start says so:
 
 - **The MCP server's instructions**, loaded in every session with Folio:
-  "When the user asks for a change, build it and keep the specs and ADRs
-  in step as you go: record each decision and its reason, ask only what
-  blocks you, and never quietly change a rule a document states. When the
-  user asks to agree on documents before code, draft, then plan, then
+  "When the user asks for a change, choose the way by what a wrong start
+  would cost, and say which in one line. Build first for new work, UI
+  and most changes: build it and keep the specs and ADRs in step as you
+  go, record each decision and its reason, ask only what blocks you, and
+  never quietly change a rule a document states. Decide first for a
+  stored or shared format, a public interface or protocol, a migration
+  or a security boundary, or when the user or the project's CLAUDE.md
+  asks to agree on documents before code: draft, then plan, then
   implement." They replace today's sentence, which names only draft →
   plan → implement.
 - **The skill descriptions**, which the agent uses to pick a skill:
-  `/folio:build` for changing the product, `/folio:draft` for documents
-  the user wants to review before building.
+  `/folio:build` for new work, UI and most changes, `/folio:draft` for
+  documents the user wants to review before building and for a change
+  that's expensive to reverse.
 - **The project's CLAUDE.md**, when the project wants decide first for
   everything: the user writes one line ("Specs are accepted in Folio
   before any code is written"), and the skills follow it.
@@ -255,3 +291,11 @@ One change, so the plan is here.
   build` in `docs-site`.
 - [x] Link this design from [folio-skills.md](folio-skills.md), and set
   this one's status to `implemented`.
+
+### Phase 5: choose the way by risk (from review)
+
+- [x] The agent chooses build first or decide first by what a wrong
+  start would cost, and says which ([§1](#1-the-two-ways)): the
+  `/folio:build` and `/folio:draft` skills and their descriptions, and
+  the server's instructions ([§6](#6-persistence)).
+- [x] The guide pages and the CHANGELOG bullet say the same.

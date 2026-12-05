@@ -1,6 +1,6 @@
 ---
 name: draft
-description: Write or revise Markdown documents for the user to review in Folio before anything is built (specs, ADRs, plans, notes), putting every open question and decision on the passage it's about as a note, then wait for their review. For a change to the product, use /folio:build instead, unless the user asks to agree on documents first
+description: Write or revise Markdown documents for the user to review in Folio before anything is built (specs, ADRs, plans, notes), putting every open question and decision on the passage it's about as a note, then wait for their review. Also the first step of a change that's expensive to reverse (a stored or shared format, a public interface, a migration, a security boundary); for other changes to the product, use /folio:build
 argument-hint: "[what to write]"
 ---
 
@@ -14,9 +14,11 @@ about: the user answers it there, next to the text.
 What to write: $ARGUMENTS
 
 This is the decide-first way: documents first, accepted, then a plan,
-then the code. When the user asks for a change to the product rather than
-documents, build it with `/folio:build`, which writes the specs as it
-goes, unless they asked to agree on the documents before any code.
+then the code. It's for what the user asks to agree on first, and for a
+change that's expensive to reverse: a format that's stored or shared, a
+public interface or protocol, a migration, a security boundary. Other
+changes to the product are built first with `/folio:build`, which writes
+the specs as it goes.
 
 1. Write or revise the documents with your own editing tools, in the
    project's own style and structure: read its CLAUDE.md (or AGENTS.md),

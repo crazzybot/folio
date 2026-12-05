@@ -1,6 +1,6 @@
 ---
 name: build
-description: Build a change to the product and write its specs and ADRs as you go, recording each decision and its reason where it belongs, asking only what blocks you, then wait for the user's review in Folio. The default when the user asks for a change, a feature or a first version
+description: Build a change to the product and write its specs and ADRs as you go, recording each decision and its reason where it belongs, asking only what blocks you, then wait for the user's review in Folio. For new work, UI and most changes; a change to a stored or shared format, a public interface, a migration or a security boundary is drafted first with /folio:draft
 argument-hint: "[what to build or change]"
 ---
 
@@ -13,11 +13,26 @@ the result and the documents together, after they're built.
 
 What to build: $ARGUMENTS
 
-When the user asks for documents only ("write a spec", `/folio:draft`),
-asks to agree on the documents before any code, or the project's
-CLAUDE.md (or AGENTS.md) says specs are accepted before code, decide
-first instead: `/folio:draft`, then `/folio:plan`, then
-`/folio:implement`.
+**First, choose the way** by what a wrong start would cost, and say
+which in one line, with the reason, so the user can redirect you.
+
+- **Build first** (this skill) for new work, UI, look and feel, and most
+  changes to a working product: seeing the result is cheaper than
+  describing it.
+- **Decide first** when the change sets or changes something that's
+  expensive to reverse or that other things build on: a format that's
+  stored or shared (files on disk, IDs in links, a schema), a public
+  interface or protocol, a migration, a security boundary. Also when the
+  user asks for documents only ("write a spec", `/folio:draft`) or to
+  agree on them before any code, or the project's CLAUDE.md (or
+  AGENTS.md) says specs are accepted before code. Then go
+  `/folio:draft`, `/folio:plan`, `/folio:implement` instead, starting
+  with what to settle; an analysis the user asked for comes first, as a
+  document for them to read.
+
+The riskiest part decides: a UI change that also changes a stored format
+is drafted first. When the user named this skill, build first, but put
+any part like that on its passage as a `question` before building it.
 
 1. **Read what's there.** The project's CLAUDE.md (or AGENTS.md), its
    framework's folders and templates (spec-kit, OpenSpec…), and the specs
