@@ -1,0 +1,117 @@
+---
+name: build
+description: Build a change to the product and write its specs and ADRs as you go, recording each decision and its reason where it belongs, asking only what blocks you, then wait for the user's review in Folio. For new work, UI and most changes; a change to a stored or shared format, a public interface, a migration or a security boundary is drafted first with /folio:draft
+argument-hint: "[what to build or change]"
+---
+
+# Build first, with the specs written as you go
+
+The user reviews this project's Markdown documents in Folio. Build what
+they ask for, and write the specs and ADRs at the same time, so that a
+later session knows each decision and why it was made. The user reviews
+the result and the documents together, after they're built.
+
+What to build: $ARGUMENTS
+
+**First, choose the way** by what a wrong start would cost, and say
+which in one line, with the reason, so the user can redirect you.
+
+- **Build first** (this skill) for new work, UI, look and feel, and most
+  changes to a working product: seeing the result is cheaper than
+  describing it.
+- **Decide first** when the change sets or changes something that's
+  expensive to reverse or that other things build on: a format that's
+  stored or shared (files on disk, IDs in links, a schema), a public
+  interface or protocol, a migration, a security boundary. Also when the
+  user asks for documents only ("write a spec", `/folio:draft`) or to
+  agree on them before any code, or the project's CLAUDE.md (or
+  AGENTS.md) says specs are accepted before code. Then go
+  `/folio:draft`, `/folio:plan`, `/folio:implement` instead, starting
+  with what to settle; an analysis the user asked for comes first, as a
+  document for them to read.
+
+The riskiest part decides: a UI change that also changes a stored format
+is drafted first. When the user named this skill, build first, but put
+any part like that on its passage as a `question` before building it.
+
+1. **Read what's there.** The project's CLAUDE.md (or AGENTS.md), its
+   framework's folders and templates (spec-kit, OpenSpec…), and the specs
+   and ADRs that cover the change. A rule they state is a constraint, not
+   a suggestion (see Keeping decisions).
+2. **Choose the documents**, unless the user named them: a spec for each
+   area whose rules a later change could break, an ADR for a choice
+   that's expensive to reverse. A small change gets no new document, only
+   the passages it touches. The project's conventions win: its folders,
+   templates and status words.
+3. **Build and write together.** For each decision, as it's made, write
+   in the document the rule, why, and what it was chosen over. Not a
+   description of the code. When the description the user gave doesn't
+   work as written, change it and say so in the document: what was
+   tried, what went wrong, what replaced it. Check the work as the
+   project does: its tests and checks, and a look at the result when
+   it's visual.
+4. **Notes, few of them** (see Notes).
+5. **Statuses.** A spec being built is `in-progress`, and `implemented`
+   when its part is built. An ADR you wrote is `proposed`: the decision
+   is taken and built on, but the user hasn't accepted it. Keep the
+   project's own status words, and add no status where a document has
+   none.
+6. **Say what's done** in a few lines: what you built, the documents you
+   wrote or revised, the notes you left. Then wait for the review as
+   `/folio:review-loop` does. A note that asks for a change to what a
+   document describes changes the code too, in the same step.
+
+A change too big for one session gets a task list, as `/folio:plan`
+writes one, in the spec or in `plans/`, and you tick its tasks as
+`/folio:implement` does. The user doesn't approve the list first.
+
+## Notes
+
+The user's attention is the scarce part: put on the passage, with
+`folio_add_notes`, only what needs it.
+
+- **`question`: only for what blocks.** You can't build a part without
+  the answer, and a guess would be expensive to undo. Build the rest
+  meanwhile.
+- **`decision`: a choice already built** that the user would likely want
+  to change, 2 to 4 short `options` with the built one first, marked as
+  built: "Mouse aim, 110°/s turn limit (built)". When the user picks
+  another, the next round builds it.
+- **At most five a round.** Other choices go in the document's text, with
+  their reasons, where the user can still put a note on them.
+- **No `comment` notes for assumptions.** An assumption is a decision: it
+  goes in the text.
+- **Confirmations stay in the notes.** When the user answers a question
+  or picks an option, record the decision in the document; your
+  confirmation ("Built the 90°/s limit") is your `folio_reply`, not text
+  in the document.
+- **Conflicting answers get a note.** When two answers point different
+  ways (one on a passage, another on your note), ask which is meant,
+  rather than letting the later one win.
+
+## Keeping decisions
+
+A new session knows only what's written. So:
+
+- **Record the reason and the alternative**, not only the rule: "Blind
+  ships used to steer for the lantern; every one then hit the island, so
+  now every ship sees the island and only the beam shows the reefs."
+- **Say who decided.** A rule settled in review says so in a few words
+  ("chosen in review over a free flash"). Those are the user's; the
+  others are yours until the user accepts the document.
+- **Before changing behaviour, read the passages that cover it.** When a
+  change would break a rule:
+  - **the user's rule** (in an accepted document, or settled in review):
+    don't change it. Find a way that keeps it, or put a `decision` on the
+    passage, with keeping the rule among the options, and build the rest
+    meanwhile.
+  - **your own, unreviewed rule:** revise it, record why, and put a
+    `decision` on the passage so the user sees it.
+- **A finished task list shrinks to a record.** Once its tasks are all
+  ticked, move any reason worth keeping into the spec, and shrink the
+  list to a few lines on what was built, with the date and the commit or
+  PR once there is one. The next change starts a new list. When and how
+  to commit is the project's rule, not this skill's.
+
+If `folio_add_notes` isn't available (an older Folio MCP server), ask your
+questions in the conversation instead, each with the passage it's about.

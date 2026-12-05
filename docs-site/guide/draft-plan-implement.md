@@ -11,6 +11,14 @@ to the text it's about, and you start each step.
 /folio:implement  ──► the code, ticking each task ──► implemented
 ```
 
+This is the way to work when a wrong start would be expensive: a format
+that's stored or shared, an interface a team agrees on, a migration, a
+change others build on. The agent picks it for such a change on its own,
+and says so; ask for documents (`/folio:draft`, "write a spec"), or to
+agree on them before code, and it works this way for any change. For new
+work, UI and most other changes, it builds first and writes the specs as
+it goes: see [Build first](./build-first#which-way).
+
 You need the desktop app and Folio's plugin in Claude Code (see
 [Connect the agent](./review-loop#connect-the-agent)). Each step ends in a
 [review loop](./review-loop#review-in-a-loop): the agent waits for your
@@ -57,6 +65,9 @@ works through the tasks in order. See
 - **It ticks each task as soon as it's done**, before the next one, so
   the count beside the plan's status (**3 of 8 tasks**) moves as it
   works.
+- **A finished plan shrinks.** With the last tick, the task list becomes
+  a few lines on what was built, with the date and the commit or pull
+  request once there is one. The next change gets a new list.
 - **Its questions** go on the task, or on the spec passage they're about.
   It goes on with the tasks that don't depend on them.
 

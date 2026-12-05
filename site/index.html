@@ -261,35 +261,34 @@
 
     <section class="formats">
       <div class="wrap">
-        <h2>Prototype from the spec</h2>
+        <h2>Build first, with the specs written as you go</h2>
         <p class="formats-intro">
-          For a small project or a proof of concept, the whole cycle can run
-          through the documents, as in the video above: you change the code by
-          changing the spec. Claude Code does the work, in Folio's agent panel,
-          with Folio's plugin.
+          Ask Claude Code for a change, in Folio's agent panel, with Folio's
+          plugin. It builds it and writes the specs and ADRs at the same time,
+          so the next session knows each decision and why it was made.
         </p>
         <dl class="format-list">
           <div>
-            <dt>1. Draft</dt>
-            <dd><code>/folio:draft</code> writes the spec and ADRs, and puts every open decision on its passage.</dd>
+            <dt>1. Build</dt>
+            <dd><code>/folio:build</code> builds the change and records each decision in the spec or an ADR: the rule, why, and what it was chosen over.</dd>
           </div>
           <div>
-            <dt>2. Decide</dt>
-            <dd>Pick options, answer questions and accept the documents. Send, and the agent records each answer.</dd>
+            <dt>2. Review</dt>
+            <dd>Try the result and read the documents. The agent asks only what blocks it, and puts the choices it built on their passages for you to change with a click.</dd>
           </div>
           <div>
-            <dt>3. Plan and implement</dt>
-            <dd><code>/folio:plan</code> turns the accepted spec into task lists. <code>/folio:implement</code> works through them and ticks each task as it's done. Its questions come back on the plan or the spec, with the code they're about.</dd>
+            <dt>3. Change it with a note</dt>
+            <dd>What you'd change goes on the spec as a note. The next round changes the code and the spec together.</dd>
           </div>
           <div>
-            <dt>4. Try it, and revise the spec</dt>
-            <dd>Run it in the agent panel. What you'd change goes on the spec as a note, and the next round builds it.</dd>
+            <dt>4. Or agree first</dt>
+            <dd>When a wrong start would be expensive, <code>/folio:draft</code> writes the specs for you to accept, then <code>/folio:plan</code> and <code>/folio:implement</code> build them.</dd>
           </div>
         </dl>
         <p class="formats-intro">
           Folio shows the decisions, not the diffs: code review stays in your
           editor or the pull request.
-          <a href="docs/guide/prototype">How it works</a>
+          <a href="docs/guide/build-first">How it works</a>
         </p>
       </div>
     </section>

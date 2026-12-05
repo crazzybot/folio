@@ -18,7 +18,8 @@ What to implement: $ARGUMENTS
    plan, and the specs and ADRs it builds on. A plan can be a `## Plan`
    section at the end of a spec, its own document, or a framework's tasks
    file (spec-kit's or OpenSpec's `tasks.md`): tick the tasks where they
-   are.
+   are. When the user asks you to build a spec that has no plan, build it
+   as `/folio:build` does, rather than writing a plan first.
 2. Work through the tasks in the plan's order, and tick each one as you
    go: the user follows the count in Folio as the plan changes.
    - Tick a task (`- [ ]` to `- [x]`) right after it's done, before you
@@ -32,6 +33,14 @@ What to implement: $ARGUMENTS
      `implemented`. Do it yourself, without asking. Never change an ADR's
      status: it stays `accepted`. Keep the project's own status words, and
      add no status where a document has none.
+   - With the last tick, shrink the task list to a record: the ticked
+     steps tell a later session nothing the code and the specs don't.
+     Move any reason worth keeping into the spec, and leave a few lines
+     on what was built, with the date and the commit or PR once there is
+     one (when to commit is the project's rule). The next change starts
+     a new list rather than adding steps to this one. Leave a
+     framework's tasks file (spec-kit, OpenSpec) as its framework keeps
+     it.
 3. Put each question that comes up on the passage it's about with
    `folio_add_notes`, as `/folio:draft` does: on the task in the plan, or
    on the requirement or decision it concerns in the spec or an ADR.
