@@ -8,6 +8,11 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Changed
+
+- The **Only me** lock on a note is now called **Not for the agent**, which
+  says what it does: the note is never sent to the agent.
+
 ## [0.16.0] — 2026-12-04
 
 ### Added

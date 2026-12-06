@@ -37,7 +37,7 @@ you read your way in, without an agent and without changing a file.
 
 - **Bookmark** the documents you'll come back to (`⌘D` / `Ctrl+D`).
 - **Note your questions** on the passages they're about, and keep them
-  with **Only me** if they're for you alone. Every note is in the
+  from the agent with **Not for the agent**. Every note is in the
   [Marks view](./marking-up#the-marks-view).
 - **See what changes.** Once you've read a document, Folio marks it when it
   changes, and names the sections that changed. See

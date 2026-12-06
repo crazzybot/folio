@@ -1,4 +1,4 @@
-/** Only me's lock: closed and filled when the note is kept to the user. */
+/** The Not for the agent lock: closed and filled when the note is kept from the agent. */
 export default function LockIcon({ locked }: { locked: boolean }): React.ReactElement {
   return (
     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

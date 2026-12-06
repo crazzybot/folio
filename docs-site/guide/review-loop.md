@@ -345,7 +345,7 @@ The copied text is Markdown. Each note has the document's file path and line
 (`/path/to/spec.md:42`), its section, the quoted passage and your note,
 followed by its replies so far, yours and the agent's. A message from the
 **Message** box comes first, as "Message from the user: …".
-Highlights without a note, and notes marked **Only me**, are never sent.
+Highlights without a note, and notes marked **Not for the agent**, are never sent.
 
 `⇧⌘C` / `Ctrl+Shift+C` copies the unsent notes without opening the dialog.
 **Settings → Review notes** changes the instructions at the top of the text,
