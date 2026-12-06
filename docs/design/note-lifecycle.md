@@ -45,7 +45,9 @@ not stored: a sent note whose latest reply is the agent's.
 | **Addressed** | The agent says it changed the document for it | The user |
 | **Resolved** | The user closed it | Nobody |
 
-A private note (**Only me**) keeps its state, but it isn't shown or used.
+A locked note (`private: true`) leaves the loop but keeps its state, so
+unlocking puts it back where it was ([sending-notes.md](sending-notes.md)
+§1).
 
 ## 2. Actions
 

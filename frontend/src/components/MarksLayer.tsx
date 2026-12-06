@@ -1961,9 +1961,9 @@ function LoopRow({
         // Unlocking goes back to the default (feedback with a note); a bare highlight sent to the agent goes back to private
         onClick={() => onSetLoop({ private: locked || bare ? null : true })}
         aria-pressed={locked}
-        title={locked ? "Only you see this note: click to send it with the others" : "Keep this note to yourself: it's never sent"}
+        title={locked ? "Not sent to the agent: click to send it with the others" : "Keep this note from the agent: it's never sent"}
       >
-        <LockIcon locked={locked} /> Only me
+        <LockIcon locked={locked} /> Not for the agent
       </button>
     </div>
   );

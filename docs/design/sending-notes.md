@@ -28,7 +28,7 @@ preview becomes a list to pick from, in place of raw Markdown.
 | How Folio knows a note was sent | The user says so: **Don't send these notes again** in the Send dialog (on by default, remembered) |
 | What "sent" means | A state between open and addressed: the agent has it, no answer yet. Not "addressed", which is the agent's claim that it's done |
 | Undoing a send | **Undo** in the toast after copying, **Mark not sent** on a note |
-| Which marks are private | Highlights without a note, and notes the user locked (**Only me**). A note written on a bare highlight is feedback unless it's locked |
+| Which marks are private | Highlights without a note, and notes the user locked (**Not for the agent**). A note written on a bare highlight is feedback unless it's locked |
 | What private means | Never copied, no state, never counted as waiting for anyone |
 | Choosing intent | Never at creation. Making a mark works as before; intent is set by the lock or at sending |
 | The Send dialog | A list of marks like the Marks view, with checkboxes; the exact Markdown in a **Text** tab |
@@ -65,7 +65,7 @@ record, [marks.md](marks.md) §2; see As built):
   the highlight has no note, feedback if it has one. So:
   - a bare highlight is private;
   - writing a note on it makes it feedback, unless it's locked;
-  - **Only me** (the lock) sets `private: true`; unlocking removes it;
+  - **Not for the agent** (the lock) sets `private: true`; unlocking removes it;
   - **Send to agent** on a bare highlight sets `private: false`: it's sent
     as `(no comment)`, as [review-notes.md](review-notes.md) §1 did for
     every bare highlight.
@@ -137,7 +137,7 @@ longer the way to choose.
 │ ◩ Setup guide                           docs/guides · 1 of 2     │
 │   ☑ ▌"Run the installer as admin…"                               │
 │        ✎ Check this on Windows                                   │
-│   ☐ ▌"Proxy settings are read from…"              🔒 Only me      │
+│   ☐ ▌"Proxy settings are read from…"     🔒 Not for the agent    │
 │        ✎ ask Dana about this                                      │
 │                                                                  │
 │ ▸ Sent before (2) · not included                                 │
@@ -159,7 +159,7 @@ longer the way to choose.
   or unticks all its notes and shows a partial state.
 - **Unticking means "not this time"**: the note stays open and is ticked
   again next time.
-- **🔒 Only me** on a row (on hover or focus) makes the note private: it
+- **🔒 Not for the agent** on a row (on hover or focus) makes the note private: it
   leaves the list, the counts update, and the toast has **Undo**.
 - **Sent before (n)**: sent notes with no answer yet, collapsed and
   unticked. Expand it to send one again, say when the agent skipped it.
