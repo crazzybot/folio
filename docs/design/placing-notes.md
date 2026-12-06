@@ -70,7 +70,7 @@ path is left, the note is "Not found".
 - **Popover**: opens beside the heading, as a highlight's does, with a line
   above the thread: "The passage isn't in the text any more" and the old
   quote struck through. Otherwise it's the usual popover: thread, replies,
-  Resolve, Only me.
+  Resolve, Not for the agent.
 - **Not counted as not found**: the header's "N notes not found", the strip
   above the document and the Send dialog's count leave these notes out.
   The Marks view and hover card say "Passage not found · on *Heading*".

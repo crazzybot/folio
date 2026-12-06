@@ -67,7 +67,7 @@ export interface Marks {
   remove(docId: string, highlightId: string): Promise<void>;
   /**
    * A highlight's place in the review loop (docs/design/sending-notes.md):
-   * its state, and `private` (true: Only me, false: sent without a note,
+   * its state, and `private` (true: Not for the agent, false: sent without a note,
    * null: the default).
    */
   setLoop(docId: string, highlightId: string, changes: { state?: NoteState; private?: boolean | null }): Promise<void>;

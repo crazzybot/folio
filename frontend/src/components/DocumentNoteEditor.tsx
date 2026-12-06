@@ -95,7 +95,7 @@ export default function DocumentNoteEditor({
   const [text, setText] = useState(note?.text ?? "");
   // Replied to: the comment is part of the conversation, and stays as it was answered
   const answered = (note?.replies?.length ?? 0) > 0;
-  // Only me: the comment stays out of the loop; a status change is still sent
+  // Not for the agent: the comment stays out of the loop; a status change is still sent
   const [locked, setLocked] = useState(note?.private === true);
   // Writing a reply: its box has its own buttons, so the note's step aside
   const [replying, setReplying] = useState(false);
@@ -137,7 +137,7 @@ export default function DocumentNoteEditor({
   };
   // Not for a private note, which is never sent, or before there's a note
   const canSend = sendTo !== null && onSaveAndSend !== undefined && note?.private !== true;
-  // Save waits for a change: a status, the comment or Only me
+  // Save waits for a change: a status, the comment or Not for the agent
   const changed = dirty();
   // Send also sends a saved note that hasn't gone yet, or a status change still to make
   const unsent = changed || documentNoteUnsent(currentStatus, note);
@@ -419,9 +419,9 @@ export default function DocumentNoteEditor({
           className={`${styles.lock} ${locked ? styles.lockOn : ""}`}
           onClick={() => setLocked(!locked)}
           aria-pressed={locked}
-          title={locked ? "Only you see the comment: click to send it with the others" : "Keep the comment to yourself: it's never sent; a status change still is"}
+          title={locked ? "The comment isn't sent to the agent: click to send it with the others" : "Keep the comment from the agent: it's never sent; a status change still is"}
         >
-          <LockIcon locked={locked} /> Only me
+          <LockIcon locked={locked} /> Not for the agent
         </button>
       </div>
     </div>,

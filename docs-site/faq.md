@@ -51,7 +51,7 @@ computer. To share a review, send your notes as text:
 
 The text is Markdown. Each note comes with its quoted passage, section, file
 path and line, so it still makes sense to someone who isn't using Folio.
-Notes marked **Only me** and highlights without a note are left out. See
+Notes marked **Not for the agent** and highlights without a note are left out. See
 [Reviewing specs with a coding agent](./guide/review-loop).
 
 The marks files in `~/.folio/marks` are JSON, one per document, but they're
