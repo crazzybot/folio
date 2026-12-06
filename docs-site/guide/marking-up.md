@@ -11,7 +11,8 @@ follow the text when a document is edited.
    **Add note** to highlight it and write a note.
 3. Click a highlight later to change its colour, edit its note or remove it.
    **×** at the top right of its popover, `Esc` or a click elsewhere closes
-   it; a note you're writing is kept.
+   it; a note or reply you're writing is kept. `Esc` while you write closes
+   only the box you write in, and keeps what you wrote too.
 
 While a highlight's popover is open, its passage is underlined in the accent
 colour. If the popover covers text you want to read, drag it by its top row
@@ -88,7 +89,9 @@ The bottom row of a note's popover says where the note is, with its icon:
 your note or your latest reply instead.
 
 **Not for the agent**, the lock at the right of that row, keeps a note
-out of the review: it's never sent to the agent and has no state. A highlight without a note is yours too,
+out of the review: it's never sent to the agent and has no state. The lock
+is also under a note while you write it, so a new note can stay yours from
+the start. A highlight without a note is yours too,
 unless you click **Send to agent** in its popover. [Reviewing specs with a coding agent](./review-loop)
 explains the rounds.
 
@@ -99,7 +102,7 @@ bookmark, opens a note on the
 document as a whole: an overall comment and a status to ask for, such as
 `accepted` or `rejected`. It works as a highlight's note: the same bottom
 row with **Not for the agent**, and replies under it. **Save** waits until you change
-something. With **Not for the agent** on, the comment is never sent, but a status you
+something; `Esc`, **×** or a click elsewhere also saves what you changed. With **Not for the agent** on, the comment is never sent, but a status you
 ask for still is. Changing the comment or the status makes the note **Not
 sent** again. In the **Status** list, the document's own status is marked
 **(current)**: pick it to leave the status as it is. Until the document has

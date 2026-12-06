@@ -1043,8 +1043,11 @@ export default function MarksLayer({
   // Replied to, or the agent's own: the note is part of the conversation, and stays as it was written
   const answered = (current?.replies?.length ?? 0) > 0 || current?.author?.kind === "agent";
 
-  /** Done with the open thread: a note being written is kept, a new thread left with nothing written is taken away. */
+  // Keeps the answer to a decision being written: set once it's known, below
+  const keepPickRef = useRef<() => void>(() => {});
+  /** Done with the open thread: a note or answer being written is kept, a new thread left with nothing written is taken away. */
   const leaveThread = useCallback(() => {
+    keepPickRef.current();
     if (current !== undefined) {
       if (freshThread.current === current.id && (draft ?? "").trim() === "" && current.note === null) onRemove(current.id);
       else if (draft !== null && draft.trim() !== (current.note ?? "")) onSetNote(current.id, draft.trim() === "" ? null : draft);
@@ -1151,20 +1154,26 @@ export default function MarksLayer({
     setPick({ id: current.id, choice, comment });
     setReplying(true);
   };
+  /** Save the answer being written, not sent: however its box closes, it's kept. */
+  const keepPick = () => {
+    if (picking === null || current === undefined || !pickReady) return;
+    if (mine === null) onReply(current.id, answerText, picking.choice ?? undefined);
+    else onEditReply(current.id, mine.id, answerText, picking.choice);
+  };
+  useEffect(() => {
+    keepPickRef.current = keepPick;
+  });
   const savePick = (send: boolean) => {
     if (picking === null || current === undefined || !(send ? pickSendable : pickReady)) return;
-    const { choice } = picking;
-    if (send) {
-      if (!canSendPick) return;
-      if (pickReady) onReplyAndSend(current.id, { text: answerText, replyId: mine?.id ?? null, choice });
-      else sendSaved();
-      sentFrom.current = current.id;
-    } else if (mine === null) onReply(current.id, answerText, choice ?? undefined);
-    else onEditReply(current.id, mine.id, answerText, choice);
+    // Saved for the next round: done with the note, and closing keeps it
+    if (!send) return closePopover();
+    if (!canSendPick) return;
+    if (pickReady) onReplyAndSend(current.id, { text: answerText, replyId: mine?.id ?? null, choice: picking.choice });
+    else sendSaved();
+    sentFrom.current = current.id;
+    // Sent, it stays open for the answer
     setPick(null);
     setReplying(false);
-    // Saved for the next round: done with the note. Sent, it stays open for the answer
-    if (!send) closePopover();
   };
   // The agent it went to, until it answers
   const progress = current === undefined ? null : agentProgress(current, rounds, current.id, sendTo);
@@ -1669,10 +1678,14 @@ export default function MarksLayer({
                     e.preventDefault();
                     closePopover();
                   } else if (e.key === "Escape") {
-                    // Cancel the edit, keep the popover; a new thread with nothing in it goes
+                    // Close the editor, keep the popover. What was written is kept, as
+                    // when the popover closes; a new thread with nothing in it goes
                     e.stopPropagation();
-                    if (freshThread.current === current.id && current.note === null) closePopover();
-                    else setDraft(null);
+                    if (freshThread.current === current.id && current.note === null && draft.trim() === "") closePopover();
+                    else {
+                      if (noteChanged) onSetNote(current.id, draft.trim() === "" ? null : draft);
+                      setDraft(null);
+                    }
                   }
                 }}
                 aria-label="Note"
@@ -1682,7 +1695,7 @@ export default function MarksLayer({
               />
               <div className={styles.noteActions}>
                 <span className={styles.noteHint}>
-                  {canSend ? `${SEND_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`} · Esc to cancel
+                  {canSend ? `${SEND_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`}
                 </span>
                 {/* With an agent in the loop, Send is the main action: Save keeps the note for the next round, and closes */}
                 <button
@@ -1705,6 +1718,23 @@ export default function MarksLayer({
                     Send
                   </button>
                 )}
+              </div>
+              {/* Kept from the agent while it's written, a new note included: once saved it's never sent */}
+              <div className={styles.loopRow}>
+                <span className={styles.loopStatus} />
+                <button
+                  type="button"
+                  className={`${styles.lock} ${current.private === true ? styles.lockOn : ""}`}
+                  onClick={() => {
+                    onSetLoop(current.id, { private: current.private === true ? null : true });
+                    // Back to the note, where Escape and the shortcuts work
+                    popoverRef.current?.querySelector("textarea")?.focus();
+                  }}
+                  aria-pressed={current.private === true}
+                  title={current.private === true ? "Not sent to the agent: click to send it with the others" : "Keep this note from the agent: it's never sent"}
+                >
+                  <LockIcon locked={current.private === true} /> Not for the agent
+                </button>
               </div>
             </div>
           )}
@@ -1781,8 +1811,9 @@ export default function MarksLayer({
                     e.preventDefault();
                     savePick(false);
                   } else if (e.key === "Escape") {
-                    // Cancel the pick, keep the popover
+                    // Close the answer's box, keep the popover and what was written
                     e.stopPropagation();
+                    keepPick();
                     setPick(null);
                     setReplying(false);
                   }
@@ -1796,7 +1827,7 @@ export default function MarksLayer({
               />
               <div className={styles.noteActions}>
                 <span className={styles.noteHint}>
-                  {canSendPick ? `${SEND_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`} · Esc to cancel
+                  {canSendPick ? `${SEND_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`}
                 </span>
                 {/* With an agent in the loop, Send is the main action: Save keeps the choice for the next round */}
                 <button

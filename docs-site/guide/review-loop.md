@@ -278,7 +278,8 @@ questions on the spec as notes".
   or both: pick an option and add a comment. Click the picked option again
   to take it back. **Save** (`⌘↩` / `Ctrl+Enter`) keeps your answer for
   your next notes and closes the note; with the agent Live, **Send**
-  (`⇧⌘↩` / `Ctrl+Shift+Enter`) sends it at once. **Esc** cancels. Your answer shows
+  (`⇧⌘↩` / `Ctrl+Shift+Enter`) sends it at once. `Esc` closes the box and
+  keeps your answer. Your answer shows
   in the conversation as your reply, the option you picked first. Once the
   agent answers, the options go: the note is a conversation like any other.
 - **Choices in a reply.** On any note, the agent can answer with a

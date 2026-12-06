@@ -82,6 +82,13 @@ export default function NoteThread({
   const [draft, setDraft] = useState<{ text: string; replyId: string | null } | null>(() =>
     startEditing && last !== undefined && editable !== null ? { text: last.text, replyId: last.id } : null,
   );
+  // The draft as of now, for keeping it as the thread closes: state would
+  // still hold one just saved when the save also closes the thread
+  const draftRef = useRef(draft);
+  const edit = (next: { text: string; replyId: string | null } | null) => {
+    draftRef.current = next;
+    setDraft(next);
+  };
   // Opened editing, the field is focused by the popover once it's placed:
   // autoFocus would scroll the view to it first. Editors opened later focus themselves
   const [autoFocus, setAutoFocus] = useState(draft === null);
@@ -108,22 +115,29 @@ export default function NoteThread({
     (draft.replyId !== null && draft.text.trim() === replies.find((r) => r.id === draft.replyId)?.text);
 
   const write = (next: { text: string; replyId: string | null } | null) => {
-    setDraft(next);
+    edit(next);
     setAutoFocus(true);
     onWritingChange?.(next !== null);
   };
+  /** Save the reply being written, or the edit of the latest: false when there's nothing to save. */
+  const keep = (): boolean => {
+    const writing = draftRef.current;
+    const text = writing?.text.trim() ?? "";
+    if (writing === null || text === "") return false;
+    if (writing.replyId === null) onReply(text);
+    else if (text !== replies.find((r) => r.id === writing.replyId)?.text) onEditReply(writing.replyId, text);
+    else return false;
+    return true;
+  };
+  // Closed while a reply is written (the popover or the note closes, another
+  // thread opens): what was written is kept, never thrown away
+  const keepRef = useRef(keep);
+  useEffect(() => {
+    keepRef.current = keep;
+  });
+  useEffect(() => () => void keepRef.current(), []);
   const send = () => {
-    const text = draft?.text.trim() ?? "";
-    let saved = false;
-    if (draft !== null && text !== "") {
-      if (draft.replyId === null) {
-        onReply(text);
-        saved = true;
-      } else if (text !== replies.find((r) => r.id === draft.replyId)?.text) {
-        onEditReply(draft.replyId, text);
-        saved = true;
-      }
-    }
+    const saved = keep();
     write(null);
     // Saved for the next round: nothing to wait for here. Send keeps the panel open for the answer
     if (saved) onSaved?.();
@@ -142,29 +156,32 @@ export default function NoteThread({
     write(null);
   };
 
+  const onFieldKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Its own keys: not the note editor's around it (⌘↩ saves and closes that)
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && canSend) {
+      e.preventDefault();
+      e.stopPropagation();
+      saveAndSend();
+    } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      e.stopPropagation();
+      send();
+    } else if (e.key === "Escape") {
+      // Close the reply box, keep the popover and what was written
+      e.stopPropagation();
+      keep();
+      write(null);
+    }
+  };
+
   const editor = (editing: boolean) =>
     draft === null ? null : (
       <div className={styles.editor}>
         <textarea
           className={styles.field}
           value={draft.text}
-          onChange={(e) => setDraft({ ...draft, text: e.target.value })}
-          onKeyDown={(e) => {
-            // Its own keys: not the note editor's around it (⌘↩ saves and closes that)
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && canSend) {
-              e.preventDefault();
-              e.stopPropagation();
-              saveAndSend();
-            } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              e.stopPropagation();
-              send();
-            } else if (e.key === "Escape") {
-              // Cancel the reply, keep the popover
-              e.stopPropagation();
-              write(null);
-            }
-          }}
+          onChange={(e) => edit({ ...draft, text: e.target.value })}
+          onKeyDown={onFieldKeyDown}
           onFocus={(e) => {
             // Editing: the cursor at the end of the reply
             const end = e.currentTarget.value.length;
@@ -178,7 +195,7 @@ export default function NoteThread({
         />
         <div className={styles.actions}>
           <span className={styles.hint}>
-            {canSend ? `${SEND_NOW_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`} · Esc to cancel
+            {canSend ? `${SEND_NOW_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`}
           </span>
           {/* With an agent in the loop, sending is what the box is for: Save keeps it for the next round */}
           <button
