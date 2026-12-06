@@ -13,6 +13,15 @@ turns them into the next release's section.
 - The **Only me** lock on a note is now called **Not for the agent**, which
   says what it does: the note is never sent to the agent.
 
+### Fixed
+
+- **Not for the agent** shows while you write a new note, so it can be
+  kept from the agent before it's saved.
+- `Esc` no longer throws away a note or reply you're writing: it keeps it,
+  as **×** and a click elsewhere do. Closing the note while you write a
+  reply, or an answer to the agent's choice, keeps that too. The same goes
+  for the note on a document.
+
 ## [0.16.0] — 2026-12-04
 
 ### Added

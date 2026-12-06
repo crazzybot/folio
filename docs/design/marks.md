@@ -243,7 +243,11 @@ It's removed by its id.
   editor) and **Copy**.
 - **Click a highlight** → popover: 4 colour swatches, Add / Edit note,
   Remove, and the note below (click it to edit). The editor saves with
-  `⌘↩` / `Ctrl+Enter`, Save, or by clicking away; Escape cancels the edit.
+  `⌘↩` / `Ctrl+Enter`, Save, by clicking away, or with Escape, which closes
+  only the editor: what was written is never thrown away. Replies and
+  answers to a decision are kept the same way, however their box closes. The **Not for the
+  agent** lock sits under the editor, so a new note can be kept from the
+  agent before it's saved.
 - Highlights with a note show a note icon in the right margin, level with
   the highlight's last line (not after the text, which it would cover);
   hovering shows the note, clicking opens the popover.

@@ -61,9 +61,9 @@ interface DocumentNoteEditorProps {
 
 /**
  * The note on the document as a whole (document-notes.md): a status to ask
- * for and a comment. As the highlight note editor: ⌘↩ / Ctrl+Enter saves,
- * Esc cancels, clicking elsewhere or Close saves what changed. Send stays
- * open, for the agent's answer.
+ * for and a comment. As the highlight note editor: ⌘↩ / Ctrl+Enter, Esc,
+ * clicking elsewhere or Close all save what changed. Send stays open, for
+ * the agent's answer.
  */
 export default function DocumentNoteEditor({
   anchor,
@@ -195,9 +195,10 @@ export default function DocumentNoteEditor({
           e.preventDefault();
           save();
         } else if (e.key === "Escape") {
+          // Closing keeps what was written, however it's closed
           e.preventDefault();
           e.stopPropagation();
-          onClose();
+          save();
         }
       }}
     >
@@ -329,7 +330,7 @@ export default function DocumentNoteEditor({
           there's a change to save or a note to send; not under an answered thread */}
       {!replying && (!answered || changed || (canSend && unsent)) && (
         <div className={styles.actions}>
-          <span className={styles.hint}>{canSend ? `${SEND_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`} · Esc to cancel</span>
+          <span className={styles.hint}>{canSend ? `${SEND_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`}</span>
           {/* With an agent in the loop, Send is the main action: Save keeps the note for the next round, and closes */}
           <button
             type="button"

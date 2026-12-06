@@ -160,7 +160,7 @@ Overall: Fine once the rotation question below is answered.
     (and keeps a request the document has since reached). A document with
     no status has "No change" first instead;
   - **Comment**: a text area, as the highlight note editor (⌘↩ / Ctrl+Enter
-    saves, Esc cancels);
+    and Esc save);
   - Save, and Remove when there's a note. Clicking elsewhere saves what
     changed, as a highlight's note does; pressing the toolbar button again
     does the same.
