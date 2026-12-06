@@ -1034,7 +1034,7 @@ function AppInner(): React.ReactElement {
     });
   }, [openScope, canCopyReview, groupsFor, formatPicks, recordSent, markSent, setStatusMessage]);
 
-  /** Only me, from the Send dialog: the note leaves it. */
+  /** Not for the agent, from the Send dialog: the note leaves it. */
   const { setLoop: setNoteLoop, setDocumentNoteLoop } = marks;
   const makePrivate = useCallback(
     (item: SendItem) => {

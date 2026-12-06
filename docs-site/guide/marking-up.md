@@ -87,8 +87,8 @@ The bottom row of a note's popover says where the note is, with its icon:
 **Reply** shows only when the agent spoke last. Until it answers, you edit
 your note or your latest reply instead.
 
-**Only me**, the lock at the right of that row, keeps a note to yourself:
-it's never sent and has no state. A highlight without a note is yours too,
+**Not for the agent**, the lock at the right of that row, keeps a note
+out of the review: it's never sent to the agent and has no state. A highlight without a note is yours too,
 unless you click **Send to agent** in its popover. [Reviewing specs with a coding agent](./review-loop)
 explains the rounds.
 
@@ -98,8 +98,8 @@ The note button in the document bar (a page with a speech bubble), beside the
 bookmark, opens a note on the
 document as a whole: an overall comment and a status to ask for, such as
 `accepted` or `rejected`. It works as a highlight's note: the same bottom
-row with **Only me**, and replies under it. **Save** waits until you change
-something. With **Only me** on, the comment is never sent, but a status you
+row with **Not for the agent**, and replies under it. **Save** waits until you change
+something. With **Not for the agent** on, the comment is never sent, but a status you
 ask for still is. Changing the comment or the status makes the note **Not
 sent** again. In the **Status** list, the document's own status is marked
 **(current)**: pick it to leave the status as it is. Until the document has

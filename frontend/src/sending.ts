@@ -3,7 +3,7 @@
  * loop, and what the Send dialog lists and ticks (docs/design/sending-notes.md).
  *
  * A highlight without a note is private, one with a note is feedback,
- * unless the user chose otherwise (`private`: Only me, or Send to agent).
+ * unless the user chose otherwise (`private`: Not for the agent, or Send to agent).
  * Feedback is open until sent; the agent may then say it's addressed, and
  * the user resolves it, or answer it, and the user replies or resolves it. Private marks have no part in any of it.
  */

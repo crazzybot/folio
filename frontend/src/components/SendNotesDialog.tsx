@@ -61,7 +61,7 @@ interface SendNotesDialogProps {
   onClose: () => void;
   /** Go to a note (the dialog closes); null: the note on the document as a whole. */
   onOpenNote: (docId: string, highlightId: string | null) => void;
-  /** Only me: the note leaves the list. */
+  /** Not for the agent: the note leaves the list. */
   onMakePrivate: (item: SendItem) => void;
   /** Show the counted, unlisted notes in the Marks view. */
   onShowPrivate: () => void;
@@ -574,9 +574,9 @@ function ItemRow({
             type="button"
             className={styles.rowBtn}
             onClick={onMakePrivate}
-            title={h === null ? "Keep the comment to yourself (a status change is still sent) · P" : "Keep this note to yourself: it's never sent · P"}
+            title={h === null ? "Keep the comment from the agent (a status change is still sent) · P" : "Keep this note from the agent: it's never sent · P"}
           >
-            Only me
+            Not for the agent
           </button>
         )}
         <button type="button" className={styles.rowBtn} onClick={onOpen} aria-label="Go to the note" title="Go to the note">

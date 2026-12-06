@@ -270,7 +270,7 @@
   color: var(--color-text-subtle);
 }
 
-/* Only me and Go to: on hover or focus */
+/* Not for the agent and Go to: on hover or focus */
 .rowActions {
   flex-shrink: 0;
   display: flex;

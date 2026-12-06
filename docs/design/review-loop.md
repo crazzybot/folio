@@ -160,7 +160,7 @@ work the same way:
 
 - Both end with a row: the note's state with its icon (**Not sent**,
   **Sent**, **Addressed**, **Resolved**) and what can be done about it, and
-  the **Only me** lock on the right. The document note's lock is saved with
+  the **Not for the agent** lock on the right. The document note's lock is saved with
   the note, so it's part of what **Save** saves.
 - The document note's dialog is 420 px wide, as a highlight's popover with
   a note.
