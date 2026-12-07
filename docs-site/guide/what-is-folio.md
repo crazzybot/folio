@@ -20,9 +20,6 @@ them:
 - **Developers new to a project.** Read what was decided and why before you
   change the code. See [Getting to know a project's docs](./new-to-a-project).
 
-Folio also reads Obsidian vaults: wiki links, embeds and front matter work
-as they do in Obsidian.
-
 ## Two ways to use it
 
 - **Review documents.** Read specs, ADRs and research, mark them up, and

@@ -20,7 +20,7 @@ Linux.
 
 1. Choose **File → Open Folder…** (`⌘O` / `Ctrl+O`).
 2. Pick the folder that holds your documents: a project's `docs/` folder,
-   the whole repository, or an Obsidian vault.
+   or the whole repository.
 3. Folio lists every Markdown file in it, sub-folders included, and opens
    its `README.md` if it has one (else the first document in the list).
 

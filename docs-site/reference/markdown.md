@@ -21,7 +21,7 @@ To see all of it, click **Properties** at the end of the line above the
 document (see [Reading](../guide/reading.md#front-matter)). TOML front matter
 (`+++`) is shown as written there too.
 
-## Obsidian links and embeds
+## Wiki links and embeds
 
 - `[[Note]]`, `[[Note|alias]]`, `[[Note#Heading]]` and `[[#Heading]]` links,
   resolved by file name anywhere in the workspace, nearest first.

@@ -34,11 +34,6 @@ without a connection. Folio only goes online for two things:
 Links to websites open in your browser. Folio has no account, and sends no
 analytics or usage data.
 
-## Can I use it with an Obsidian vault?
-
-Yes. Open the vault folder. Wiki links, image embeds and front matter work
-as they do in Obsidian. See [Markdown support](./reference/markdown).
-
 ## Can I share my marks with someone else?
 
 Not directly. Folio has no sync or shared workspace: your marks stay on your
