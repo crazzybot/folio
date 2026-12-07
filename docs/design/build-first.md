@@ -61,7 +61,7 @@ Three lessons:
 | Which documents | The agent decides, unless the user names them: a spec per area whose rules a later change could break, an ADR for a choice that's expensive to reverse. A small change revises the passages it touches and adds no document |
 | What a decision records | The rule, why, and what it was chosen over. Not a description of the code |
 | Notes | A `question` only for what blocks the agent. A `decision` for a choice the user would likely want to change, already built, with the built option first. At most five a round. Everything else goes in the document's text, except the agent's confirmation of the user's answer or chosen option, which stays in its reply to the note |
-| Rules already written | A change that would break a rule a spec or ADR states asks first, on that passage, when the user made the rule. The agent may revise its own unreviewed rules, with a `decision` note |
+| Rules already written | A change that would break a rule a spec or ADR states asks first, on that passage, when the user made the rule. The agent may revise its own unreviewed rules, recording why; a `decision` note only when the user would likely want to change it |
 | Statuses | Specs go `in-progress` while built, `implemented` when built. ADRs the agent wrote are `proposed` until the user accepts them |
 | Finished plans | Shrink to a few lines on what was built, with the date and the commit or PR. The next change gets a new task list |
 | Notes in review | When a note asks for a change to what a document describes, the agent changes the code too, in the same step |
@@ -135,10 +135,13 @@ the agent chooses by risk, not by how the request is worded:
    user wait for the whole build before reviewing anything (changed in
    review).
 4. **Build, and keep the documents in step.** Each new decision goes in
-   the document as it's made. When the description the user gave, or a
-   decision already written, doesn't work as built, the agent changes it
-   and says so in the document: what was tried, what went wrong, what
-   replaced it. Check the work as the project does: its tests and
+   the document as it's made. When a decision already written, or the
+   description the user gave, doesn't work as built, or a better one
+   turns up while building, the agent changes the document: what was
+   tried, what went wrong or what was better, and what replaced it. It
+   fixes the other passages and links that refer to it. A `proposed`
+   ADR is edited in place; an accepted one is superseded by a new ADR.
+   Check the work as the project does: its tests and
    checks, and a look at the result when it's visual. Notes (§3), few
    of them.
 5. **Statuses.** A spec being built is `in-progress`, and `implemented`
@@ -195,8 +198,9 @@ A new session knows only what's written. So:
   - **the user's rule:** don't change it. Find a way that keeps it, or
     put a `decision` on the passage, with keeping the rule among the
     options, and build the rest meanwhile.
-  - **the agent's own, unreviewed rule:** revise it, record why, and put
-    a `decision` on the passage so the user sees it.
+  - **the agent's own, unreviewed rule:** revise it and record why. Put
+    a `decision` on the passage only when the user would likely want to
+    change it (within the five a round).
 
   This is `/folio:implement`'s rule 5, made stricter by who decided.
 - **A finished plan shrinks to a record.** Once its tasks are all
