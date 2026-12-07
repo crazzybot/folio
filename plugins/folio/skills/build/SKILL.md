@@ -53,10 +53,13 @@ any part like that on its passage as a `question` before building it.
    meanwhile come in when you wait for the review (step 6).
 4. **Build, and keep the documents in step.** Build on the decisions
    you wrote. Each new decision goes in the document as it's made. When
-   the description the user gave, or a decision you wrote, doesn't work
-   as built, change it and say so in the document: what was tried, what
-   went wrong, what replaced it. Check the work as the project does: its
-   tests and checks, and a look at the result when it's visual.
+   a decision you wrote, or the description the user gave, doesn't work
+   as built, or a better one turns up while building, change the
+   document: what was tried, what went wrong or what was better, and
+   what replaced it. Fix the other passages and links that refer to it.
+   A `proposed` ADR is edited in place; an accepted one is superseded
+   by a new ADR. Check the work as the project does: its tests and
+   checks, and a look at the result when it's visual.
 5. **Statuses.** A spec being built is `in-progress`, and `implemented`
    when its part is built. An ADR you wrote is `proposed`: the decision
    is taken and built on, but the user hasn't accepted it. Keep the
@@ -114,8 +117,9 @@ A new session knows only what's written. So:
     don't change it. Find a way that keeps it, or put a `decision` on the
     passage, with keeping the rule among the options, and build the rest
     meanwhile.
-  - **your own, unreviewed rule:** revise it, record why, and put a
-    `decision` on the passage so the user sees it.
+  - **your own, unreviewed rule:** revise it and record why. Put a
+    `decision` on the passage only when the user would likely want to
+    change it (within the five a round).
 - **A finished task list shrinks to a record.** Once its tasks are all
   ticked, move any reason worth keeping into the spec, and shrink the
   list to a few lines on what was built, with the date and the commit or
