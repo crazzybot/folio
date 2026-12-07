@@ -5,7 +5,7 @@
 <h1 align="center">Folio</h1>
 
 <p align="center">
-  Read and review folders of Markdown — specs, ADRs and research — with your coding agent.<br>
+  Review what your coding agent writes, right on the passage.<br>
   For macOS, Windows and Linux.
 </p>
 
@@ -19,11 +19,11 @@
   <img src="site/img/app-light.webp" alt="Folio showing a docs folder of ADRs and specs, each with its status, beside a proposed ADR that changed since it was read, with a highlight, a review note and the coding agent's reply">
 </p>
 
-Folio is a desktop app for reading and reviewing folders of Markdown: the
-specs, architecture decision records and design notes that pile up in every
-project, more and more of them written by coding agents. Open a project's
-docs folder, see where each document stands, mark what needs another pass,
-and send your notes back to the agent.
+Folio is a desktop app for reviewing the specs, architecture decision
+records and plans your coding agent writes. Put a note on a passage: the
+agent answers beside it, asks its own questions there, and revises the
+document. Every decision, and the discussion behind it, stays with the
+document, so the next session builds on it instead of undoing it.
 
 Think of a newspaper: coding agents are the reporters, filing drafts faster
 than anyone can read them, and you're the editor, who reads each one, marks
