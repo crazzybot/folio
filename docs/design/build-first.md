@@ -125,13 +125,22 @@ the agent chooses by risk, not by how the request is worded:
    a game might get a gameplay spec, a look-and-feel spec and an ADR for
    the renderer; a small change gets none, only revised passages. The
    project's conventions win: its folders, templates and status words.
-3. **Build and write together.** For each decision, as it's made, write
-   the rule in the document, why, and what it was chosen over. When the
-   description the user gave doesn't work as written, change it and say
-   so in the document: what was tried, what went wrong, what replaced
-   it. Check the work as the project does: its tests and checks, and a
-   look at the result when it's visual.
-4. **Notes, few of them** (§3).
+3. **Write the documents first.** Before most of the code, the agent
+   writes each document with the decisions it has taken for the build
+   (the rule, why, and what it was chosen over) and leaves its notes on
+   them, then says in one line that they're ready to read. The user
+   reviews them while it builds, as in the third game run, where the
+   specs and ADRs came within minutes. Leaving them until the build was
+   done, as the first version of the skill did in practice, made the
+   user wait for the whole build before reviewing anything (changed in
+   review).
+4. **Build, and keep the documents in step.** Each new decision goes in
+   the document as it's made. When the description the user gave, or a
+   decision already written, doesn't work as built, the agent changes it
+   and says so in the document: what was tried, what went wrong, what
+   replaced it. Check the work as the project does: its tests and
+   checks, and a look at the result when it's visual. Notes (§3), few
+   of them.
 5. **Statuses.** A spec being built is `in-progress`, and `implemented`
    when its part is built. An ADR the agent wrote is `proposed`: the
    decision is taken and built on, but the user hasn't accepted it.
@@ -152,11 +161,14 @@ second run, 50 minutes went on answering them.
 - **`question`: only for what blocks.** The agent can't build a part
   without the answer, and a guess would be expensive to undo. It builds
   the rest meanwhile.
-- **`decision`: a choice already built** that the user would likely want
-  to change, with the built option first, marked as built: "Mouse aim,
-  110°/s turn limit (built)". The user changes it with a click, and the
-  next round builds the new choice.
-- **At most five a round.** Other choices go in the document's text,
+- **`decision`: a choice the agent has taken and builds on** that the
+  user would likely want to change, with its option first, marked as
+  chosen: "Mouse aim, 110°/s turn limit (chosen)". It goes on the
+  passage when the decision is written, before the build, so the user
+  can change it early. The user changes it with a click, and the next
+  round builds the new choice.
+- **At most five a round**, most of them with the documents, before the
+  build. Other choices go in the document's text,
   with their reasons, where the user can still put a note on them.
 - **No `comment` notes for assumptions.** An assumption is a decision:
   it goes in the text.
@@ -299,3 +311,11 @@ One change, so the plan is here.
   `/folio:build` and `/folio:draft` skills and their descriptions, and
   the server's instructions ([§6](#6-persistence)).
 - [x] The guide pages and the CHANGELOG bullet say the same.
+
+### Phase 6: the documents before the code (from review)
+
+- [x] `/folio:build` writes the documents with the decisions it has
+  taken and its notes before most of the code, so the user reviews them
+  during the build ([§2](#2-foliobuild), [§3](#3-notes-in-build-first)).
+  Plugin `version` 0.8.1.
+- [x] The guide page and a CHANGELOG bullet say the same.

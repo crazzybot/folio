@@ -1,9 +1,10 @@
 # Build first
 
 With Folio's plugin, Claude Code can build a change and write its specs
-and ADRs at the same time. It records each decision and its reason in the
-documents as it builds, asks only what blocks it, and you review the
-result and the documents together. The agent works this way for new
+and ADRs at the same time. It writes the documents first, with the
+decisions it has taken and its reasons, so you can read them while it
+builds. It asks only what blocks it, and you review the result and the
+documents together. The agent works this way for new
 work, UI and most changes; a change that's expensive to reverse it drafts
 first (see [Which way](#which-way)).
 
@@ -37,10 +38,15 @@ chat:
 ```
 
 The agent reads your project's `CLAUDE.md` or `AGENTS.md` and the specs
-and ADRs that cover the change, then builds it. It chooses the documents,
+and ADRs that cover the change. It chooses the documents,
 unless you name them: a spec for each part whose rules a later change
 could break, and an ADR for a choice that's expensive to reverse. A small
 change gets no new document, only the passages it touches.
+
+It writes the documents first, within minutes, with its notes on them,
+and says they're ready to read. Then it builds. Read them in Folio while
+it works: answer its notes and add your own, and **Send** them when
+you're ready. It picks them up when the build is done.
 
 For each decision, the documents say the rule, why, and what it was chosen
 over. When your description didn't work as written, they say what was
@@ -54,9 +60,9 @@ wrote, and waits for your notes, as in a
 the documents in Folio.
 
 - **Few questions.** A **question** only for what blocks the agent. A
-  **decision** for a choice it has already built that you may want to
-  change, the built option first, such as "Mouse aim, 110°/s turn limit
-  (built)". At most five a round; other choices are in the text, with
+  **decision** for a choice it has taken and builds on that you may want
+  to change, its option first, such as "Mouse aim, 110°/s turn limit
+  (chosen)". At most five a round; other choices are in the text, with
   their reasons, where you can still put a note.
 - **Change it with a note.** A note on what a document describes changes
   the code too: put "10 hits, not 5" on the spec's passage, **Send**, and
