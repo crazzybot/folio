@@ -43,8 +43,7 @@ approving what gets built, and developers learning what was decided before
 they change the code. For a small project or a proof of concept, the loop
 can go all the way to code: the agent implements the plan you reviewed,
 and you change the code by changing the spec. Code review stays in your
-editor or the pull request. Folio also reads Obsidian vaults, wiki links
-and embeds included.
+editor or the pull request.
 
 **Try it in your browser:** the [live demo](https://crazzybot.github.io/folio/demo/)
 opens a sample repository of specs and ADRs, with nothing to install.
@@ -79,9 +78,9 @@ The app checks for updates at launch (**Folio → Check for Updates…**).
 - **Git-aware.** What changed on your branch, compared with the base branch,
   and the last commit of each document, with worktrees.
 - **Search** titles, headings and full text, or focus on one folder.
-- **Reads what you write:** GitHub Flavored Markdown, Obsidian links and
-  embeds, math, and Mermaid diagrams in light and dark themes, in three
-  document styles, to print or PDF.
+- **Reads what you write:** GitHub Flavored Markdown, math, and Mermaid
+  diagrams in light and dark themes, in three document styles, to print
+  or PDF.
 
 The [user guide](https://crazzybot.github.io/folio/docs/) covers every
 feature, the [settings](https://crazzybot.github.io/folio/docs/reference/settings)
