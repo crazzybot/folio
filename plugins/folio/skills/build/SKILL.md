@@ -8,8 +8,9 @@ argument-hint: "[what to build or change]"
 
 The user reviews this project's Markdown documents in Folio. Build what
 they ask for, and write the specs and ADRs at the same time, so that a
-later session knows each decision and why it was made. The user reviews
-the result and the documents together, after they're built.
+later session knows each decision and why it was made. The documents come
+first: the user reads them and answers your notes while you build, and
+reviews the result with them when it's done.
 
 What to build: $ARGUMENTS
 
@@ -43,14 +44,19 @@ any part like that on its passage as a `question` before building it.
    that's expensive to reverse. A small change gets no new document, only
    the passages it touches. The project's conventions win: its folders,
    templates and status words.
-3. **Build and write together.** For each decision, as it's made, write
-   in the document the rule, why, and what it was chosen over. Not a
-   description of the code. When the description the user gave doesn't
-   work as written, change it and say so in the document: what was
-   tried, what went wrong, what replaced it. Check the work as the
-   project does: its tests and checks, and a look at the result when
-   it's visual.
-4. **Notes, few of them** (see Notes).
+3. **Write the documents first.** Before most of the code, write each
+   document with the decisions you've taken for the build: the rule, why,
+   and what it was chosen over. Not a description of the code. Leave
+   your notes on them now (see Notes), and say in one line that the
+   documents are ready to read in Folio while you build. A small change
+   revises its passages first, the same way. Notes the user sends
+   meanwhile come in when you wait for the review (step 6).
+4. **Build, and keep the documents in step.** Build on the decisions
+   you wrote. Each new decision goes in the document as it's made. When
+   the description the user gave, or a decision you wrote, doesn't work
+   as built, change it and say so in the document: what was tried, what
+   went wrong, what replaced it. Check the work as the project does: its
+   tests and checks, and a look at the result when it's visual.
 5. **Statuses.** A spec being built is `in-progress`, and `implemented`
    when its part is built. An ADR you wrote is `proposed`: the decision
    is taken and built on, but the user hasn't accepted it. Keep the
@@ -73,12 +79,15 @@ The user's attention is the scarce part: put on the passage, with
 - **`question`: only for what blocks.** You can't build a part without
   the answer, and a guess would be expensive to undo. Build the rest
   meanwhile.
-- **`decision`: a choice already built** that the user would likely want
-  to change, 2 to 4 short `options` with the built one first, marked as
-  built: "Mouse aim, 110°/s turn limit (built)". When the user picks
-  another, the next round builds it.
-- **At most five a round.** Other choices go in the document's text, with
-  their reasons, where the user can still put a note on them.
+- **`decision`: a choice you've taken and are building on** that the
+  user would likely want to change, 2 to 4 short `options` with yours
+  first, marked as chosen: "Mouse aim, 110°/s turn limit (chosen)". It
+  goes on the passage when you write the decision, not after the build,
+  so the user can change it early. When the user picks another, the next
+  round builds it.
+- **At most five a round**, most of them with the documents, before the
+  build. Other choices go in the document's text, with their reasons,
+  where the user can still put a note on them.
 - **No `comment` notes for assumptions.** An assumption is a decision: it
   goes in the text.
 - **Confirmations stay in the notes.** When the user answers a question

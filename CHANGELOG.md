@@ -10,6 +10,9 @@ turns them into the next release's section.
 
 ### Changed
 
+- `/folio:build` in Folio's Claude Code plugin writes the specs and ADRs
+  first, with the decisions it has taken and its notes on them, so you
+  can read and answer them while it builds.
 - The **Only me** lock on a note is now called **Not for the agent**, which
   says what it does: the note is never sent to the agent.
 
