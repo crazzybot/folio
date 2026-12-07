@@ -98,6 +98,23 @@ describe("findPassage", () => {
     expect(findPassage(rendered, "We drop them")).toBeNull();
     expect(findPassage(rendered, "**")).toBeNull();
   });
+
+  it("leaves out list markers and checkboxes, which aren't rendered as text", () => {
+    const list = "Three things:\nFew people have the problem yet. Folio fixes it.\nTen users.\nShip it";
+    const found = (passage: string) => {
+      const span = findPassage(list, passage);
+      return span === null ? null : list.slice(span.start, span.end);
+    };
+    expect(found("1. **Few people have the problem yet.**")).toBe("Few people have the problem yet.");
+    expect(found("> 3) Ten users.")).toBe("Ten users.");
+    expect(found("- [x] Ship it")).toBe("Ship it");
+    expect(found("Few people have the problem yet. Folio fixes it.\n2. Ten users.")).toBe(
+      "Few people have the problem yet. Folio fixes it.\nTen users.",
+    );
+    // Only at the start of a line: a number in a sentence stays
+    expect(findPassage("Version 2. Ten users.", "1. Ten users.")).not.toBeNull();
+    expect(findPassage("Ten users.", "Version 2. Ten users.")).toBeNull();
+  });
 });
 
 describe("sectionAt", () => {

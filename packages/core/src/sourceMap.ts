@@ -18,10 +18,14 @@ export interface Anchor {
 }
 
 // Left out when a quote is looked for in the source: Markdown punctuation,
-// escapes, list dashes and autolinks' brackets, and all whitespace (rendered
+// escapes, list markers and autolinks' brackets, and all whitespace (rendered
 // blocks may or may not have whitespace between them). Links' destinations,
 // `](url)`, are skipped too: only their text is rendered.
 const MARKUP = /[\s*_`~#<>|[\]\\-]/;
+
+// A list item's marker at the start of a line: rendered as a bullet, a number
+// or a checkbox, never as text. With any indent and blockquote `>` before it.
+const LIST_MARKER = /[ \t>]*(?:\d{1,9}[.)]|[-*+])[ \t]+(?:\[[ xX]\](?=[ \t]))?/y;
 
 /** Where a passage is in the source: 1-based lines, and the headings above it, outermost first. */
 export interface SourceLocation {
@@ -35,6 +39,14 @@ function collapse(source: string): { text: string; offsets: number[] } {
   let text = "";
   const offsets: number[] = [];
   for (let i = 0; i < source.length; i++) {
+    // A passage starts a line too: an agent may copy it from a list item's start
+    if (i === 0 || source[i - 1] === "\n") {
+      LIST_MARKER.lastIndex = i;
+      if (LIST_MARKER.test(source)) {
+        i = LIST_MARKER.lastIndex - 1;
+        continue;
+      }
+    }
     const ch = source[i] ?? "";
     // A link's destination: `](url "title")` on one line
     if (ch === "]" && source[i + 1] === "(") {

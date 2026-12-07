@@ -24,6 +24,9 @@ turns them into the next release's section.
   as **×** and a click elsewhere do. Closing the note while you write a
   reply, or an answer to the agent's choice, keeps that too. The same goes
   for the note on a document.
+- An agent's note on a passage copied from the start of a list item, with
+  its number, bullet or checkbox, is now placed on that passage instead of
+  under **Not found in the current text**.
 
 ## [0.16.0] — 2026-12-04
 
