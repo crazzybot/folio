@@ -147,7 +147,12 @@ the agent chooses by risk, not by how the request is worded:
 5. **Statuses.** A spec being built is `in-progress`, and `implemented`
    when its part is built. An ADR the agent wrote is `proposed`: the
    decision is taken and built on, but the user hasn't accepted it.
-6. **Say what's done** in a few lines: what was built, the documents
+6. **Check the documents against the build.** The agent rereads the
+   specs and ADRs it wrote or revised against what it built, and fixes
+   any passage that states a rule the code no longer follows, and any
+   link or file name that no longer resolves. Keeping them in step
+   during the build (step 4) misses what a later change undid.
+7. **Say what's done** in a few lines: what was built, the documents
    written or revised, the notes left. Then wait for the review as
    `/folio:review-loop` does.
 

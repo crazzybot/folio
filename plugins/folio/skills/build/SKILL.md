@@ -50,7 +50,7 @@ any part like that on its passage as a `question` before building it.
    your notes on them now (see Notes), and say in one line that the
    documents are ready to read in Folio while you build. A small change
    revises its passages first, the same way. Notes the user sends
-   meanwhile come in when you wait for the review (step 6).
+   meanwhile come in when you wait for the review (step 7).
 4. **Build, and keep the documents in step.** Build on the decisions
    you wrote. Each new decision goes in the document as it's made. When
    a decision you wrote, or the description the user gave, doesn't work
@@ -65,7 +65,11 @@ any part like that on its passage as a `question` before building it.
    is taken and built on, but the user hasn't accepted it. Keep the
    project's own status words, and add no status where a document has
    none.
-6. **Say what's done** in a few lines: what you built, the documents you
+6. **Check the documents against the build.** Reread the specs and ADRs
+   you wrote or revised against what you built. Fix any passage that
+   states a rule the code no longer follows, and any link or file name
+   that no longer resolves.
+7. **Say what's done** in a few lines: what you built, the documents you
    wrote or revised, the notes you left. Then wait for the review as
    `/folio:review-loop` does. A note that asks for a change to what a
    document describes changes the code too, in the same step.
