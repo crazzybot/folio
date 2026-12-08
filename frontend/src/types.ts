@@ -1,3 +1,6 @@
+import type { MessageAbout } from "../../packages/core/src/reviewNotes";
+
+
 /** How many of a document's (or a section's) tasks are ticked (task-progress.md). */
 export interface TaskCount {
   done: number;
@@ -245,6 +248,8 @@ export interface SendDocument {
 export interface SendMessage {
   text: string;
   to: number[];
+  /** What it's about: a document or folder, by the path the agent is given; absent, the whole workspace. */
+  about?: MessageAbout;
 }
 
 export interface SentRound {

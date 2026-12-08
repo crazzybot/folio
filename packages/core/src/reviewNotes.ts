@@ -93,6 +93,30 @@ export type ReviewDocumentNote = Pick<DocumentNote, "text" | "requestedStatus"> 
   replies?: readonly Reply[] | undefined;
 };
 
+/**
+ * What a message from the Send dialog is about (send-message.md): a document
+ * or a folder, by the path the agent is given (a folder's ends with its
+ * separator). None: the agent's whole root.
+ */
+export interface MessageAbout {
+  kind: "document" | "folder";
+  path: string;
+}
+
+/** A message from the user, with what it's about. */
+export interface UserMessage {
+  text: string;
+  about?: MessageAbout | undefined;
+}
+
+/** A message's first line as the agent reads it: "Message from the user, about docs/x.md: …". */
+export function messageLead(about: MessageAbout | undefined): string {
+  if (about === undefined) return "Message from the user: ";
+  return about.kind === "document"
+    ? `Message from the user, about ${about.path}: `
+    : `Message from the user, about the documents in ${about.path}: `;
+}
+
 /** One document's notes to copy. */
 export interface ReviewDocument {
   docId: string;
@@ -326,17 +350,22 @@ function shorten(quote: string): string {
  * answers in Folio, each note's id on its location line. `message`: the
  * user's message from the Send dialog (send-message.md), first, since it
  * frames the notes; with no notes, it goes alone, without the opening line.
+ * Several messages (taken in one wait) each get their own line, with what
+ * each is about.
  */
 export function formatReviewNotes(
   documents: readonly ReviewDocument[],
   intro?: string | null,
-  { noteIds = false, message }: { noteIds?: boolean; message?: string | undefined } = {},
+  { noteIds = false, message }: { noteIds?: boolean; message?: string | UserMessage | readonly UserMessage[] | undefined } = {},
 ): ReviewNotes {
   const out: string[] = [];
-  const said = message?.trim() ?? "";
-  if (said !== "") {
-    const [first = "", ...rest] = said.split(/\r?\n/);
-    out.push(`Message from the user: ${first}`, ...rest, "");
+  const messages = (typeof message === "string" ? [{ text: message }] : message === undefined ? [] : "text" in message ? [message] : message)
+    .map((m) => ({ ...m, text: m.text.trim() }))
+    .filter((m) => m.text !== "");
+  const said = messages.length > 0;
+  for (const m of messages) {
+    const [first = "", ...rest] = m.text.split(/\r?\n/);
+    out.push(`${messageLead(m.about)}${first}`, ...rest, "");
   }
   const notes: ReviewNote[] = [];
   let withoutLine = 0;
@@ -369,7 +398,7 @@ export function formatReviewNotes(
       ? defaultIntro(copied, { withNotes: documentNotes > 0, withQuotes: parts.some((part) => part.highlights.length > 0) })
       : (intro?.replace(/\{documents\}/g, documentsLabel(copied)) ?? null);
   // A message alone: nothing to revise, so no opening line
-  if (opening !== null && opening.trim() !== "" && (parts.length > 0 || said === "")) out.push(opening.trim(), "");
+  if (opening !== null && opening.trim() !== "" && (parts.length > 0 || !said)) out.push(opening.trim(), "");
 
   for (const { doc, highlights, request, comment, noted } of parts) {
     if (documents.length > 1) out.push(`## ${doc.path}`, "");

@@ -92,6 +92,100 @@ same, for agents without the plugin:
 - A message that asks to stop ends the loop, as one typed in the terminal
   does.
 
+## What the message is about
+
+A message goes as typed. Sent from a document's **Send**, "Implement it"
+reaches the agent without saying which document "it" is: the dialog knew,
+the agent doesn't. Other messages are about the whole workspace ("stop
+the loop", "go on to phase 2"), and naming a document there would mislead.
+
+### The chip
+
+```
+│ Message                                   About: marks-dropdown.md ▾ │
+│ ┌──────────────────────────────────────────────────────────────────┐ │
+│ │ Implement it                                                     │ │
+│ └──────────────────────────────────────────────────────────────────┘ │
+```
+
+- **Where.** On the **Message** label's line, at its right: it names what
+  the message is about, and is read with it.
+- **A drop-down**, not just **×** to drop the context: a message sent
+  from a document can be about its folder or the whole workspace.
+- **The default** is where the dialog was opened from:
+
+  | Opened from | About |
+  |---|---|
+  | A document's **Send** (header) | That document |
+  | The Marks view, with a folder focused | That folder |
+  | The Marks view, with no folder focused | Nothing: the agent's whole root |
+
+- **The choices**, by name in the list: the document's file name (only
+  when the dialog shows one document), the folder as `docs/design/` (the
+  focused one; with none focused, the documents' own folder, when it's
+  below the agent's root; not the folders above it, to keep the list to
+  three), and **whole workspace**, which is the agent's root. With
+  nothing named, the chip reads **About: whole workspace**.
+- **Include them** (send-other-documents.md) adds other documents' notes.
+  A chip still on the document then moves to the nearest folder that
+  holds them all (offered in the drop-down in place of the document's
+  own), or the whole workspace when that's the agent's root: the notes say which documents they're
+  about, and one document named over them all would mislead. A choice the
+  user made stays.
+- **Kept with the draft.** The choice the user made (document, folder or
+  workspace) is kept with the message's draft, and applies to the
+  dialog's own document or folder when it opens elsewhere; it goes back
+  to the default once sent.
+- **Only with a message.** The chip is dimmed while the box is empty: it
+  says nothing about the notes.
+
+### In the text
+
+The context goes on the message's line, with the path the notes give the
+agent (absolute in the desktop app, `reviewPath`):
+
+```
+Message from the user, about /Users/me/folio/docs/design/marks-dropdown.md: Implement it
+Message from the user, about the documents in /Users/me/folio/docs/design/: Go on with these.
+Message from the user: Stop the loop.
+```
+
+**Copy** and the **Text** tab show the same line: `formatReviewNotes`
+takes the context with the message.
+
+### In the message file
+
+The message file gets an `about` field, written by the app and formatted
+by the server:
+
+```json
+{ "id": "…", "at": "…", "text": "Implement it",
+  "about": { "kind": "document", "path": "/Users/me/folio/docs/design/marks-dropdown.md" } }
+```
+
+- **`kind`** is `document` or `folder`; no `about` is the whole root.
+- **Copy has no file.** It puts text on the clipboard, formatted in the
+  app by the same `formatReviewNotes`: the context goes as the message's
+  line above, the only form an agent reading pasted text can get. The
+  field is for **Send**, where the server formats the line.
+- **What the agent reads.** The wait's result is text, so the agent
+  never sees a field: the server puts the context on the message's line,
+  and its instructions after the notes name it again ("It's about the
+  document …: read it first if you don't have it in mind"). With several
+  messages, those name the latest one's.
+- **Several messages** taken in one wait each keep their own line and
+  context, as they're joined now.
+- **An older server** ignores the field: the message arrives without its
+  context, as it does today. So `@crazzybot/folio-mcp` 0.9.0, which reads
+  it, goes to npm before the app release that sends it.
+
+### The skill
+
+`/folio:review-loop` reads a message with a context as being about that
+document or folder: it reads it first when it doesn't have it in mind.
+The plugin goes to 0.8.4 for it; agents without the plugin get the same
+from the wait's instructions.
+
 ## Later
 
 Buttons for the common ones (**Continue**, **Stop**), once the box has

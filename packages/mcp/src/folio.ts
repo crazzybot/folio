@@ -17,7 +17,7 @@ import { filesOnOtherBranches } from "../../core/src/git";
 import { listMarks, MarkError, MarksStore, newRoundId, realPath } from "../../core/src/marks";
 import type { AgentNoteRequest, DocumentMarks, DocumentNote, Highlight, NoteState, Round } from "../../core/src/marks";
 import { answeredBy, formatReviewNotes, isPrivate, reviewPath, sendableNote, shortNoteId } from "../../core/src/reviewNotes";
-import type { ReviewDocument } from "../../core/src/reviewNotes";
+import type { MessageAbout, ReviewDocument } from "../../core/src/reviewNotes";
 import { scanWorkspace } from "../../core/src/scanner";
 import { findPassage } from "../../core/src/sourceMap";
 import type { DocumentMeta, ScanOptions } from "../../core/src/scanner";
@@ -104,6 +104,8 @@ export interface SentNotes {
   since: string;
   /** The user's message from the Send dialog, also first in `text` (send-message.md). */
   message?: string;
+  /** What the latest message is about, when it names a document or folder. */
+  about?: MessageAbout;
 }
 
 export interface ReplyRequest {
@@ -465,16 +467,18 @@ export class Folio {
       picked.push(await this.reviewDocument(doc, highlights, note));
     }
     // The user's messages to this session, said once: taken with the notes
-    const messages = await messagesFor(this.dataDir, this.session, { take: true });
-    const message = messages.map((m) => m.text.trim()).filter((text) => text !== "").join("\n\n");
+    const messages = (await messagesFor(this.dataDir, this.session, { take: true })).filter((m) => m.text.trim() !== "");
+    const message = messages.map((m) => m.text.trim()).join("\n\n");
     if (picked.length === 0 && message === "") return null;
-    const formatted = formatReviewNotes(picked, reviewIntroSetting(this.settings()), { noteIds: true, message });
+    const formatted = formatReviewNotes(picked, reviewIntroSetting(this.settings()), { noteIds: true, message: messages });
+    const about = messages[messages.length - 1]?.about;
     return {
       text: formatted.text,
       notes: formatted.notes.length + formatted.documentNotes,
       documents: picked.length,
       since: new Date(latest).toISOString(),
       ...(message === "" ? {} : { message }),
+      ...(about === undefined ? {} : { about }),
     };
   }
 

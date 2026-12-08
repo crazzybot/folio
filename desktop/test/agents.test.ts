@@ -90,5 +90,8 @@ describe("AgentTracker", () => {
     expect(await tracker.message([process.pid, 4242], "Go on.")).toBe(1);
     expect((await messagesFor(dataDir, process.pid)).map((m) => m.text)).toEqual(["Go on."]);
     expect(await messagesFor(dataDir, 4242)).toEqual([]);
+    const about = { kind: "document" as const, path: "/repo/spec.md" };
+    await tracker.message([process.pid], "Implement it", about);
+    expect((await messagesFor(dataDir, process.pid))[1]?.about).toEqual(about);
   });
 });
