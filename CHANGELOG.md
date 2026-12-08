@@ -10,6 +10,15 @@ turns them into the next release's section.
 
 ### Added
 
+- **Marks** in the document bar lists the open document's notes,
+  highlights and bookmarked headings by section. A blue bar marks the
+  notes the agent wrote last on, and their number shows on the
+  button. Click one to go there with its conversation open. In the
+  desktop app: `⇧⌘M` / `Ctrl+Shift+M`.
+- **Bookmarks** in the title bar, beside **Recent**, lists every
+  bookmarked document and heading, and opens each one. In the desktop
+  app: `⇧⌘B` / `Ctrl+Shift+B`.
+
 - The Send dialog's **Message** says what it's about: **About** beside it
   names the open document, its folder or the whole workspace, and the
   agent gets the message with that path ("Message from the user, about

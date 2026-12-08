@@ -1,8 +1,9 @@
-import React, { useEffect, useLayoutEffect, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 import type { TaskCount } from "../types";
 import { BookmarkIcon } from "./MarksLayer";
 import styles from "./Outline.module.css";
+import { useDropdown } from "./useDropdown";
 
 export interface OutlineHeading {
   /** The heading element's id (its anchor). */
@@ -72,62 +73,14 @@ export default function Outline({
     }
   }, [activeId]);
 
-  const isDropdown = dropdown !== undefined;
-  const onClose = dropdown?.onClose;
-  const anchorRef = dropdown?.anchorRef;
-
-  // The drop-down opens with the section being read focused, and gives focus
-  // back to its button as it closes, unless focus has moved on since
-  useLayoutEffect(() => {
-    const nav = navRef.current;
-    if (!isDropdown || nav === null) return;
-    const opener = anchorRef?.current ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    const items = [...nav.querySelectorAll<HTMLElement>("[data-id]")];
-    (items.find((el) => el.getAttribute("aria-current") === "location") ?? items[0] ?? nav).focus({ preventScroll: true });
-    return () => {
-      const active = document.activeElement;
-      if (active === null || active === document.body || nav.contains(active)) {
-        opener?.focus({ preventScroll: true });
-      }
-    };
-    // Once, as it opens: the section being read then is where focus starts
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDropdown]);
-
-  // A click anywhere else closes the drop-down; scrolling the text doesn't
-  useEffect(() => {
-    if (onClose === undefined) return;
-    function onPointerDown(e: PointerEvent) {
-      const target = e.target as Node;
-      if (navRef.current?.contains(target) || anchorRef?.current?.contains(target)) return;
-      onClose?.();
-    }
-    window.addEventListener("pointerdown", onPointerDown);
-    return () => window.removeEventListener("pointerdown", onPointerDown);
-  }, [onClose, anchorRef]);
-
-  // ↑/↓, Home and End move through the headings; Enter jumps (the button's
-  // own click); Escape and Tab close
-  function onKeyDown(e: React.KeyboardEvent) {
-    if (onClose === undefined) return;
-    if (e.key === "Escape" || e.key === "Tab") {
-      if (e.key === "Escape") e.preventDefault();
-      onClose();
-      return;
-    }
-    const items = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-id]") ?? [])];
-    if (items.length === 0) return;
-    const index = items.indexOf(document.activeElement as HTMLElement);
-    let next: HTMLElement | undefined;
-    if (e.key === "ArrowDown") next = items[Math.min(index + 1, items.length - 1)];
-    else if (e.key === "ArrowUp") next = items[Math.max(index - 1, 0)];
-    else if (e.key === "Home") next = items[0];
-    else if (e.key === "End") next = items[items.length - 1];
-    else return;
-    e.preventDefault();
-    next?.focus();
-    next?.scrollIntoView({ block: "nearest" });
-  }
+  const onKeyDown = useDropdown({
+    panelRef: navRef,
+    listRef,
+    onClose: dropdown?.onClose,
+    anchorRef: dropdown?.anchorRef,
+    // The section being read
+    initial: (rows) => rows.find((el) => el.getAttribute("aria-current") === "location"),
+  });
 
   return (
     <nav
@@ -136,7 +89,7 @@ export default function Outline({
       style={dropdown?.style}
       aria-label="Outline"
       tabIndex={dropdown === undefined ? undefined : -1}
-      onKeyDown={dropdown === undefined ? undefined : onKeyDown}
+      onKeyDown={onKeyDown}
     >
       {dropdown?.onPinnedChange === undefined ? (
         <h2 className={styles.heading}>Outline</h2>

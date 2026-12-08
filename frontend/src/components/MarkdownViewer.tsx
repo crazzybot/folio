@@ -29,6 +29,8 @@ import type { MarkFocus } from "./MarksLayer";
 import type { Bookmark, BookmarkHeading, DocumentNote, Highlight, HighlightColor, NoteState, Round, TextAnchor } from "../types";
 import FindBar from "./FindBar";
 import Outline from "./Outline";
+import MarksDropdown from "./MarksDropdown";
+import { documentMarks } from "../documentMarks";
 import type { OutlineDropdown, OutlineHeading } from "./Outline";
 import type { DocumentMeta } from "../types";
 
@@ -116,6 +118,18 @@ interface MarkdownViewerProps {
     onPinnedChange?: ((pinned: boolean) => void) | undefined;
   };
   onOutlineDockedChange?: (docked: boolean) => void;
+  /**
+   * The document's marks as a drop-down under `anchorRef`, shown while
+   * `open` (docs/design/marks-dropdown.md). Picking a highlight or the note
+   * on the document is the app's to open, its thread with it.
+   */
+  marksMenu?: {
+    open: boolean;
+    onClose: () => void;
+    anchorRef: React.RefObject<HTMLElement | null>;
+    onOpenHighlight: (id: string) => void;
+    onOpenNote: () => void;
+  };
   /** The heading of the section being read, for the path; null above the first. */
   onSectionChange?: (section: { id: string; text: string } | null) => void;
   /** Show notes in the text under their passages, not only as margin icons (docs/design/inline-notes.md). */
@@ -628,6 +642,7 @@ export default function MarkdownViewer({
   searchFocus = null,
   outline,
   onOutlineDockedChange,
+  marksMenu,
   onSectionChange,
   inlineNotes = false,
   notesBeside = false,
@@ -1387,13 +1402,15 @@ export default function MarkdownViewer({
   const ownBarRef = useRef<HTMLDivElement>(null);
   const documentBarRef = barRef ?? ownBarRef;
   const dropdownOpen = outline !== undefined && outline.open && !outlineDocked;
-  const outlineAnchorRef = outline?.anchorRef;
+  const marksOpen = marksMenu?.open === true;
+  // The marks' drop-down hangs as the outline's does, under its own button
+  const dropdownAnchorRef = dropdownOpen ? outline?.anchorRef : marksOpen ? marksMenu?.anchorRef : undefined;
   const [dropdownLeft, setDropdownLeft] = useState(0);
   useLayoutEffect(() => {
     const bar = documentBarRef.current;
-    if (!dropdownOpen || bar === null) return;
+    if (dropdownAnchorRef === undefined || bar === null) return;
     function place() {
-      const anchor = outlineAnchorRef?.current;
+      const anchor = dropdownAnchorRef?.current;
       if (bar === null || anchor === null || anchor === undefined) return;
       const left = anchor.getBoundingClientRect().left - bar.getBoundingClientRect().left;
       setDropdownLeft(Math.max(8, Math.min(left, bar.clientWidth - OUTLINE_DROPDOWN_WIDTH - 8)));
@@ -1402,7 +1419,7 @@ export default function MarkdownViewer({
     const observer = new ResizeObserver(place);
     observer.observe(bar);
     return () => observer.disconnect();
-  }, [dropdownOpen, outlineAnchorRef, documentBarRef]);
+  }, [dropdownAnchorRef, documentBarRef]);
 
   const showOutline = !loading && error === null && content !== null;
   const outlineProps = {
@@ -1412,6 +1429,14 @@ export default function MarkdownViewer({
     bookmarked: outlineBookmarked,
     taskCounts: outlineTasks,
   };
+
+  // The document's marks under their sections: those placed before the
+  // first heading at the top, those not found at the end
+  const marksList = useMemo(() => {
+    if (!marksOpen) return null;
+    const sections = new Map([...locatedIds].map((id) => [id, outlineSections.byId.get(id) ?? -1]));
+    return documentMarks({ highlights, note: documentNote, bookmarked: outlineBookmarked, sections });
+  }, [marksOpen, locatedIds, outlineSections, highlights, documentNote, outlineBookmarked]);
 
   return (
     <div ref={frameRef} className={styles.viewerFrame}>
@@ -1435,6 +1460,19 @@ export default function MarkdownViewer({
                 onPinnedChange: outline.onPinnedChange,
                 style: { left: dropdownLeft },
               }}
+            />
+          )}
+          {marksMenu !== undefined && marksList !== null && showOutline && (
+            <MarksDropdown
+              groups={marksList}
+              headings={outlineHeadings}
+              status={currentDoc?.meta?.status}
+              onOpenHighlight={marksMenu.onOpenHighlight}
+              onOpenNote={marksMenu.onOpenNote}
+              onOpenHeading={linkHandlers.onAnchor}
+              onClose={marksMenu.onClose}
+              anchorRef={marksMenu.anchorRef}
+              style={{ left: dropdownLeft }}
             />
           )}
         </div>
