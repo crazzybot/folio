@@ -20,13 +20,11 @@ turns them into the next release's section.
 - **Bookmarks** in the title bar, beside **Recent**, lists every
   bookmarked document and heading, and opens each one. In the desktop
   app: `⇧⌘B` / `Ctrl+Shift+B`.
-
 - The Send dialog's **Message** says what it's about: **About** beside it
   names the open document, its folder or the whole workspace, and the
   agent gets the message with that path ("Message from the user, about
   …"). It starts on the document the dialog was opened for, or the
   focused folder from the **Marks** view. Needs Folio MCP server 0.9.0.
-
 - Colours in inline code, such as `#0b1622`, `rgb()`, `hsl()`, `oklch()`
   or `rebeccapurple`, get a chip of that colour. Hover over one, or `Tab`
   to it, for a card with the colour as hex, RGB, HSL and OKLCH, each with
