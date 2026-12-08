@@ -12,6 +12,7 @@
 | Toggle the agent panel | `⌘J` | `Ctrl+J` |
 | Back / Forward | `⌘[` / `⌘]` | `Alt+Left` / `Alt+Right` |
 | Recent documents | `⌃Tab` | `Ctrl+Tab` |
+| Bookmarks (desktop app) | `⇧⌘B` | `Ctrl+Shift+B` |
 
 ## Reading
 
@@ -21,6 +22,7 @@
 | Next / previous match | `⌘G` / `⇧⌘G` | `F3` / `Shift+F3` |
 | Full-text search | `⇧⌘F` | `Ctrl+Shift+F` |
 | Outline | `⇧⌘O` | `Ctrl+Shift+O` |
+| Marks in this document (desktop app) | `⇧⌘M` | `Ctrl+Shift+M` |
 
 ## Marking up
 

@@ -121,6 +121,11 @@ view.
 
 Bookmark the open document with the document bar's bookmark button (`⌘D` /
 `Ctrl+D`), or a section with the button beside a heading on hover.
+**Bookmarks** in the title bar, beside **Recent**, lists them all and
+opens each one.
+
+**Marks** in the document bar lists the open document's notes, highlights
+and bookmarked headings by section, with the notes waiting on you marked.
 
 ## The Marks view
 

@@ -8,7 +8,7 @@
  * and from the scanned heading list (the Marks view).
  */
 
-import type { Bookmark, BookmarkHeading } from "./types";
+import type { Bookmark, BookmarkHeading, DocumentMeta } from "./types";
 
 /** The identity of each heading in `headings` (in document order). */
 export function headingIdentities(headings: readonly { level: number; text: string }[]): BookmarkHeading[] {
@@ -33,4 +33,32 @@ export function findBookmark(bookmarks: readonly Bookmark[], heading: BookmarkHe
 /** Index of `heading` in `headings`' identities, or -1 when the document no longer has it. */
 export function headingIndex(headings: readonly { level: number; text: string }[], heading: BookmarkHeading): number {
   return headingIdentities(headings).findIndex((h) => sameHeading(h, heading));
+}
+
+/** A document in the Bookmarks menu: bookmarked itself, or for its headings (marks-dropdown.md §4). */
+export interface BookmarkedDocument {
+  doc: DocumentMeta;
+  /** The bookmark on the document as a whole, if it has one. */
+  bookmark: Bookmark | undefined;
+  /** Its bookmarked headings, in document order; those it no longer has last. */
+  headings: (Bookmark & { heading: BookmarkHeading })[];
+}
+
+/** The listed documents with bookmarks, in list order, as the Marks view groups them. */
+export function bookmarkedDocuments(
+  documents: readonly DocumentMeta[],
+  byDoc: ReadonlyMap<string, { bookmarks: readonly Bookmark[] }>,
+): BookmarkedDocument[] {
+  return documents.flatMap((doc) => {
+    const bookmarks = byDoc.get(doc.id)?.bookmarks ?? [];
+    if (bookmarks.length === 0) return [];
+    const at = (b: { heading: BookmarkHeading }) => {
+      const i = headingIndex(doc.headings, b.heading);
+      return i < 0 ? Infinity : i;
+    };
+    const headings = bookmarks
+      .flatMap((b) => (b.heading === null ? [] : [{ ...b, heading: b.heading }]))
+      .sort((a, b) => at(a) - at(b));
+    return [{ doc, bookmark: findBookmark(bookmarks, null), headings }];
+  });
 }

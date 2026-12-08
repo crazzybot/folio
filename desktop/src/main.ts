@@ -1601,6 +1601,13 @@ function buildMenu(): Menu {
           registerAccelerator: false,
           click: withWindow((win) => win.webContents.send("find:command", "outline")),
         },
+        // The open document's marks as a drop-down (docs/design/marks-dropdown.md)
+        {
+          label: "Marks in This Document",
+          accelerator: "Shift+CmdOrCtrl+M",
+          registerAccelerator: false,
+          click: withWindow((win) => win.webContents.send("find:command", "marks")),
+        },
         // Where notes are shown (docs/design/notes-column.md). The page keeps
         // the setting and handles the key, as for the Edit menu's commands; so
         // these aren't radio items, which would need the page's choice here
@@ -1679,6 +1686,13 @@ function buildMenu(): Menu {
           label: "Recent Documents…",
           accelerator: "Ctrl+Tab",
           click: withWindow((win) => win.webContents.send("find:command", "recent")),
+        },
+        // The renderer opens its Bookmarks menu, or closes it (docs/design/marks-dropdown.md)
+        {
+          label: "Bookmarks…",
+          accelerator: "Shift+CmdOrCtrl+B",
+          registerAccelerator: false,
+          click: withWindow((win) => win.webContents.send("find:command", "bookmarks")),
         },
       ],
     },

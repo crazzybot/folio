@@ -1,0 +1,113 @@
+/* ─── The document's marks (docs/design/marks-dropdown.md): the outline's
+   drop-down (Outline.module.css .dropdown), with rows of two lines ──────── */
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: var(--space-2);
+}
+
+/* A section's heading, as the outline names it */
+.groupTitle {
+  padding: var(--space-1) var(--space-3) 2px;
+  font-size: var(--text-ui);
+  font-weight: 600;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 3px var(--space-3) 3px var(--space-4);
+  border: none;
+  border-left: 2px solid transparent;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+}
+
+/* A note waiting on the reader: the agent spoke last on it */
+.waiting,
+.waiting:hover {
+  border-left-color: var(--color-accent);
+}
+
+.row:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: -1px;
+}
+
+/* The note's state, a highlight's colour, or a bookmark: level with the first line */
+.icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 18px;
+}
+
+.bookmark {
+  color: var(--color-accent);
+}
+
+.bookmark svg {
+  width: 12px;
+  height: 12px;
+}
+
+.swatch {
+  width: 4px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.yellow { background: var(--mark-yellow-swatch); }
+.green { background: var(--mark-green-swatch); }
+.blue { background: var(--mark-blue-swatch); }
+.pink { background: var(--mark-pink-swatch); }
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Each line cut to one */
+.line {
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quote {
+  color: var(--color-text);
+}
+
+.message {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* Rows big enough to tap */
+@media (pointer: coarse) {
+  .row {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}

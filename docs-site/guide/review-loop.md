@@ -304,7 +304,9 @@ questions on the spec as notes".
   agent wrote last: its questions, decisions and comments, and its answers
   to your notes. A note stays there after you open it, until you reply or
   **Resolve** it. Pick both to see only the agent's notes waiting on you,
-  or **You** with it for the answers to your own.
+  or **You** with it for the answers to your own. In the open document,
+  **Marks** in the document bar marks the same notes in the open
+  document, with their number on the button.
 
 The agent records your answers in the document, and marks each note
 **Addressed**. You can't edit the agent's notes, but you can delete them

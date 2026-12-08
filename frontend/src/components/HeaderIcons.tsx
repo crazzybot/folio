@@ -39,3 +39,14 @@ export function PrintIcon(): React.ReactElement {
     </svg>
   );
 }
+
+/** A highlighter and its stroke: the document's marks. */
+export function MarksIcon(): React.ReactElement {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+      <path d="M10.5 1.5l3 3-5.5 5.5h-3v-3z" />
+      <path d="M5 10l-2 2.5h3" />
+      <path d="M2 14.5h12" strokeWidth="1.5" />
+    </svg>
+  );
+}

@@ -8,6 +8,7 @@ import type { ReadingPosition } from "./readingPosition";
 import { MAX_RECENT, loadRecent, saveRecent, withLeft, withRemoved, withViewed } from "./recentDocuments";
 import type { RecentDocument } from "./recentDocuments";
 import RecentMenu from "./components/RecentMenu";
+import BookmarksMenu from "./components/BookmarksMenu";
 import type { RecentItem } from "./components/RecentMenu";
 import DocumentList from "./components/DocumentList";
 import DocumentNoteEditor from "./components/DocumentNoteEditor";
@@ -20,7 +21,7 @@ import MarksPanel from "./components/MarksPanel";
 import type { MarkTarget, ReviewSelection } from "./components/MarksPanel";
 import SidebarTabs from "./components/SidebarTabs";
 import type { SidebarView } from "./components/SidebarTabs";
-import { findBookmark } from "./bookmarks";
+import { bookmarkedDocuments, findBookmark } from "./bookmarks";
 import Breadcrumb from "./components/Breadcrumb";
 import useDesktopHistory from "./useDesktopHistory";
 import useFileDrop from "./useFileDrop";
@@ -55,7 +56,8 @@ import { IS_DEMO, openReviewLoopDocs } from "./demo/links";
 import DemoBanner from "./components/DemoBanner";
 import DisplayMenu from "./components/DisplayMenu";
 import MoreMenu from "./components/MoreMenu";
-import { BookmarkIcon, EditorIcon, OutlineIcon, PrintIcon } from "./components/HeaderIcons";
+import { BookmarkIcon, EditorIcon, MarksIcon, OutlineIcon, PrintIcon } from "./components/HeaderIcons";
+import { hasDocumentMarks, needsYouCount } from "./documentMarks";
 import { useToolbarFold } from "./components/useToolbarFold";
 import NotesMenu from "./components/NotesMenu";
 import { sectionChanges } from "../../packages/core/src/sections";
@@ -74,7 +76,7 @@ import { newReplies, newsByDoc, repliedNotes, repliesParts, repliesSummary } fro
 import type { AboutChoice, Picked, SendItem, StateFilter } from "./sending";
 import type { Located } from "./marksView";
 import styles from "./App.module.css";
-import type { DocumentMeta, HighlightColor, ReadVersion, SendMessage, TextAnchor } from "./types";
+import type { BookmarkHeading, DocumentMeta, HighlightColor, ReadVersion, SendMessage, TextAnchor } from "./types";
 import { getItem, setItem } from "./storage";
 import { OUTLINE_PIN_WIDTH, SIDEBAR_DRAWER_WIDTH, useDrawerFocus, useNarrowerThan } from "./drawer";
 
@@ -122,6 +124,13 @@ const REVIEW_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().inclu
 const NOTES_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⌥⌘N" : "Ctrl+Alt+N";
 const PRINT_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⌘P" : "Ctrl+P";
 const OUTLINE_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⇧⌘O" : "Ctrl+Shift+O";
+// The browser keeps Ctrl+Shift+B for its bookmarks bar: the live demo has the button only
+const BOOKMARKS_SHORTCUT = IS_MAC_DESKTOP ? "⇧⌘B" : window.markdownApi ? "Ctrl+Shift+B" : null;
+// The browser keeps Ctrl+Shift+M for its profile menu: the live demo has the button only
+const MARKS_SHORTCUT = IS_MAC_DESKTOP ? "⇧⌘M" : window.markdownApi ? "Ctrl+Shift+M" : null;
+
+/** The document bar's layout buttons and Send's label: they fold after the document's own buttons, behind no divider of theirs. */
+const LAYOUT_STEPS: ReadonlySet<string> = new Set(["outline", "marks", "send-label"]);
 
 /** What the Send dialog is opened on: a document, its source, and which of its notes. */
 interface SendScope {
@@ -522,6 +531,15 @@ function AppInner(): React.ReactElement {
   // the notes column's first ───────────────────────────────────────────────
   const outlineTooNarrowToPin = useNarrowerThan(OUTLINE_PIN_WIDTH);
   const [outlineOpen, setOutlineOpen] = useState(false);
+  // ── The document's marks (docs/design/marks-dropdown.md): a drop-down
+  // from its button beside the outline's; one of the two open at a time ────
+  const [marksOpen, setMarksOpen] = useState(false);
+  const closeMarks = useCallback(() => setMarksOpen(false), []);
+  const toggleMarks = useCallback(() => {
+    setOutlineOpen(false);
+    setMarksOpen((open) => !open);
+  }, []);
+  const marksButtonRef = useRef<HTMLButtonElement>(null);
   const [outlineDocked, setOutlineDocked] = useState(false);
   const outlinePressed = outlineDocked || outlineOpen;
   const closeOutline = useCallback(() => setOutlineOpen(false), []);
@@ -532,6 +550,7 @@ function AppInner(): React.ReactElement {
   }, []);
   // The button, or ⌘⇧O, unpins a docked outline; else opens or closes the drop-down
   const toggleOutline = useCallback(() => {
+    setMarksOpen(false);
     if (outlineDocked) setOutlinePinned(false);
     else setOutlineOpen((open) => !open);
   }, [outlineDocked, setOutlinePinned]);
@@ -612,6 +631,16 @@ function AppInner(): React.ReactElement {
   }, [recent, documents, selectedId, reads.unreadIds]);
   const openRecent = useCallback((id: string) => go("/doc/" + encodeURIComponent(id), { state: { returning: true } }), [go]);
   const removeRecent = useCallback((id: string) => updateRecent((list) => withRemoved(list, id)), [updateRecent]);
+  // The Bookmarks menu (marks-dropdown.md §4): the listed documents' bookmarks,
+  // each opening its document at the top or at the heading
+  const bookmarkMenuItems = useMemo(() => bookmarkedDocuments(focusedDocuments, marks.byDoc), [focusedDocuments, marks.byDoc]);
+  const openBookmark = useCallback(
+    (docId: string, heading: BookmarkHeading | null) => {
+      setMarkFocus({ docId, target: heading === null ? { top: true } : { heading }, nonce: Date.now() });
+      if (docId !== selectedId) go("/doc/" + encodeURIComponent(docId));
+    },
+    [go, selectedId],
+  );
 
   // ── What changed since the version last read: captured when a changed
   // document is shown, and kept (with that version's text) until another
@@ -721,6 +750,10 @@ function AppInner(): React.ReactElement {
   }, [contentId, addMark, recolor, setNote, removeMark, setLoop, setSection, takePassage, reply, editReply, deleteReply, markSeen, toggleBookmark, shownRounds, sendTo, sendNow, demoSaved]);
   const shownMarks = contentId === null ? undefined : marks.byDoc.get(contentId);
   const documentBookmarked = shownMarks !== undefined && findBookmark(shownMarks.bookmarks, null) !== undefined;
+  // The Marks button: disabled with nothing to list, and the notes waiting on the reader as its count
+  const documentHasMarks =
+    shownMarks !== undefined && hasDocumentMarks(shownMarks.highlights, shownMarks.bookmarks, shownMarks.note);
+  const marksWaiting = shownMarks === undefined ? 0 : needsYouCount(shownMarks.highlights, shownMarks.note);
 
   // ── The note on the document as a whole (document-notes.md) ────────────────
   const documentNote = shownMarks?.note;
@@ -986,15 +1019,18 @@ function AppInner(): React.ReactElement {
   // summary of the header its room (document-bar.md §4)
   const barRef = useRef<HTMLDivElement>(null);
   const foldSteps = useMemo(
-    () => ["bookmark", "note", ...(editorName !== undefined ? ["editor"] : []), "outline", "send-label"],
+    () => ["bookmark", "note", ...(editorName !== undefined ? ["editor"] : []), "outline", "marks", "send-label"],
     [editorName],
   );
   // What folding each gives the summary: an icon button and its gap; the last of
   // the document's buttons takes its group's divider too; Send's label
   const foldWidths = useMemo(() => {
-    const lastDocumentStep = foldSteps.filter((step) => step !== "outline" && step !== "send-label").at(-1);
-    return foldSteps.map((step) => (step === "send-label" ? 36 : step === lastDocumentStep ? 30 + 13 : 30));
-  }, [foldSteps]);
+    const lastDocumentStep = foldSteps.filter((step) => !LAYOUT_STEPS.has(step)).at(-1);
+    // The Marks button is wider with its count
+    return foldSteps.map((step) =>
+      step === "send-label" ? 36 : step === lastDocumentStep ? 30 + 13 : step === "marks" && marksWaiting > 0 ? 30 + 18 : 30,
+    );
+  }, [foldSteps, marksWaiting]);
   const foldedCount = useToolbarFold(barRef, "[data-bar-room]", 160, foldWidths);
   const folded = new Set(foldSteps.slice(0, foldedCount));
 
@@ -1109,6 +1145,29 @@ function AppInner(): React.ReactElement {
     };
   }, [toggleOutline, contentValue]);
 
+  // ⇧⌘M / Ctrl+Shift+M, or View → Marks in This Document: the document's
+  // marks. Not in the browser, which keeps the key
+  useEffect(() => {
+    if (MARKS_SHORTCUT === null) return;
+    const toggle = () => {
+      if (contentValue !== null && documentHasMarks) toggleMarks();
+    };
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && e.code === "KeyM") {
+        e.preventDefault();
+        toggle();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    const unsubscribe = window.markdownApi?.onFindCommand((command) => {
+      if (command === "marks") toggle();
+    });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      unsubscribe?.();
+    };
+  }, [toggleMarks, contentValue, documentHasMarks]);
+
   // ⌥⌘N / Ctrl+Alt+N (or View → Notes): the next of Inline, Beside and Icons,
   // or the one picked in the desktop menu
   useEffect(() => {
@@ -1201,6 +1260,13 @@ function AppInner(): React.ReactElement {
 
   // The document's buttons, in the document bar over its text (document-bar.md):
   // the title bar keeps the window's, and the path
+  const marksLabel = !documentHasMarks
+    ? "No marks in this document"
+    : marksWaiting > 0
+      ? `Marks in this document: ${marksWaiting} ${marksWaiting === 1 ? "needs" : "need"} you`
+      : "Marks in this document";
+  const marksTitle = documentHasMarks && MARKS_SHORTCUT !== null ? `${marksLabel} (${MARKS_SHORTCUT})` : marksLabel;
+
   const documentToolbar = (
     <>
       {!folded.has("bookmark") && (
@@ -1283,7 +1349,7 @@ function AppInner(): React.ReactElement {
       )}
 
       {/* Gone with the last of the document's buttons */}
-      {foldSteps.some((step) => step !== "outline" && step !== "send-label" && !folded.has(step)) && (
+      {foldSteps.some((step) => !LAYOUT_STEPS.has(step) && !folded.has(step)) && (
         <span className={styles.toolbarDivider} aria-hidden="true" />
       )}
 
@@ -1299,6 +1365,26 @@ function AppInner(): React.ReactElement {
           type="button"
         >
           <OutlineIcon shown={outlinePressed} />
+        </button>
+      )}
+
+      {!folded.has("marks") && (
+        <button
+          ref={marksButtonRef}
+          className={`${styles.iconBtn} ${marksWaiting > 0 ? styles.iconBtnArrow : ""} ${marksOpen ? styles.iconBtnPressed : ""}`}
+          onClick={toggleMarks}
+          disabled={contentValue === null || !documentHasMarks}
+          aria-expanded={marksOpen}
+          aria-label={marksLabel}
+          title={marksTitle}
+          type="button"
+        >
+          <MarksIcon />
+          {marksWaiting > 0 && (
+            <span className={styles.marksWaiting} aria-hidden="true">
+              {marksWaiting}
+            </span>
+          )}
         </button>
       )}
 
@@ -1376,6 +1462,18 @@ function AppInner(): React.ReactElement {
                   disabled: contentValue === null,
                   onSelect: toggleOutline,
                   icon: <OutlineIcon shown={outlinePressed} />,
+                },
+              ]
+            : []),
+          ...(folded.has("marks")
+            ? [
+                {
+                  id: "marks",
+                  label: marksLabel,
+                  ...(MARKS_SHORTCUT === null ? {} : { shortcut: MARKS_SHORTCUT }),
+                  disabled: contentValue === null || !documentHasMarks,
+                  onSelect: toggleMarks,
+                  icon: <MarksIcon />,
                 },
               ]
             : []),
@@ -1596,6 +1694,14 @@ function AppInner(): React.ReactElement {
               </>
             )}
             <RecentMenu items={recentItems} onOpen={openRecent} onRemove={removeRecent} shortcut={RECENT_SHORTCUT} buttonClassName={styles.iconBtn} />
+            <BookmarksMenu
+              documents={bookmarkMenuItems}
+              onOpen={openBookmark}
+              onRemove={(docId, id) => void removeBookmark(docId, id)}
+              shortcut={BOOKMARKS_SHORTCUT}
+              bookmarkShortcut={BOOKMARK_SHORTCUT}
+              buttonClassName={styles.iconBtn}
+            />
 
             <Breadcrumb
               location={selectedDoc?.location ?? null}
@@ -1654,6 +1760,17 @@ function AppInner(): React.ReactElement {
               onPinnedChange: outlineTooNarrowToPin ? undefined : setOutlinePinned,
             }}
             onOutlineDockedChange={onOutlineDockedChange}
+            marksMenu={{
+              open: marksOpen,
+              onClose: closeMarks,
+              anchorRef: folded.has("marks") ? moreAnchorRef : marksButtonRef,
+              onOpenHighlight: (id) => {
+                if (contentId !== null) setMarkFocus({ docId: contentId, target: { highlight: id }, open: true, nonce: Date.now() });
+              },
+              onOpenNote: () => {
+                if (contentId !== null) openMark(contentId, { documentNote: true });
+              },
+            }}
             onSectionChange={setReadingSection}
             inlineNotes={notePlace.id === "inline"}
             notesBeside={notePlace.id === "beside"}

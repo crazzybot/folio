@@ -23,6 +23,12 @@ shown inline, a narrower window or the document changing above it don't
 lose it. Opening a document from the list or a link starts at its top, or
 at the section the link points to.
 
+**Bookmarks**, beside **Recent**, lists every bookmark in the workspace (or
+the focused folder): bookmarked documents by title and folder, with their
+bookmarked headings under them. Click one to open the document at the top,
+or at the heading. **✕** removes a bookmark. In the desktop app it's also
+`⇧⌘B` / `Ctrl+Shift+B` (**Go → Bookmarks…**).
+
 To go back to a document you read earlier, open **Recent**: the clock
 beside **Back** and **Forward**, or `⌃Tab` / `Ctrl+Tab` (**Go → Recent
 Documents…**). It lists the last 15 documents you read, newest first, with
@@ -36,7 +42,7 @@ each workspace, and Folio reopens the last document where you were.
 The title bar holds the window's controls and the open document's path.
 The document's own buttons are in the **document bar** under it:
 **Bookmark**, **Note on this document**, **Open in editor**, **Outline**,
-the notes mode, **Aa**, **⋯** and **Send**. Once you scroll down, the
+**Marks**, the notes mode, **Aa**, **⋯** and **Send**. Once you scroll down, the
 document's status and tasks show on the bar's left.
 
 ## The outline
@@ -56,6 +62,17 @@ column on the right, and stays pinned for every document. **Outline** then
 unpins it. The notes column comes first: when the window has no room for
 both, the outline is shown as the drop-down until there is. Under 960px
 the outline is always a drop-down.
+
+## The document's marks
+
+**Marks** in the document bar, beside **Outline**, lists the open
+document's notes, highlights and bookmarked headings in a drop-down, under
+the heading of the section each is in. A blue bar marks the notes the
+agent wrote last on, which wait on you, and their number shows on the
+button. Click one to go there with its conversation open, or move with `↑` `↓` `Home`
+`End` and press `Enter`. In the desktop app it's also `⇧⌘M` /
+`Ctrl+Shift+M` (**View → Marks in This Document**). Resolved notes aren't
+listed; the **Marks** view still has them.
 
 ## Statuses and tags
 
