@@ -29,7 +29,8 @@ const WAIT_GRACE_MS = 60_000;
 // A session working on notes longer than this was most likely stopped
 const WORK_LIMIT_MS = 30 * 60_000;
 
-export type AgentState = "waiting" | "working";
+export type { AgentState } from "./desktopState";
+import type { AgentState } from "./desktopState";
 /** Why a loop ends: the user ended it, closed its workspace, or the app quit. */
 export type StopReason = "ended" | "closed" | "quit";
 const REASONS: readonly string[] = ["ended", "closed", "quit"] satisfies StopReason[];
