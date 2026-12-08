@@ -1,7 +1,7 @@
 /**
  * demo/marks.ts — Highlights and bookmarks for the live demo, kept in the
  * visitor's browser instead of ~/.folio. They behave like the desktop
- * app's (desktop/src/marks.ts): the same shapes, an existing bookmark
+ * app's (packages/core/src/marks.ts): the same shapes, an existing bookmark
  * returned rather than duplicated, a blank note removed.
  *
  * Nothing is shared, so there's no validation beyond what the UI already
