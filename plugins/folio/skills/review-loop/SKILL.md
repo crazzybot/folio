@@ -30,7 +30,9 @@ pick them up as they arrive.
 3. A round may start with a message from the user, sent from Folio's Send
    dialog ("Message from the user: …"). Treat it as if they had typed it
    here: it frames the notes that follow, or comes alone, with nothing to
-   reply to. Do what it asks; when it asks you to stop the loop, stop.
+   reply to. When it names what it's about ("Message from the user, about
+   docs/spec.md: …"), it's about that document or folder: read it first
+   if you don't have it in mind. Do what it asks; when it asks you to stop the loop, stop.
    Otherwise, after a message alone, wait again as in step 1, with the
    `since` it came with.
 

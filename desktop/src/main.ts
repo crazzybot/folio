@@ -68,11 +68,13 @@ import { branchesOf, GitTracker, lastCommit } from "./git";
 import type { GitState, LastCommit, Repository } from "./git";
 import { chooseBase, chosenBase } from "./gitBases";
 import { classifyPath, folderInWorkspace, locationInWorkspace, pathsFromArgv } from "./openPaths";
+import { messageAbout } from "../../packages/core/src/agents";
 import { filesOnOtherBranches } from "../../packages/core/src/git";
 import { defaultDataDir, listMarks, MarkError, MarksStore, newRoundId, realPath } from "../../packages/core/src/marks";
 import type { Bookmark, DocumentMarks, DocumentNote, Highlight, MissingMarks } from "../../packages/core/src/marks";
 import { hashFile, ReadsStore } from "../../packages/core/src/reads";
 import type { DocumentRead } from "../../packages/core/src/reads";
+import type { MessageAbout } from "../../packages/core/src/reviewNotes";
 import { findDocument, scanAttachments, scanWorkspace, stableId } from "../../packages/core/src/scanner";
 import { searchWorkspace } from "./search";
 import type { SearchResult } from "./search";
@@ -273,12 +275,12 @@ interface SentRound {
 }
 
 /** The documents of a send or unsend; each one's fields are checked by the store. */
-/** The message the renderer sent with a round: its text and the sessions it's for, or null. */
-function sendMessage(value: unknown): { text: string; to: number[] } | null {
+/** The message the renderer sent with a round: its text, what it's about and the sessions it's for, or null. */
+function sendMessage(value: unknown): { text: string; to: number[]; about: MessageAbout | null } | null {
   if (typeof value !== "object" || value === null) return null;
-  const { text, to } = value as { text?: unknown; to?: unknown };
+  const { text, to, about } = value as { text?: unknown; to?: unknown; about?: unknown };
   if (typeof text !== "string" || text.trim() === "" || !Array.isArray(to)) return null;
-  return { text: text.trim(), to: to.filter((pid): pid is number => Number.isInteger(pid)) };
+  return { text: text.trim(), to: to.filter((pid): pid is number => Number.isInteger(pid)), about: messageAbout(about) };
 }
 
 function sendList(value: unknown): { docId: string; highlightIds: unknown; documentNote: unknown }[] {
@@ -484,7 +486,7 @@ function registerIpcHandlers(): void {
     }
     // After the notes: a wait that wakes on the message finds them recorded
     const said = sendMessage(message);
-    if (said !== null && via.via === "send") await agents.message(said.to, said.text);
+    if (said !== null && via.via === "send") await agents.message(said.to, said.text, said.about ?? undefined);
     if (sent.length > 0) notifyMarksChanged();
     return { roundId, documents: sent };
   });

@@ -155,6 +155,17 @@ describe("formatReviewNotes", () => {
     expect(formatReviewNotes([], undefined, { message: "  Stop the loop.  " }).text).toBe("Message from the user: Stop the loop.");
     expect(formatReviewNotes([doc([])], "Fix {documents}.", { message: "Stop." }).text).toBe("Message from the user: Stop.");
   });
+
+  it("says what each message is about", () => {
+    const about = { kind: "document" as const, path: "/repo/docs/adr.md" };
+    expect(formatReviewNotes([], undefined, { message: { text: "Implement it", about } }).text).toBe(
+      "Message from the user, about /repo/docs/adr.md: Implement it",
+    );
+    const text = formatReviewNotes([], undefined, {
+      message: [{ text: "Go on with these.", about: { kind: "folder", path: "/repo/docs/" } }, { text: "Then stop." }],
+    }).text;
+    expect(text).toBe("Message from the user, about the documents in /repo/docs/: Go on with these.\n\nMessage from the user: Then stop.");
+  });
 });
 
 describe("reviewPath", () => {

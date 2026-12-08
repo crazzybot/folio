@@ -9,4 +9,4 @@ export {
   reviewPath,
   statusRequest,
 } from "../../packages/core/src/reviewNotes";
-export type { ReviewDocument, ReviewNote, ReviewNotes } from "../../packages/core/src/reviewNotes";
+export type { MessageAbout, ReviewDocument, ReviewNote, ReviewNotes, UserMessage } from "../../packages/core/src/reviewNotes";

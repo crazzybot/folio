@@ -11,6 +11,7 @@ import type { FSWatcher } from "node:fs";
 import path from "node:path";
 import { agentsFolder, liveAgents, postMessage, requestStop, requestStopSync } from "../../packages/core/src/agents";
 import type { AgentPresence, AgentState, StopReason } from "../../packages/core/src/agents";
+import type { MessageAbout } from "../../packages/core/src/reviewNotes";
 import { realPath } from "../../packages/core/src/marks";
 
 // A deadline passes without a file changing: check again this often
@@ -128,12 +129,13 @@ export class AgentTracker {
 
   /**
    * Leave the user's message from the Send dialog for the sessions `pids`
-   * (send-message.md): only those shown now, so a message never waits for
-   * a session that's gone. Resolves to how many it went to.
+   * (send-message.md), with what it's about: only those shown now, so a
+   * message never waits for a session that's gone. Resolves to how many it
+   * went to.
    */
-  async message(pids: readonly number[], text: string): Promise<number> {
+  async message(pids: readonly number[], text: string, about?: MessageAbout): Promise<number> {
     const to = this.sessions.filter((s) => pids.includes(s.pid));
-    for (const session of to) await postMessage(this.dataDir, session.pid, text);
+    for (const session of to) await postMessage(this.dataDir, session.pid, text, about);
     return to.length;
   }
 
