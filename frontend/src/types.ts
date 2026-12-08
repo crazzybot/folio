@@ -1,3 +1,4 @@
+import type { Bookmark, DocumentNote, Highlight, Round } from "../../packages/core/src/markTypes";
 import type { MessageAbout } from "../../packages/core/src/reviewNotes";
 
 
@@ -97,132 +98,26 @@ export interface NavigationState {
 
 // ─── Marks ───────────────────────────────────────────────────────────────────
 
-export const HIGHLIGHT_COLORS = ["yellow", "green", "blue", "pink"] as const;
-export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
+// The marks' types are the core's, which stores and validates them
+// (packages/core/src/markTypes.ts): one definition, so a field added there
+// reaches the frontend, and a field the frontend sets must be added there.
+export type {
+  Author,
+  Bookmark,
+  BookmarkHeading,
+  DocumentNote,
+  Highlight,
+  NoteKind,
+  NoteState,
+  Reply,
+  Round,
+  Thread,
+} from "../../packages/core/src/markTypes";
+export { COLORS as HIGHLIGHT_COLORS } from "../../packages/core/src/markTypes";
+export type { Color as HighlightColor } from "../../packages/core/src/markTypes";
 
-/** Where a highlight is in the document's rendered text (see anchoring.ts). */
-export interface TextAnchor {
-  quote: { exact: string; prefix: string; suffix: string };
-  position: { start: number; end: number };
-  /**
-   * The headings above the passage, outermost first: where its note stays
-   * when the passage can't be found (sectionAnchor.ts). Absent before the
-   * first heading.
-   */
-  section?: BookmarkHeading[];
-}
-
-/**
- * Where a note is in the review loop (docs/design/sending-notes.md): not sent
- * yet, sent (the agent has it), addressed (the agent says it's done),
- * resolved (the user agrees).
- */
-export type NoteState = "open" | "sent" | "addressed" | "resolved";
-/** What an agent's note asks of the user: an answer, a pick of its options, or nothing. */
-export type NoteKind = "question" | "decision" | "comment";
-
-/** Who wrote a note or reply: the user, a coding agent (over MCP), or an imported pull request comment. */
-export type Author = { kind: "user" } | { kind: "agent"; name: string } | { kind: "github"; login: string };
-
-/** An answer in a note's thread (docs/design/agent-integration.md). */
-export interface Reply {
-  id: string;
-  author: Author;
-  text: string;
-  at: string; // ISO-8601
-  /** The note's state before this reply (the user's) reopened it: deleting the reply restores it. Absent: open. */
-  reopened?: NoteState;
-  /** The user's answer to an agent's decision: the option picked (its index). The text is their comment, or the option's. */
-  choice?: number;
-  /** An agent's reply that asks the user to pick: 2 to 4 options. */
-  options?: string[];
-  /** An agent's reply that asks something, to answer in words (agent-questions.md). */
-  kind?: "question";
-}
-
-/** A note's thread; absent fields mean none yet. */
-export interface Thread {
-  /** Absent: the user. */
-  author?: Author;
-  /** Oldest first. */
-  replies?: Reply[];
-  /** When the user last saw the thread: replies after it are new. */
-  seen?: string;
-}
-
-export interface Highlight extends TextAnchor, Thread {
-  id: string;
-  color: HighlightColor;
-  note: string | null;
-  created: string; // ISO-8601
-  updated: string;
-  /** Absent: open. */
-  state?: NoteState;
-  /** The state Resolve took the note from: Unresolve goes back to it. Absent: open. Read only while resolved. */
-  resolvedFrom?: NoteState;
-  /** Set only when the user chose (Not for the agent, Send to agent); absent: private without a note, feedback with one. */
-  private?: boolean;
-  /**
-   * The text the agent says replaced the quote, until the viewer finds it and takes it as the quote (placing-notes.md).
-   * `first`: the passage of the agent's own note, replacing nothing.
-   */
-  passage?: { exact: string; at: string; first?: true };
-  /** The quote before the agent's passage took its place. */
-  replaced?: { exact: string; at: string };
-  /** An agent's note: what it asks of the user (agent-notes.md). Absent: the user's note. */
-  kind?: NoteKind;
-  /** A decision's options, 2 to 4; the user's pick is on their reply. */
-  options?: string[];
-}
-
-/** A bookmarked heading: its text, level and which of the same-text, same-level headings (0 = first). */
-export interface BookmarkHeading {
-  text: string;
-  level: number;
-  occurrence: number;
-}
-
-export interface Bookmark {
-  id: string;
-  /** null: the document itself. */
-  heading: BookmarkHeading | null;
-  created: string; // ISO-8601
-}
-
-/** A document that has marks. */
-/** A note on the document as a whole: a comment and / or a status to ask for (document-notes.md). */
-export interface DocumentNote extends Thread {
-  /** Markdown, or null. */
-  text: string | null;
-  /** The status to ask the document's author to change it to, or null. */
-  requestedStatus: string | null;
-  created: string; // ISO-8601
-  updated: string;
-  /** Absent: open. */
-  state?: NoteState;
-  /** The state Resolve took the note from: Unresolve goes back to it. Absent: open. Read only while resolved. */
-  resolvedFrom?: NoteState;
-  /** true: Not for the agent. A requested status is sent anyway. */
-  private?: boolean;
-  /** The document's status when the user last opened the note: a status reached since is new to them. */
-  statusSeen?: string;
-}
-
-/** Notes sent together: copied, sent to an agent in a review loop, or fetched by an agent. */
-export interface Round {
-  id: string;
-  at: string; // ISO-8601
-  via: "copy" | "send" | "mcp";
-  /** The agent that got them (via send or mcp): "Claude Code". */
-  client?: string;
-  /** The document's SHA-1 when sent. */
-  sha1: string;
-  /** The highlights sent. */
-  notes: string[];
-  documentNote?: boolean;
-  /** When the agent took the notes (a round via send); absent: not yet. */
-  picked?: string;
-}
+/** Where a highlight is in the document's rendered text (see anchoring.ts and sectionAnchor.ts). */
+export type TextAnchor = Pick<Highlight, "quote" | "position" | "section">;
 
 export interface DocumentMarks {
   docId: string;
