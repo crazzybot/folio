@@ -116,10 +116,9 @@ documents, as the Marks view's Send does.
   `CHANGELOG.md`. Check: `npm run build` in `docs-site`.
 - [x] Set this spec's status to `implemented`.
 
-## After this: replies on a done status change are dropped
+## After this: replies on a done status change were dropped
 
-Found while reviewing this spec; fixed in its own pull request once this
-one is done.
+Found while reviewing this spec; fixed in its own pull request after it.
 
 - **What happens.** The user replies to the agent on a document note that
   has no comment and whose status change is done (the status already
@@ -137,3 +136,7 @@ one is done.
   (`sendableNote`), in the MCP server (a round with only such a note
   returns it) and in the frontend's Send dialog, which uses the same
   function.
+- **What else it took.** `formatReviewNotes` printed a document note's
+  replies only under its comment, so a thread with no comment was left
+  out even once sent; it now prints the thread on its own. The Send
+  dialog lists such a note as **Note on this document** with its replies.

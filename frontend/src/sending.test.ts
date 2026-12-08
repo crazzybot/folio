@@ -78,6 +78,10 @@ describe("privacy", () => {
     expect([request?.text, request?.requestedStatus]).toEqual([null, "accepted"]);
     // A status the document already has isn't sent
     expect(sendableNote(docNote({ text: null, requestedStatus: "accepted" }), "accepted")).toBeNull();
+    // Unless the user replied to the agent since: the thread goes, without the request
+    const reply = sendableNote(docNote({ text: null, requestedStatus: "accepted", replies: [agentReply, userReply] }), "accepted");
+    expect([reply?.text, reply?.requestedStatus, reply?.replies?.length]).toEqual([null, null, 2]);
+    expect(sendableNote(docNote({ text: null, requestedStatus: "accepted", replies: [userReply, agentReply] }), "accepted")).toBeNull();
   });
 
   it("files marks under the state filter", () => {

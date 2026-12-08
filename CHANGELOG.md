@@ -35,6 +35,9 @@ turns them into the next release's section.
 - An agent's note on a passage copied from the start of a list item, with
   its number, bullet or checkbox, is now placed on that passage instead of
   under **Not found in the current text**.
+- Your reply on a document's note now reaches the agent when the note has
+  no comment and its status change is already made. Before, it was marked
+  sent but the agent got nothing.
 
 ## [0.16.0] — 2026-12-04
 
