@@ -143,6 +143,12 @@ and it doesn't change the document's status when they're all done.
 
 ## New and changed documents
 
+Folio watches the folder while it's open: save a document in your editor,
+or let the agent save it, and Folio shows the change in place, keeping your
+scroll position. New, renamed and deleted files show up in the list right
+away. Folio remembers the folder, and **File → Open Recent** lists the
+last 10.
+
 Folio remembers which version of each document you last read. A dot after a
 document's title means it changed since you read it; a ring means it's new.
 Collapsed folders show how many unread documents they hold, and the
