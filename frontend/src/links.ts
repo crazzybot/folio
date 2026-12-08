@@ -6,6 +6,8 @@
  * files in a repository.
  */
 
+import { LINKED_FILE_EXTENSIONS } from "../../packages/core/src/linkedFileTypes";
+
 export type LinkTarget =
   /** "#section" — a heading in the current document */
   | { kind: "anchor"; anchor: string }
@@ -17,19 +19,6 @@ export type LinkTarget =
   | { kind: "file"; location: string; openable: boolean }
   /** A relative link to something that isn't a workspace document */
   | { kind: "missing"; location: string };
-
-/**
- * Files a link may open (in its app on the desktop, in a new tab in the live
- * demo): documents, data, office files, images and media — never HTML,
- * SVG, scripts, executables, launchers or archives. Enforced by the desktop
- * app (desktop/src/files.ts); here it only decides how a link looks.
- */
-const OPENABLE_EXTENSIONS = new Set(
-  (
-    "pdf txt log csv tsv json yaml yml xml rtf epub doc docx xls xlsx ppt pptx odt ods odp pages numbers " +
-    "png jpg jpeg gif webp avif bmp ico heic tif tiff mp3 m4a aac wav flac ogg mp4 m4v mov webm"
-  ).split(" "),
-);
 
 // RFC 3986 scheme ("https:", "mailto:", …) or a protocol-relative "//host"
 const EXTERNAL_HREF = /^([a-z][a-z\d+.-]*:|\/\/)/i;
@@ -99,7 +88,7 @@ export function resolveLink(
     const isMarkdown = /\.(md|markdown)$/i.test(name);
     if (!hasExtension || isMarkdown) return { kind: "missing", location };
     const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
-    return { kind: "file", location, openable: OPENABLE_EXTENSIONS.has(extension) };
+    return { kind: "file", location, openable: LINKED_FILE_EXTENSIONS.has(`.${extension}`) };
   }
 
   if (location === currentLocation && anchor !== null) return { kind: "anchor", anchor };
