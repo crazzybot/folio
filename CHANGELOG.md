@@ -8,6 +8,8 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+## [0.17.0] — 2026-12-08
+
 ### Added
 
 - **Marks** in the document bar lists the open document's notes,
@@ -18,13 +20,11 @@ turns them into the next release's section.
 - **Bookmarks** in the title bar, beside **Recent**, lists every
   bookmarked document and heading, and opens each one. In the desktop
   app: `⇧⌘B` / `Ctrl+Shift+B`.
-
 - The Send dialog's **Message** says what it's about: **About** beside it
   names the open document, its folder or the whole workspace, and the
   agent gets the message with that path ("Message from the user, about
   …"). It starts on the document the dialog was opened for, or the
   focused folder from the **Marks** view. Needs Folio MCP server 0.9.0.
-
 - Colours in inline code, such as `#0b1622`, `rgb()`, `hsl()`, `oklch()`
   or `rebeccapurple`, get a chip of that colour. Hover over one, or `Tab`
   to it, for a card with the colour as hex, RGB, HSL and OKLCH, each with
@@ -856,6 +856,7 @@ the `folio-data` volume.
 First release: signed and notarized macOS builds (Apple Silicon and Intel),
 Windows and Linux builds, and in-app updates.
 
+[0.17.0]: https://github.com/crazzybot/folio/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/crazzybot/folio/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/crazzybot/folio/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/crazzybot/folio/compare/v0.14.0...v0.15.0
