@@ -8,6 +8,14 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Added
+
+- Colours in inline code, such as `#0b1622`, `rgb()`, `hsl()`, `oklch()`
+  or `rebeccapurple`, get a chip of that colour. Hover over one, or `Tab`
+  to it, for a card with the colour as hex, RGB, HSL and OKLCH, each with
+  **Copy**, and its contrast on the page. **Aa** → **Smart values** turns
+  them off.
+
 ### Changed
 
 - `/folio:build` in Folio's Claude Code plugin writes the specs and ADRs

@@ -20,6 +20,8 @@ import type { ReadingPosition } from "../readingPosition";
 import { restoreViewAnchor, viewAnchor } from "../viewAnchor";
 import type { ViewAnchor } from "../viewAnchor";
 import rehypeHeadingIds from "../headingIds";
+import rehypeSmartValues from "../smartValues/rehypeSmartValues";
+import MarkdownCode from "./SmartValue";
 import { clearMatches, findMatches, showMatches } from "../searchHighlight";
 import MarksLayer from "./MarksLayer";
 import { findBookmark, headingIdentities, sameHeading } from "../bookmarks";
@@ -134,6 +136,8 @@ interface MarkdownViewerProps {
   markHandlers?: MarkHandlers;
   /** The shown document's highlights as the viewer placed them (the rest can't be). */
   onLocatedChange?: (located: Located) => void;
+  /** Colour chips and cards on values in inline code (Display menu → Smart values; smart-values.md). */
+  smartValues?: boolean;
 }
 
 export interface MarkHandlers {
@@ -503,6 +507,7 @@ const markdownComponents: Components = {
   a: MarkdownLink,
   pre: MarkdownPre,
   img: MarkdownImage,
+  code: MarkdownCode,
 };
 
 // ---------------------------------------------------------------------------
@@ -544,18 +549,18 @@ const CLOBBER_PREFIX = defaultSchema.clobberPrefix ?? "user-content-";
 
 type RehypePluginList = NonNullable<MarkdownOptions["rehypePlugins"]>;
 
-function buildRehypePlugins(katex: RehypeKatex | null): RehypePluginList {
+function buildRehypePlugins(katex: RehypeKatex | null, smartValues: boolean): RehypePluginList {
   return [
     rehypeRaw,
     [rehypeSanitize, defaultSchema],
     ...(katex === null ? [] : [katex]),
     [rehypeHighlight, rehypeHighlightOptions],
+    // After sanitizing: it only marks inline code that holds a value (smart-values.md)
+    ...(smartValues ? [rehypeSmartValues] : []),
     // Last, so heading ids come from the text as rendered
     rehypeHeadingIds,
   ];
 }
-
-const rehypePluginsWithoutKatex = buildRehypePlugins(null);
 
 // $…$ / $$…$$ / ```math math (KaTeX), with GitHub's rules for single dollars
 // (Plus Obsidian's [[wiki links]], added per document; see remarkPlugins below.)
@@ -632,6 +637,7 @@ export default function MarkdownViewer({
   markFocus = null,
   markHandlers,
   onLocatedChange,
+  smartValues = true,
 }: MarkdownViewerProps): React.ReactElement {
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -767,8 +773,8 @@ export default function MarkdownViewer({
   }, [needsKatex]);
   const loading = documentLoading || needsKatex;
   const rehypePlugins = useMemo(
-    () => (katex === null || katex === "failed" ? rehypePluginsWithoutKatex : buildRehypePlugins(katex)),
-    [katex],
+    () => buildRehypePlugins(katex === null || katex === "failed" ? null : katex, smartValues),
+    [katex, smartValues],
   );
 
   // -------------------------------------------------------------------------

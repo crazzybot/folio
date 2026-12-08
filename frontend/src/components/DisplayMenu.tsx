@@ -4,6 +4,12 @@ import type { DocStyle, FontSize, ReadingWidth } from "../readerPrefs";
 import { THEME_OPTIONS } from "../theme";
 import type { ThemePreference } from "../theme";
 import styles from "./Menu.module.css";
+
+// Colour chips and cards on values in inline code: a row like the others
+const SMART_VALUES_OPTIONS = [
+  { id: "on", label: "On" },
+  { id: "off", label: "Off" },
+] as const;
 import { useMenuButton } from "./useMenuButton";
 
 interface DisplayMenuProps {
@@ -15,13 +21,16 @@ interface DisplayMenuProps {
   onFontSizeChange: (id: FontSize["id"]) => void;
   docStyle: DocStyle["id"];
   onDocStyleChange: (id: DocStyle["id"]) => void;
+  /** Colour chips and cards on values in inline code (smart-values.md). */
+  smartValues: boolean;
+  onSmartValuesChange: (on: boolean) => void;
   /** Class for the trigger button, so it matches the header's other icon buttons. */
   buttonClassName?: string | undefined;
 }
 
 /**
  * Header dropdown for display preferences: appearance (System / Light /
- * Dark), document style, reading width and font size, each a row of
+ * Dark), document style, reading width, font size and smart values, each a row of
  * buttons. Picking one applies it and closes the menu, as a menu does.
  * Where notes are shown has its own button (NotesMenu).
  */
@@ -34,6 +43,8 @@ export default function DisplayMenu({
   onFontSizeChange,
   docStyle,
   onDocStyleChange,
+  smartValues,
+  onSmartValuesChange,
   buttonClassName,
 }: DisplayMenuProps): React.ReactElement {
   const { open, close, rootRef, menuId, buttonProps, menuProps } = useMenuButton({ rows: true });
@@ -100,6 +111,11 @@ export default function DisplayMenu({
             FONT_SIZES.map((f) =>
               option(f.id, f.label, f.id === fontSize, onFontSizeChange, <span style={{ fontSize: f.value }}>A</span>),
             ),
+          )}
+          {row(
+            "values",
+            "Smart values",
+            SMART_VALUES_OPTIONS.map((o) => option(o.id, o.label, (o.id === "on") === smartValues, (id) => onSmartValuesChange(id === "on"))),
           )}
         </div>
       )}
