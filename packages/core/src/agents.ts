@@ -20,6 +20,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, promises as fs, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import type { MessageAbout } from "./reviewNotes";
 
 const VERSION = 1;
 // Between one wait and the next the agent replies or calls again: a waiting
@@ -107,6 +108,8 @@ export interface AgentMessage {
   /** When it was sent (ISO 8601). */
   at: string;
   text: string;
+  /** What it's about: a document or a folder; absent, the session's whole root. */
+  about?: MessageAbout;
 }
 
 const MESSAGE = /^(\d+)\.message-([\w-]+)\.json$/;
@@ -116,8 +119,8 @@ function messageFile(dataDir: string, pid: number, id: string): string {
 }
 
 /** Leave a message for session `pid`, whole (its wait never reads half a file). */
-export async function postMessage(dataDir: string, pid: number, text: string): Promise<AgentMessage> {
-  const message: AgentMessage = { id: randomUUID(), at: new Date().toISOString(), text };
+export async function postMessage(dataDir: string, pid: number, text: string, about?: MessageAbout): Promise<AgentMessage> {
+  const message: AgentMessage = { id: randomUUID(), at: new Date().toISOString(), text, ...(about === undefined ? {} : { about }) };
   const file = messageFile(dataDir, pid, message.id);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(`${file}.tmp`, JSON.stringify(message) + "\n", "utf8");
@@ -139,9 +142,10 @@ export async function messagesFor(dataDir: string, pid: number, { take = false }
     if (MESSAGE.exec(name)?.[1] !== String(pid)) continue;
     const file = path.join(folder, name);
     try {
-      const value = JSON.parse(await fs.readFile(file, "utf8")) as Partial<AgentMessage>;
+      const value = JSON.parse(await fs.readFile(file, "utf8")) as Partial<AgentMessage> & { about?: unknown };
       if (typeof value.id === "string" && typeof value.at === "string" && typeof value.text === "string") {
-        found.push({ id: value.id, at: value.at, text: value.text });
+        const about = messageAbout(value.about);
+        found.push({ id: value.id, at: value.at, text: value.text, ...(about === null ? {} : { about }) });
       }
       if (take) await fs.rm(file, { force: true });
     } catch {
@@ -149,6 +153,14 @@ export async function messagesFor(dataDir: string, pid: number, { take = false }
     }
   }
   return found.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+}
+
+/** A message file's `about`, checked: null when it's absent or not one. */
+export function messageAbout(value: unknown): MessageAbout | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { kind, path: where } = value as { kind?: unknown; path?: unknown };
+  if ((kind !== "document" && kind !== "folder") || typeof where !== "string" || where === "") return null;
+  return { kind, path: where };
 }
 
 /** Remove the messages nobody took for session `pid`: its loop ended. Synchronous, for the exit. */

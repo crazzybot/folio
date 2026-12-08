@@ -46,7 +46,8 @@ review with `folio_wait_for_review` and keep going until you stop it. In
 Folio, **Send** in the **Send review notes** dialog, or **Save and Send** on
 a note, hands your notes straight to it. The agent addresses them, answers
 each one, and waits for the next round. A message typed in the dialog's
-**Message** box reaches it too, with the notes or on its own.
+**Message** box reaches it too, with the notes or on its own, and says
+which document or folder it's about.
 
 In Claude Code, the wait runs as a background command,
 `~/.folio/bin/folio-wait`, which the server keeps up to date. Allow it once

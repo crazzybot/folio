@@ -10,6 +10,7 @@
 
 import type { NoteIconKind } from "./noteIcons";
 import { agentAsks, answeredBy, isPrivate, openOptions, optionsBefore, pickedOption, sendableNote } from "../../packages/core/src/reviewNotes";
+import { inFolder } from "./documentTree";
 import { latestMessage, newsOf, type LatestMessage } from "./threads";
 import type { DocumentMeta, DocumentNote, Highlight, NoteKind, NoteState, Round, SendDocument } from "./types";
 
@@ -420,4 +421,69 @@ export function othersTitles(docs: readonly DocumentMeta[], shown = 5): string {
   const titles = docs.slice(0, shown).map((doc) => doc.title);
   const more = docs.length - titles.length;
   return [...titles, ...(more > 0 ? [`and ${more} more`] : [])].join("\n");
+}
+
+/** What the Send dialog's message can be about (send-message.md): a document, a folder, or the whole workspace. */
+export type AboutKind = "document" | "folder" | "workspace";
+
+export interface AboutChoice {
+  kind: AboutKind;
+  /** The chip's text: "marks-dropdown.md", "docs/design/", "whole workspace". */
+  label: string;
+  /** The document's or folder's workspace location; "" for the workspace. */
+  location: string;
+}
+
+function folderOf(location: string): string {
+  const slash = location.lastIndexOf("/");
+  return slash < 0 ? "" : location.slice(0, slash);
+}
+
+/** The nearest folder that holds every one of `locations`; "" for the workspace. */
+function commonFolder(locations: readonly string[]): string {
+  let folder = folderOf(locations[0] ?? "");
+  while (folder !== "" && !locations.every((location) => inFolder(location, folder))) folder = folderOf(folder);
+  return folder;
+}
+
+/**
+ * The chip's choices for a dialog showing `docs`, and the one it starts on.
+ * This document, only for one document; the focused folder, or else the
+ * nearest one holding the documents, when it's below the agent's `root`
+ * (its workspace location, "" for the workspace); and the whole workspace.
+ * Opened for one document, the chip starts on it; once other documents are
+ * included, on their folder; from the Marks view, on the focused folder.
+ */
+export function aboutChoices({
+  docs,
+  forDocument,
+  focus,
+  root,
+}: {
+  docs: readonly DocumentMeta[];
+  forDocument: boolean;
+  focus: string | null;
+  root: string;
+}): { choices: AboutChoice[]; preferred: AboutKind } {
+  const below = (folder: string) => folder !== "" && folder !== root && (root === "" || folder.startsWith(root + "/"));
+  const locations = docs.map((doc) => doc.location);
+  const focused = focus !== null && below(focus) && locations.every((location) => inFolder(location, focus));
+  const folder = focused ? focus : commonFolder(locations);
+  const one = docs.length === 1 ? docs[0] : undefined;
+
+  const choices: AboutChoice[] = [];
+  if (one !== undefined) choices.push({ kind: "document", label: one.filename, location: one.location });
+  if (below(folder)) choices.push({ kind: "folder", label: `${folder}/`, location: folder });
+  choices.push({ kind: "workspace", label: "whole workspace", location: "" });
+
+  const hasFolder = choices.some((c) => c.kind === "folder");
+  const preferred: AboutKind =
+    forDocument && one !== undefined ? "document" : (forDocument || focused) && hasFolder ? "folder" : "workspace";
+  return { choices, preferred };
+}
+
+/** The choice the chip shows: the user's, while it's offered, else the one it starts on. */
+export function aboutShown(choices: readonly AboutChoice[], preferred: AboutKind, chosen: AboutKind | null): AboutChoice {
+  const workspace: AboutChoice = { kind: "workspace", label: "whole workspace", location: "" };
+  return choices.find((c) => c.kind === chosen) ?? choices.find((c) => c.kind === preferred) ?? workspace;
 }

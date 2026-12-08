@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  aboutChoices,
+  aboutShown,
   plainMarkdown,
   agentNoteLabel,
   isOpenQuestion,
@@ -78,6 +80,10 @@ describe("privacy", () => {
     expect([request?.text, request?.requestedStatus]).toEqual([null, "accepted"]);
     // A status the document already has isn't sent
     expect(sendableNote(docNote({ text: null, requestedStatus: "accepted" }), "accepted")).toBeNull();
+    // Unless the user replied to the agent since: the thread goes, without the request
+    const reply = sendableNote(docNote({ text: null, requestedStatus: "accepted", replies: [agentReply, userReply] }), "accepted");
+    expect([reply?.text, reply?.requestedStatus, reply?.replies?.length]).toEqual([null, null, 2]);
+    expect(sendableNote(docNote({ text: null, requestedStatus: "accepted", replies: [userReply, agentReply] }), "accepted")).toBeNull();
   });
 
   it("files marks under the state filter", () => {
@@ -349,5 +355,48 @@ describe("notes left in other documents", () => {
     expect(othersTitles([adr, plan])).toBe("docs/adr/0001.md\ndocs/plan.md");
     const seven = Array.from({ length: 7 }, (_, i) => doc(`d${i}.md`));
     expect(othersTitles(seven)).toBe("d0.md\nd1.md\nd2.md\nd3.md\nd4.md\nand 2 more");
+  });
+});
+
+describe("what the message is about", () => {
+  const spec = doc("docs/design/spec.md");
+  const plan = doc("docs/design/plan.md");
+  const adr = doc("docs/adr/0001.md");
+  const kinds = (r: ReturnType<typeof aboutChoices>) => r.choices.map((c) => `${c.kind}:${c.label}`);
+
+  it("starts on the document it was opened for, offering its folder and the workspace", () => {
+    const about = aboutChoices({ docs: [spec], forDocument: true, focus: null, root: "" });
+    expect(kinds(about)).toEqual(["document:docs/design/spec.md", "folder:docs/design/", "workspace:whole workspace"]);
+    expect(about.preferred).toBe("document");
+    // The focused folder, when it holds the document
+    expect(kinds(aboutChoices({ docs: [spec], forDocument: true, focus: "docs", root: "" }))[1]).toBe("folder:docs/");
+    // Nothing below the agent's root: no folder
+    expect(kinds(aboutChoices({ docs: [spec], forDocument: true, focus: null, root: "docs/design" }))).toEqual([
+      "document:docs/design/spec.md",
+      "workspace:whole workspace",
+    ]);
+  });
+
+  it("moves to the documents' folder once others are included, or the workspace", () => {
+    expect(aboutChoices({ docs: [spec, plan], forDocument: true, focus: null, root: "" })).toEqual({
+      choices: [
+        { kind: "folder", label: "docs/design/", location: "docs/design" },
+        { kind: "workspace", label: "whole workspace", location: "" },
+      ],
+      preferred: "folder",
+    });
+    expect(aboutChoices({ docs: [spec, adr], forDocument: true, focus: null, root: "" }).preferred).toBe("folder"); // docs/
+    expect(aboutChoices({ docs: [spec, doc("README.md")], forDocument: true, focus: null, root: "" }).preferred).toBe("workspace");
+  });
+
+  it("starts from the Marks view on the focused folder, else the workspace", () => {
+    expect(aboutChoices({ docs: [spec, plan], forDocument: false, focus: "docs/design", root: "" }).preferred).toBe("folder");
+    expect(aboutChoices({ docs: [spec, plan], forDocument: false, focus: null, root: "" }).preferred).toBe("workspace");
+  });
+
+  it("keeps the user's choice while it's offered", () => {
+    const { choices, preferred } = aboutChoices({ docs: [spec, plan], forDocument: true, focus: null, root: "" });
+    expect(aboutShown(choices, preferred, "workspace").kind).toBe("workspace");
+    expect(aboutShown(choices, preferred, "document").kind).toBe("folder");
   });
 });

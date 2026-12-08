@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentsFolder, dropMessages, isLive, liveAgents, messagesFor, postMessage, requestStop, requestStopSync, stopFile, stopRequested, writePresence } from "../src/agents";
+import { agentsFolder, dropMessages, isLive, liveAgents, messageAbout, messagesFor, postMessage, requestStop, requestStopSync, stopFile, stopRequested, writePresence } from "../src/agents";
 import type { AgentPresence } from "../src/agents";
 
 const NOW = Date.parse("2026-11-14T12:00:00Z");
@@ -98,5 +98,15 @@ describe("messages", () => {
 
     dropMessages(dataDir, 2);
     expect(await messagesFor(dataDir, 2)).toEqual([]);
+  });
+
+  it("keep what a message is about, and drop one that isn't valid", async () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "folio-agents-"));
+    const about = { kind: "document" as const, path: "/repo/docs/adr.md" };
+    const sent = await postMessage(dataDir, 1, "Implement it", about);
+    expect(sent.about).toEqual(about);
+    expect((await messagesFor(dataDir, 1))[0]?.about).toEqual(about);
+    expect(messageAbout({ kind: "workspace", path: "/repo" })).toBeNull();
+    expect(messageAbout({ kind: "folder", path: "" })).toBeNull();
   });
 });

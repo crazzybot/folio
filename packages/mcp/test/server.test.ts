@@ -106,4 +106,15 @@ describe("the MCP server", () => {
     expect(text).toContain("with no notes: do what it asks");
     expect(text).not.toContain("folio_reply");
   });
+
+  it("says what a message is about, on its line and in what to do", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "folio-mcp-root-"));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "folio-mcp-data-"));
+    const { callTool } = await session(new Folio({ root, dataDir, settings: () => ({}), watch: false }), "claude-code");
+    const doc = path.join(root, "spec.md");
+    await postMessage(dataDir, process.pid, "Implement it", { kind: "document", path: doc });
+    const { text } = await callTool("folio_wait_for_review", { timeoutSeconds: 10 });
+    expect(text.startsWith(`Message from the user, about ${doc}: Implement it\n\n---\n`)).toBe(true);
+    expect(text).toContain(`It's about the document ${doc}: read it first`);
+  });
 });

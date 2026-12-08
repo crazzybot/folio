@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { ReviewNotes } from "../reviewNotes";
-import { defaultSelection, picked } from "../sending";
-import type { Picked, SendGroup, SendItem } from "../sending";
+import type { MessageAbout, ReviewNotes, UserMessage } from "../reviewNotes";
+import { aboutShown, defaultSelection, picked } from "../sending";
+import type { AboutChoice, AboutKind, Picked, SendGroup, SendItem } from "../sending";
 import { getItem, setItem } from "../storage";
 import { threadSummary } from "../threads";
 import type { AgentSession, SendMessage } from "../types";
@@ -14,8 +14,10 @@ const IS_MAC = window.markdownApi?.platform === "darwin" || navigator.platform.t
 const TAB_KEY = "folio.sendDialogTab";
 
 // The message being written (send-message.md): kept while the app runs, so
-// closing the dialog doesn't lose it, and never stored
+// closing the dialog doesn't lose it, and never stored; with what it's
+// about, when the user picked that
 let draft = "";
+let draftAbout: AboutKind | null = null;
 
 /**
  * Write `text` to the clipboard. False when the page can't: outside a secure
@@ -48,7 +50,11 @@ interface SendNotesDialogProps {
   agents: readonly AgentSession[];
   groups: readonly SendGroup[];
   /** The text the agent gets for the ticked notes, with the user's message first. */
-  format: (picks: readonly Picked[], message?: string) => ReviewNotes;
+  format: (picks: readonly Picked[], message?: UserMessage) => ReviewNotes;
+  /** What the message can be about, and the choice the chip starts on (send-message.md). */
+  about: { choices: readonly AboutChoice[]; preferred: AboutKind };
+  /** A choice as the agent is given it: the document's or folder's path; none for the workspace. */
+  messageAbout: (choice: AboutChoice) => MessageAbout | undefined;
   /** Don't send these notes again: copying makes them sent. */
   markSent: boolean;
   onMarkSentChange: (on: boolean) => void;
@@ -95,6 +101,8 @@ export default function SendNotesDialog({
   agents,
   groups,
   format,
+  about,
+  messageAbout,
   markSent,
   onMarkSentChange,
   onSent,
@@ -113,6 +121,7 @@ export default function SendNotesDialog({
   const textRef = useRef<HTMLPreElement>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const messageId = useId();
+  const aboutId = useId();
   const titleId = useId();
   const [tab, setTab] = useState<"list" | "text">(() => (getItem(TAB_KEY) === "text" ? "text" : "list"));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => defaultSelection(groups));
@@ -120,6 +129,9 @@ export default function SendNotesDialog({
   const [status, setStatus] = useState<"idle" | "copied" | "sent" | "manual">("idle");
   const [message, setMessage] = useState(draft);
   const said = message.trim();
+  const [chosenAbout, setChosenAbout] = useState<AboutKind | null>(draftAbout);
+  const shownAbout = aboutShown(about.choices, about.preferred, chosenAbout);
+  const saidAbout = messageAbout(shownAbout);
   const live = agents.length > 0;
   const recorded = useRef(false);
 
@@ -136,7 +148,7 @@ export default function SendNotesDialog({
   const keys = useMemo(() => new Set(groups.flatMap((g) => [...g.items, ...g.sentBefore].map((i) => i.key))), [groups]);
   const selected = useMemo(() => new Set([...chosen].filter((k) => keys.has(k))), [chosen, keys]);
   const picks = useMemo(() => picked(groups, selected), [groups, selected]);
-  const notes = useMemo(() => format(picks, said), [format, picks, said]);
+  const notes = useMemo(() => format(picks, { text: said, about: saidAbout }), [format, picks, said, saidAbout]);
   const count = picks.reduce((n, p) => n + p.highlights.length + (p.note === undefined ? 0 : 1), 0);
   // Something to send: a note ticked, or a message typed
   const ready = count > 0 || said !== "";
@@ -181,14 +193,21 @@ export default function SendNotesDialog({
   const record = (agent: string | null) => {
     if (recorded.current) return;
     recorded.current = true;
-    onSent(picks, markSent, agent, said === "" ? null : { text: said, to: agent === null ? [] : agents.map((a) => a.pid) });
-    // Said: the next dialog starts empty
+    const to = agent === null ? [] : agents.map((a) => a.pid);
+    onSent(picks, markSent, agent, said === "" ? null : { text: said, to, ...(saidAbout === undefined ? {} : { about: saidAbout }) });
+    // Said: the next dialog starts empty, on its own default
     draft = "";
+    draftAbout = null;
   };
 
   const changeMessage = (text: string) => {
     draft = text;
     setMessage(text);
+  };
+
+  const chooseAbout = (kind: AboutKind) => {
+    draftAbout = kind;
+    setChosenAbout(kind);
   };
 
   const send = () => {
@@ -233,7 +252,7 @@ export default function SendNotesDialog({
     const target = e.target as HTMLElement;
     // In the message, Enter is a new line; ⌘↩ / Ctrl+Enter sends
     const inMessage = target instanceof HTMLTextAreaElement;
-    if (e.key === "Enter" && !(target instanceof HTMLButtonElement) && (!inMessage || e.metaKey || e.ctrlKey)) {
+    if (e.key === "Enter" && !(target instanceof HTMLButtonElement) && !(target instanceof HTMLSelectElement) && (!inMessage || e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       if (live) send();
       else copy();
@@ -404,9 +423,29 @@ export default function SendNotesDialog({
         )}
 
         <div className={styles.message}>
-          <label htmlFor={messageId} className={styles.messageLabel}>
-            Message
-          </label>
+          <div className={styles.messageHead}>
+            <label htmlFor={messageId} className={styles.messageLabel}>
+              Message
+            </label>
+            {/* What the message is about: dimmed until there's a message, since it says nothing about the notes */}
+            <span className={styles.about} data-empty={said === "" || undefined}>
+              <label htmlFor={aboutId}>About:</label>
+              <select
+                id={aboutId}
+                className={styles.aboutSelect}
+                value={shownAbout.kind}
+                aria-label="What the message is about"
+                title="The agent is told what the message is about"
+                onChange={(e) => chooseAbout(e.target.value as AboutKind)}
+              >
+                {about.choices.map((choice) => (
+                  <option key={choice.kind} value={choice.kind}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+            </span>
+          </div>
           <textarea
             id={messageId}
             ref={messageRef}
@@ -558,6 +597,8 @@ function ItemRow({
             </span>
             <span className={styles.itemBody}>
               {note?.requestedStatus != null && <span className={styles.quote}>Document: change status to {note.requestedStatus}</span>}
+              {/* Only a reply to send: the status change is made, and there's no comment */}
+              {note?.requestedStatus == null && note?.text == null && <span className={styles.quote}>Note on this document</span>}
               {note?.text != null && <span className={styles.itemNote}>{note.text}</span>}
               {replies !== null && (
                 <span className={styles.itemReplies} title={replies.title}>

@@ -157,6 +157,11 @@ Review Loop** (below).
   copied text. Enter starts a new line; `⌘↩` / `Ctrl+Enter` sends.
   What you type stays in the box until you send it, also if you close the
   dialog.
+- **About.** Beside **Message**, **About** says what the message is about,
+  so "implement it" reaches the agent with the document it means. Opened
+  from a document's **Send**, it's that document; from the **Marks** view,
+  the focused folder or the whole workspace. Pick another in its list: the
+  document, its folder, or **whole workspace**.
 - **Notes in other documents.** Opened from a document's **Send**, the
   dialog lists that document's notes only. When other documents have notes
   you haven't sent, such as answers to the agent's questions, a bar at the
@@ -345,7 +350,8 @@ plan's tasks in order:
 The copied text is Markdown. Each note has the document's file path and line
 (`/path/to/spec.md:42`), its section, the quoted passage and your note,
 followed by its replies so far, yours and the agent's. A message from the
-**Message** box comes first, as "Message from the user: …".
+**Message** box comes first, as "Message from the user: …", or
+"Message from the user, about /path/to/spec.md: …".
 Highlights without a note, and notes marked **Not for the agent**, are never sent.
 
 `⇧⌘C` / `Ctrl+Shift+C` copies the unsent notes without opening the dialog.

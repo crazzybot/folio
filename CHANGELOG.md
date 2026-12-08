@@ -10,6 +10,12 @@ turns them into the next release's section.
 
 ### Added
 
+- The Send dialog's **Message** says what it's about: **About** beside it
+  names the open document, its folder or the whole workspace, and the
+  agent gets the message with that path ("Message from the user, about
+  …"). It starts on the document the dialog was opened for, or the
+  focused folder from the **Marks** view. Needs Folio MCP server 0.9.0.
+
 - Colours in inline code, such as `#0b1622`, `rgb()`, `hsl()`, `oklch()`
   or `rebeccapurple`, get a chip of that colour. Hover over one, or `Tab`
   to it, for a card with the colour as hex, RGB, HSL and OKLCH, each with
@@ -35,6 +41,9 @@ turns them into the next release's section.
 - An agent's note on a passage copied from the start of a list item, with
   its number, bullet or checkbox, is now placed on that passage instead of
   under **Not found in the current text**.
+- Your reply on a document's note now reaches the agent when the note has
+  no comment and its status change is already made. Before, it was marked
+  sent but the agent got nothing.
 
 ## [0.16.0] — 2026-12-04
 

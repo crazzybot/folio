@@ -68,9 +68,10 @@ import { branchSentence, changesById, folderName, isOnBase, repositoryOf, status
 import SettingsPanel from "./components/SettingsPanel";
 import SendNotesDialog, { ReviewNotesIcon, copyText } from "./components/SendNotesDialog";
 import { formatReviewNotes, reviewPath } from "./reviewNotes";
-import { agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, othersSentence, othersTitles, othersToSend, picked, pickedUpBy, sendDocuments, sendGroups, unsentCount } from "./sending";
+import type { MessageAbout, UserMessage } from "./reviewNotes";
+import { aboutChoices, agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, othersSentence, othersTitles, othersToSend, picked, pickedUpBy, sendDocuments, sendGroups, unsentCount } from "./sending";
 import { newReplies, newsByDoc, repliedNotes, repliesParts, repliesSummary } from "./threads";
-import type { Picked, SendItem, StateFilter } from "./sending";
+import type { AboutChoice, Picked, SendItem, StateFilter } from "./sending";
 import type { Located } from "./marksView";
 import styles from "./App.module.css";
 import type { DocumentMeta, HighlightColor, ReadVersion, SendMessage, TextAnchor } from "./types";
@@ -893,6 +894,8 @@ function AppInner(): React.ReactElement {
             : {
                 title: `${others.length + 1} documents`,
                 docs: [open, ...others.map((doc, i) => ({ doc, source: sources[i] ?? "", withNote: true }))],
+                // Still opened for the document: the message's chip moves to their folder (send-message.md)
+                forDocument: true,
               },
         ),
       () => setStatusMessage({ text: "Couldn't read the other documents" }),
@@ -901,7 +904,7 @@ function AppInner(): React.ReactElement {
 
   /** The text the agent gets for picked notes. */
   const formatPicks = useCallback(
-    (picks: readonly Picked[], message?: string) =>
+    (picks: readonly Picked[], message?: UserMessage) =>
       formatReviewNotes(
         picks.map(({ group: { doc, source }, highlights, note }) => ({
           docId: doc.id,
@@ -918,6 +921,30 @@ function AppInner(): React.ReactElement {
       ),
     [reviewIntroText],
   );
+
+  // The agents Send reaches, and what the message can be about: their root bounds the folder offered
+  const sendingAgents = useMemo(
+    () => (sending === null ? [] : agents.filter((a) => sending.docs.some((d) => agentsFor([a], d.doc.location).length > 0))),
+    [agents, sending],
+  );
+  const sendingAbout = useMemo(
+    () =>
+      aboutChoices({
+        docs: sending?.docs.map((d) => d.doc) ?? [],
+        forDocument: sending?.forDocument === true,
+        focus,
+        root: sendingAgents[0]?.location ?? "",
+      }),
+    [sending, focus, sendingAgents],
+  );
+
+  /** A chip's choice as the agent is given it: the path the notes use, a folder's with its separator. */
+  const messageAboutOf = useCallback((choice: AboutChoice): MessageAbout | undefined => {
+    if (choice.kind === "workspace") return undefined;
+    const platform = window.markdownApi?.platform;
+    const where = reviewPath(choice.location, window.markdownApi?.workspacePath, platform);
+    return { kind: choice.kind, path: choice.kind === "folder" ? where + (platform === "win32" ? "\\" : "/") : where };
+  }, []);
 
   // Recording a send, with Undo in the status bar
   const { unsend } = marks;
@@ -1658,9 +1685,11 @@ function AppInner(): React.ReactElement {
       {sending !== null && (
         <SendNotesDialog
           title={sending.title}
-          agents={agents.filter((a) => sending.docs.some((d) => agentsFor([a], d.doc.location).length > 0))}
+          agents={sendingAgents}
           groups={sendingGroups}
           format={formatPicks}
+          about={sendingAbout}
+          messageAbout={messageAboutOf}
           markSent={markSent}
           onMarkSentChange={setMarkSent}
           onSent={recordSent}

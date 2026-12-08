@@ -46,16 +46,21 @@ export function isPrivate(h: { note: string | null; private?: boolean | undefine
 /**
  * The part of a document's note that goes to the agent: its comment unless
  * locked, and a status change the document doesn't have yet (always
- * feedback). Null when there's nothing to send.
+ * feedback). A thread whose latest reply is the user's goes too, even with
+ * nothing else left to send: the agent gets the thread. Null when there's
+ * nothing to send.
  */
-export function sendableNote<T extends Pick<DocumentNote, "text" | "requestedStatus"> & { private?: boolean | undefined }>(
-  note: T | undefined,
-  status: string | null | undefined,
-): T | null {
+export function sendableNote<
+  T extends Pick<DocumentNote, "text" | "requestedStatus"> & {
+    private?: boolean | undefined;
+    replies?: readonly { author: Author }[] | undefined;
+  },
+>(note: T | undefined, status: string | null | undefined): T | null {
   if (note === undefined) return null;
   const text = note.private === true ? null : note.text;
   const requestedStatus = requestDone(status, note.requestedStatus) ? null : note.requestedStatus;
-  return text === null && requestedStatus === null ? null : { ...note, text, requestedStatus };
+  const userReplied = note.private !== true && note.replies?.[note.replies.length - 1]?.author.kind === "user";
+  return text === null && requestedStatus === null && !userReplied ? null : { ...note, text, requestedStatus };
 }
 
 /**
@@ -87,6 +92,30 @@ export type ReviewHighlight = Pick<Highlight, "id" | "note" | "quote" | "positio
 export type ReviewDocumentNote = Pick<DocumentNote, "text" | "requestedStatus"> & {
   replies?: readonly Reply[] | undefined;
 };
+
+/**
+ * What a message from the Send dialog is about (send-message.md): a document
+ * or a folder, by the path the agent is given (a folder's ends with its
+ * separator). None: the agent's whole root.
+ */
+export interface MessageAbout {
+  kind: "document" | "folder";
+  path: string;
+}
+
+/** A message from the user, with what it's about. */
+export interface UserMessage {
+  text: string;
+  about?: MessageAbout | undefined;
+}
+
+/** A message's first line as the agent reads it: "Message from the user, about docs/x.md: …". */
+export function messageLead(about: MessageAbout | undefined): string {
+  if (about === undefined) return "Message from the user: ";
+  return about.kind === "document"
+    ? `Message from the user, about ${about.path}: `
+    : `Message from the user, about the documents in ${about.path}: `;
+}
 
 /** One document's notes to copy. */
 export interface ReviewDocument {
@@ -321,17 +350,22 @@ function shorten(quote: string): string {
  * answers in Folio, each note's id on its location line. `message`: the
  * user's message from the Send dialog (send-message.md), first, since it
  * frames the notes; with no notes, it goes alone, without the opening line.
+ * Several messages (taken in one wait) each get their own line, with what
+ * each is about.
  */
 export function formatReviewNotes(
   documents: readonly ReviewDocument[],
   intro?: string | null,
-  { noteIds = false, message }: { noteIds?: boolean; message?: string | undefined } = {},
+  { noteIds = false, message }: { noteIds?: boolean; message?: string | UserMessage | readonly UserMessage[] | undefined } = {},
 ): ReviewNotes {
   const out: string[] = [];
-  const said = message?.trim() ?? "";
-  if (said !== "") {
-    const [first = "", ...rest] = said.split(/\r?\n/);
-    out.push(`Message from the user: ${first}`, ...rest, "");
+  const messages = (typeof message === "string" ? [{ text: message }] : message === undefined ? [] : "text" in message ? [message] : message)
+    .map((m) => ({ ...m, text: m.text.trim() }))
+    .filter((m) => m.text !== "");
+  const said = messages.length > 0;
+  for (const m of messages) {
+    const [first = "", ...rest] = m.text.split(/\r?\n/);
+    out.push(`${messageLead(m.about)}${first}`, ...rest, "");
   }
   const notes: ReviewNote[] = [];
   let withoutLine = 0;
@@ -351,28 +385,33 @@ export function formatReviewNotes(
     const request = statusRequest(doc);
     if (request === null && requestDone(doc.status, doc.note?.requestedStatus)) requestsDone++;
     const comment = doc.note?.text?.trim() || null;
-    return highlights.length === 0 && request === null && comment === null ? [] : [{ doc, highlights, request, comment }];
+    // A thread goes even without a comment: the user's reply after a status change that's made
+    const thread = (doc.note?.replies?.length ?? 0) > 0;
+    const noted = request !== null || comment !== null || thread;
+    return highlights.length === 0 && !noted ? [] : [{ doc, highlights, request, comment, noted }];
   });
   const copied = parts.length > 0 ? parts.map((part) => part.doc) : documents;
-  const documentNotes = parts.filter((part) => part.request !== null || part.comment !== null).length;
+  const documentNotes = parts.filter((part) => part.noted).length;
 
   const opening =
     intro === undefined
       ? defaultIntro(copied, { withNotes: documentNotes > 0, withQuotes: parts.some((part) => part.highlights.length > 0) })
       : (intro?.replace(/\{documents\}/g, documentsLabel(copied)) ?? null);
   // A message alone: nothing to revise, so no opening line
-  if (opening !== null && opening.trim() !== "" && (parts.length > 0 || said === "")) out.push(opening.trim(), "");
+  if (opening !== null && opening.trim() !== "" && (parts.length > 0 || !said)) out.push(opening.trim(), "");
 
-  for (const { doc, highlights, request, comment } of parts) {
+  for (const { doc, highlights, request, comment, noted } of parts) {
     if (documents.length > 1) out.push(`## ${doc.path}`, "");
     // One document: the opening line names only the file, so its note says which one
-    else if (request !== null || comment !== null) out.push(`Document: ${doc.path}`);
+    else if (noted) out.push(`Document: ${doc.path}`);
     if (request !== null) out.push(request, "");
+    const replies = replyLines({ replies: doc.note?.replies }, "");
     if (comment !== null) {
       const [first = "", ...rest] = comment.split(/\r?\n/);
-      out.push(`Overall: ${first}`, ...rest);
-      out.push(...replyLines({ replies: doc.note?.replies }, ""));
-      out.push("");
+      out.push(`Overall: ${first}`, ...rest, ...replies, "");
+    } else if (replies.length > 0) {
+      // No comment to follow: the thread starts on the next line
+      out.push(...replies.slice(1), "");
     }
 
     for (const h of highlights) {

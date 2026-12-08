@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DocumentNote, Highlight } from "../src/marks";
+import type { DocumentNote, Highlight, Reply } from "../src/marks";
 import { answeredBy, formatReviewNotes, openOptions, optionsBefore, pickedOption, reviewPath, statusRequest } from "../src/reviewNotes";
 import type { ReviewDocument } from "../src/reviewNotes";
 
@@ -155,6 +155,17 @@ describe("formatReviewNotes", () => {
     expect(formatReviewNotes([], undefined, { message: "  Stop the loop.  " }).text).toBe("Message from the user: Stop the loop.");
     expect(formatReviewNotes([doc([])], "Fix {documents}.", { message: "Stop." }).text).toBe("Message from the user: Stop.");
   });
+
+  it("says what each message is about", () => {
+    const about = { kind: "document" as const, path: "/repo/docs/adr.md" };
+    expect(formatReviewNotes([], undefined, { message: { text: "Implement it", about } }).text).toBe(
+      "Message from the user, about /repo/docs/adr.md: Implement it",
+    );
+    const text = formatReviewNotes([], undefined, {
+      message: [{ text: "Go on with these.", about: { kind: "folder", path: "/repo/docs/" } }, { text: "Then stop." }],
+    }).text;
+    expect(text).toBe("Message from the user, about the documents in /repo/docs/: Go on with these.\n\nMessage from the user: Then stop.");
+  });
 });
 
 describe("reviewPath", () => {
@@ -224,6 +235,25 @@ describe("formatReviewNotes with a note on the document", () => {
       ["Review notes on adr.md. Please revise the document as described below.", "", "Document: docs/adr.md", "Overall: Good."].join("\n"),
     );
     expect([result.documentNotes, result.requestsDone]).toEqual([1, 1]);
+  });
+
+  it("copies the thread of a note whose status change is made and has no comment", () => {
+    const replies: Reply[] = [
+      { id: "r1", author: { kind: "agent", name: "Claude Code" }, text: "Changed the status line.", at: "2026-11-09T10:01:00Z" },
+      { id: "r2", author: { kind: "user" }, text: "Implement it", at: "2026-11-09T10:02:00Z" },
+    ];
+    const result = formatReviewNotes([adr({ status: "accepted", note: { ...note(null), replies } })]);
+    expect(result.text).toBe(
+      [
+        "Review notes on adr.md. Please revise the document as described below.",
+        "",
+        "Document: docs/adr.md",
+        "Reply from Claude Code: Changed the status line.",
+        "",
+        "My reply: Implement it",
+      ].join("\n"),
+    );
+    expect(result.documentNotes).toBe(1);
   });
 
   it("copies a document with a note and no highlights", () => {
