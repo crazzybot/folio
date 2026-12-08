@@ -177,6 +177,21 @@ describe("waitForReview", () => {
     expect(() => presence()).toThrow();
   });
 
+  it("gives the user's reply on a document note whose status change is done", async () => {
+    writeFileSync(adr(), ADR.replace("Status: proposed", "Status: accepted"));
+    await store.setNote(adr(), { text: null, requestedStatus: "accepted" });
+    await store.reply(adr(), null, { author: { kind: "agent", name: "Claude Code" }, text: "Changed the status line." });
+    await store.reply(adr(), null, { author: { kind: "user" }, text: "Implement it" });
+    const since = new Date().toISOString();
+    const waiting = wait({ since, timeoutMs: 5_000 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await store.send(adr(), { roundId: newRoundId(), highlightIds: [], documentNote: true, markSent: true, via: "send", client: "Claude Code" });
+    const sent = await waiting;
+    expect(sent?.text).toContain("Implement it");
+    expect(sent?.text).not.toContain("I've decided on");
+    expect([sent?.notes, sent?.documents]).toEqual([1, 1]);
+  });
+
   it("takes a message sent alone, once", async () => {
     const since = new Date().toISOString();
     const waiting = wait({ since, timeoutMs: 5_000 });

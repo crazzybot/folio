@@ -558,6 +558,8 @@ function ItemRow({
             </span>
             <span className={styles.itemBody}>
               {note?.requestedStatus != null && <span className={styles.quote}>Document: change status to {note.requestedStatus}</span>}
+              {/* Only a reply to send: the status change is made, and there's no comment */}
+              {note?.requestedStatus == null && note?.text == null && <span className={styles.quote}>Note on this document</span>}
               {note?.text != null && <span className={styles.itemNote}>{note.text}</span>}
               {replies !== null && (
                 <span className={styles.itemReplies} title={replies.title}>
