@@ -3,7 +3,7 @@
 The scanner, marks and reads stores, git queries, source mapping and the
 review notes' format, shared by the desktop app, the frontend and the MCP
 server. Before designing a change, read
-[docs/agent/index.md](../../docs/agent/index.md) and the subsystem's file.
+[docs/agent/index.md](../../docs/agent/index.md).
 
 Checks: `npm run typecheck && npm test` here, then the frontend's, the
 desktop app's and the MCP server's checks: each compiles this source.
@@ -28,5 +28,5 @@ desktop app's and the MCP server's checks: each compiles this source.
 
 - **An older app reads what a newer server wrote,** and the reverse: the
   MCP server is released on its own. Add fields as optional; renaming or
-  removing one needs the record's `VERSION` raised (see
-  [marks.md](../../docs/agent/marks.md)).
+  removing one needs the record's `VERSION` raised in
+  `packages/core/src/marks.ts`.

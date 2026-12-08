@@ -2,8 +2,7 @@
 
 The Electron main process (`desktop/src/main.ts`: window, `app://` scheme,
 IPC, menus), its preloads, the updater and packaging. Before designing a
-change, read [docs/agent/index.md](../docs/agent/index.md) and the
-subsystem's file.
+change, read [docs/agent/index.md](../docs/agent/index.md).
 
 Checks: `npx tsc --noEmit && npm test`. A change you can see in the app:
 the `verify-desktop` skill.

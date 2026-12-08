@@ -1,28 +1,30 @@
 # Folio's code, for coding agents
 
-Read this before designing a change or fixing a bug, then the file for the
-subsystem you're working on. It tells you where things are, what must stay
-true, and what a change touches. It doesn't replace reading the files you
-change. Why it exists, and how to keep it current:
-[design/agent-layer.md](../design/agent-layer.md).
+Read this before designing a change or fixing a bug. It says what no
+single file says: how the packages fit, the rules that hold across them,
+what's kept in two places, and the steps of the most common change. The
+code's own comments say the rest; read the files you change. Why it's this
+short: [design/agent-layer.md](../design/agent-layer.md) §8.
 
 **Keep it current.** When your change moves, renames or deletes something
-named here, or changes a rule or a recipe, update this map in the same pull
-request. `node scripts/check-agent-docs.mjs` checks that the paths and
+named here, or changes a rule or a recipe, update this file in the same
+pull request. `node scripts/check-agent-docs.mjs` checks that the paths and
 names still exist.
 
-## Subsystems
+## Where to start
 
-| File | Covers |
+| Area | Start from |
 |---|---|
-| [marks.md](marks.md) | Highlights, bookmarks, the document's note, threads; storing, anchoring, painting; moved documents |
-| [rendering.md](rendering.md) | Markdown to React: plugins, sanitizing, links, math, Mermaid, front matter |
-| [review-loop.md](review-loop.md) | Sending notes, rounds, the MCP server's tools, agents' presence and stop files |
-| [documents.md](documents.md) | The scanner, document IDs, reads and snapshots, search |
-| [watching.md](watching.md) | File watchers and how a change reaches the screen |
-| [git.md](git.md) | Read-only git: branches, changed documents, marks on other branches |
-| [agent-panel.md](agent-panel.md) | The terminal view, the pty, launching the agent |
-| [app-shell.md](app-shell.md) | `App.tsx`, the sidebars, the document bar and toolbar, drop-downs, menus, settings |
+| Marks: highlights, notes, bookmarks, threads | `packages/core/src/marks.ts`, `frontend/src/useMarks.ts`, `frontend/src/components/MarksLayer.tsx` |
+| Rendering Markdown | `frontend/src/components/MarkdownViewer.tsx`, `frontend/src/links.ts` |
+| Documents, IDs, reads, search | `packages/core/src/scanner.ts`, `packages/core/src/reads.ts`, `desktop/src/search.ts` |
+| Files changing on disk | `desktop/src/watcher.ts`, the `notify…` functions in `desktop/src/main.ts` |
+| Git (read-only) | `packages/core/src/git.ts`, `desktop/src/git.ts` |
+| The review loop and the MCP server | `packages/mcp/src/folio.ts`, `packages/core/src/reviewNotes.ts`, `packages/core/src/agents.ts`, `plugins/folio/skills/` |
+| The agent panel | `desktop/src/agentPanel.ts`, `frontend/src/agent/main.ts` |
+| The app's shell, menus, settings | `frontend/src/App.tsx`, `buildMenu` in `desktop/src/main.ts`, `desktop/src/settings.ts` |
+
+Each feature's design doc is in `docs/design/`, named after it.
 
 ## The big picture
 
@@ -82,6 +84,43 @@ names still exist.
   `frontend/src/demo/`. Check it in the demo too (`npm run dev:demo`).
 - **IPC handlers trust nothing.** Each calls `assertTrustedSender` first and
   takes its arguments as `unknown`, checking each one.
+
+## Kept in two places
+
+Nothing checks these agree; a change to one side compiles and is lost on
+the other.
+
+- **Types.** `frontend/src/types.ts` copies the core's mark and document
+  types (`packages/core/src/markTypes.ts`, `DocumentMeta`) and the desktop
+  app's git state (`desktop/src/git.ts`); `frontend/src/desktop.d.ts`
+  copies the preload's API.
+- **The demo's data source.** `frontend/src/demo/` re-implements what the
+  desktop app does over IPC: marks (`MAX_ROUNDS` included), reads and
+  search. `desktop/test/demoSearch.test.ts` runs both searches on the same
+  inputs; the rest only has the demo's own tests.
+- **Files a link may open:** `OPENABLE_EXTENSIONS` in `frontend/src/links.ts`
+  (how the link looks) and `LINKED_FILE_EXTENSIONS` in
+  `desktop/src/files.ts` (what the main process opens).
+- **Skipped folders:** in the scanner and in the watcher's `isRelevant`.
+- **The MCP tools' names and arguments:** in `packages/mcp/src/server.ts`
+  and in the plugin's skills (`plugins/folio/skills/*/SKILL.md`), which
+  are text an agent follows.
+
+## Traps
+
+- **The core drops keys it doesn't know.** `newHighlight` and
+  `updateHighlight` in `packages/core/src/marks.ts` copy only the fields
+  they validate: a field added in the frontend alone is lost quietly.
+- **Text Folio adds to the article** must be left out of the text model
+  (`data-marks-skip`, see `frontend/src/textModel.ts`), or every highlight
+  after it is anchored wrong.
+- **`marks:changed` reaches every window,** for the app's own writes too.
+  Work started from it must not write marks again.
+- **Fetches started by events can finish out of order.** Keep only the
+  latest, as `useShownDocument` does with its generation counter.
+- **The MCP server is released apart from the app.** An older app reads
+  what a newer server wrote, and the reverse: add stored fields as
+  optional; renaming one needs the record's `VERSION` raised.
 
 ## Recipe: a new IPC call
 

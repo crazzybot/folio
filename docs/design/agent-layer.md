@@ -1,6 +1,6 @@
 # A map of the code for coding agents
 
-Status: in-progress: steps 1 and 2 of 4 in §6 are done; measuring it and fixing what the maps found remain.
+Status: in-progress: steps 1 to 3 of 4 in §6 are done; fixing what the maps found remains.
 
 Most changes to Folio are made with a coding agent. The design docs in
 this folder say what each feature does and why. The code says how. Nothing
@@ -35,24 +35,22 @@ changes. The map tells it which files to read, and what not to break.
 
 ```
 docs/agent/
-  index.md            # start here: the big picture, rules, and the list below
-  marks.md            # one file per subsystem
-  rendering.md
-  …
-frontend/CLAUDE.md    # the package's own recipes; points to docs/agent/
+  index.md            # the big picture, rules across packages, what's kept twice, recipes
+frontend/CLAUDE.md    # the package's own rules and traps; points to docs/agent/
 desktop/CLAUDE.md
 packages/core/CLAUDE.md
 packages/mcp/CLAUDE.md
 ```
 
-**`docs/agent/`** holds most of it; the name says who it's for (settled in
-review, over `docs/internals/` and `docs/architecture/`). Subsystems cross packages: marks are
-stored by the core, served over IPC by the desktop app, painted by the
-frontend, and read by the MCP server. So a subsystem's file can't belong to
-one package.
+**`docs/agent/`** holds the part that crosses packages; the name says who
+it's for (settled in review, over `docs/internals/` and
+`docs/architecture/`). It's one file, `index.md`. It began as an index and
+eight subsystem files, which the measurements in §7 and §8 showed weren't
+worth their reading: they were cut (settled in review), and the few rules
+in them that no code comment states moved into the index.
 
 **A `CLAUDE.md` in each package** holds what only applies inside it: its
-own recipes and traps, and a line pointing to `docs/agent/`. Claude Code
+own rules and traps, and a line pointing to `docs/agent/`. Claude Code
 loads a folder's `CLAUDE.md` when it works on files in that folder, so the
 agent gets it without having to remember to read it. Only `CLAUDE.md`, not
 `AGENTS.md` beside it or imported by it (settled in review).
@@ -64,37 +62,23 @@ package would never load it there (settled in review).
 **The root `CLAUDE.md`** gets one line: read `docs/agent/index.md` before
 designing a change or fixing a bug.
 
-Subsystems, one file each:
+## 3. What goes in it
 
-| File | Covers |
-|---|---|
-| `marks.md` | Highlights, bookmarks, the document's note, threads; storing, anchoring, painting; moved documents |
-| `rendering.md` | Markdown to React: plugins, sanitizing, links, math, Mermaid, front matter |
-| `review-loop.md` | Sending notes, rounds, the MCP server's tools, agents' presence and stop files |
-| `documents.md` | The scanner, document IDs, reads and snapshots, search |
-| `watching.md` | File watchers and how a change reaches the screen |
-| `git.md` | Read-only git: branches, changed documents, marks on other branches |
-| `agent-panel.md` | The terminal view, the pty, launching the agent |
-| `app-shell.md` | `App.tsx`, the sidebars, the document bar and toolbar, drop-downs, menus, settings |
+`index.md` says only what the code's comments can't, because no single
+file is the place for it:
 
-The map starts with these eight (settled in review). The split follows what
-helps the agent, Claude Code above all, find its way: when a file grows
-past the size limit in §3, it's split, `app-shell.md` first, likely into
-`app-shell.md` and `document-view.md`.
+1. **The big picture**: how the packages and processes fit, and where
+   each area starts, by file.
+2. **Rules everywhere**: what must stay true across packages, each with
+   the reason in a few words.
+3. **Kept in two places**: what's copied between packages with nothing
+   checking the copies agree.
+4. **Traps**: what fails quietly across packages.
+5. **Recipes**: the common changes that cross every package, each a
+   numbered list of files.
 
-## 3. What goes in a file
-
-Each subsystem's file has the same sections:
-
-1. **What it is**: two or three lines, with links to its design docs.
-2. **Files**: a table of the files that matter, with the names worth knowing
-   in each. This is the table the check in §5 reads. It lists the files a
-   change usually starts from, about ten; other files go in a line under
-   it, by path, where the check still finds a rename.
-3. **How data flows**: a few lines or a small diagram, across packages.
-4. **Rules**: what must stay true, each with the reason in a few words.
-5. **Recipes**: the common changes, each a numbered list of files.
-6. **Traps**: what fails quietly, and how to notice.
+What applies inside one package goes in its `CLAUDE.md`, and what applies
+inside one file goes in that file's comments.
 
 Rules for the text:
 
@@ -103,8 +87,8 @@ Rules for the text:
 - Name files and functions; never give line numbers.
 - Link to the design doc for a decision instead of repeating it.
 - Keep each file under about 150 lines. A longer file is turning into an
-  explanation of the code. Split the subsystem or cut detail. This is a
-  guideline; the check in §5 doesn't count lines (settled in review).
+  explanation of the code: cut detail. This is a guideline; the check in
+  §5 doesn't count lines (settled in review).
 - Say what is, not what's planned. Like the rest of the repository, it's
   public.
 
@@ -115,13 +99,10 @@ from it, and finds out in the code.
 
 **The update rule.** A pull request that changes something the map states
 updates the map in the same pull request. That covers a file it names, a
-rule, a recipe's steps, or a new subsystem. This goes in the root
+rule, or a recipe's steps. This goes in the root
 `CLAUDE.md` next to the rule for design docs. The `commit` skill stays
 project-agnostic: it already updates the docs the project's rules ask for,
 so the rule lives only in `CLAUDE.md` (settled in review). A change the map doesn't mention needs nothing.
-
-**When a feature adds a design doc**, the agent also checks which
-subsystem file covers it, and adds a link there.
 
 ## 5. The check
 
@@ -130,7 +111,8 @@ each package's `CLAUDE.md`, and fails when:
 
 - a repository path in backticks (`frontend/src/useMarks.ts`) doesn't
   exist;
-- a name in a **Files** table isn't found as a word in the file on its row;
+- a name in a table row that starts with a file isn't found as a word in
+  that file;
 - a relative link (to a design doc, or another file of the map) is broken.
 
 It runs in CI's `versions` job, next to `release.mjs --check`: it needs
@@ -157,12 +139,79 @@ only the map, not comments.
    with the map and without, three runs each, since one run is too noisy
    to compare (settled in review). Compare tokens, tool calls, and the
    files it missed, averaged over the runs. If the map doesn't save much, cut it back to
-   the rules and recipes.
-4. Fix the problems the maps found, each in its own pull request, once
-   every map is written, and drop the trap that each fix makes needless.
-   Until then, the maps record them as traps. The first one: the mark
+   the rules and recipes. Done: the results are in §7 and §8, and the map
+   was cut back.
+4. Fix the problems the maps found, each in its own pull request, and
+   drop what each fix makes needless from the index's **Kept in two
+   places** and **Traps**. Until then, the index records them. The first one: the mark
    types are kept twice, in `packages/core/src/markTypes.ts` and
    `frontend/src/types.ts` (settled in review).
+
+## 7. First measurement
+
+Six fresh Claude Code sessions (`claude -p`, no MCP servers, reading and
+editing only, no checks run), three on `main` without the map and three
+with it, each given the same task: an optional `pinned` flag on
+highlights, set by the frontend, kept by the store, working in the demo,
+and shown as "(pinned)" in the review notes. Averages:
+
+| | Without the map | With the map | Change |
+|---|---|---|---|
+| Cost | $1.04 | $0.99 | −5% |
+| Tokens (input, cache, output) | 2.05 M | 1.90 M | −7% |
+| Turns | 44 | 40 | −8% |
+| Tool calls | 43 | 39 | −9% |
+| Time | 133 s | 128 s | −3% |
+| Files the recipe names, missed | 0 of 10 | 0 of 10 | none |
+
+Every run in both arms changed the same files, demo and design doc
+included; with the map, the sessions read `index.md`, `marks.md` and
+`review-loop.md` first and grepped less. The spread within an arm (with
+the map $0.96–1.03, without $0.93–1.14) is about as wide as the gap.
+
+So on this task the map saves a little and prevents no mistake. The task
+was easy to get right: the prompt named the demo, and the marks code
+already shows the pattern to follow. The map's traps (types kept twice,
+the core dropping unknown keys) were never hit.
+
+## 8. Second measurement
+
+A task that crosses every package and names none of the traps (settled in
+review): one action that resolves every addressed note in a document,
+callable from the frontend, no UI. The prompt doesn't mention the demo,
+the IPC layer or the core's rules. Besides the files, each diff was
+checked for the details the map warns about: the demo's version,
+`unavailableSource`, `assertTrustedSender` and `notifyMarksChanged` in the
+handler, and `resolvedFrom` kept so the note can be unresolved.
+
+| | Without the map | With the map | Change |
+|---|---|---|---|
+| Cost | $1.29 | $1.33 | +3% |
+| Tokens | 2.64 M | 2.60 M | −1% |
+| Turns | 54 | 57 | +5% |
+| Tool calls | 53 | 56 | +5% |
+| Time | 139 s | 158 s | +14% |
+| Recipe files missed | 0 of 10 | 0 of 10 | none |
+| Trap checks failed | 0 of 15 | 0 of 15 | none |
+
+Both arms got every detail right. The sessions with the map read
+`index.md`, `marks.md` and up to six other subsystem files and package
+`CLAUDE.md` files, then read the code anyway; the spread within each arm
+($1.11–1.55 without, $1.12–1.43 with) is wider than the gap.
+
+**What it shows.** On two tasks, the map neither saved a measurable amount
+nor prevented a mistake. The code already says most of what the map says:
+its files open with comments that explain their part and their rules, and
+the existing call sites show each pattern (an agent adding an IPC call
+finds the demo's version next to the desktop one). Two caveats: six runs
+a task is still few, and both tasks were done by a strong model in a
+short session; a weaker model, or a long session whose context is
+already full, might gain more from a short map.
+
+**What was done.** The map was cut back to `index.md` and the packages'
+`CLAUDE.md` files (settled in review). The subsystem files went; their
+rules that the code doesn't state, mostly what's kept in two places, are
+in the index.
 
 The map is for contributors' tooling, not a feature users see. It needs no
 changelog entry and no change to the user docs.

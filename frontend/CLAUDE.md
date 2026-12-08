@@ -2,8 +2,7 @@
 
 The React UI, built twice: for the desktop app and as the live demo
 (`--mode demo`). Before designing a change, read
-[docs/agent/index.md](../docs/agent/index.md) and the subsystem's file;
-most of the app's shell is in [app-shell.md](../docs/agent/app-shell.md).
+[docs/agent/index.md](../docs/agent/index.md).
 
 Checks: `npm run lint && npx tsc --noEmit && npm test`.
 

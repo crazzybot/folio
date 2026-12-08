@@ -2,8 +2,7 @@
 
 Folio's MCP server (`@crazzybot/folio-mcp` on npm), started by a coding
 agent over stdio: review notes, replies and the review loop. Before
-designing a change, read [docs/agent/index.md](../../docs/agent/index.md)
-and [review-loop.md](../../docs/agent/review-loop.md).
+designing a change, read [docs/agent/index.md](../../docs/agent/index.md).
 
 Checks: `npm run typecheck && npm test && npm run build`.
 
