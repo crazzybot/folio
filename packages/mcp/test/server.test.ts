@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
@@ -66,6 +66,24 @@ describe("the MCP server", () => {
     // Folio's refusals reach the agent as tool errors
     const refused = await callTool("folio_reply", { noteId: "deadbeef", text: "Hi" });
     expect([refused.isError, refused.text]).toEqual([true, `No note deadbeef under ${realPath(root)}`]);
+  });
+
+  it("has every tool the plugin's skills tell the agent to call", async () => {
+    // The skills (plugins/folio/skills/) are text an agent follows: a tool
+    // renamed here would break them without failing anything else
+    const skills = path.join(__dirname, "..", "..", "..", "plugins", "folio", "skills");
+    const named = new Set<string>();
+    for (const skill of readdirSync(skills)) {
+      const text = readFileSync(path.join(skills, skill, "SKILL.md"), "utf8");
+      for (const [name] of text.matchAll(/\bfolio_[a-z_]+/g)) named.add(name);
+    }
+    const root = mkdtempSync(path.join(os.tmpdir(), "folio-mcp-root-"));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "folio-mcp-data-"));
+    const { request } = await session(new Folio({ root, dataDir, settings: () => ({}), watch: false }), "claude-code");
+    const tools = (await request("tools/list", {})) as { result: { tools: { name: string }[] } };
+    const known = new Set(tools.result.tools.map((t) => t.name));
+    expect(named.size).toBeGreaterThan(0);
+    expect([...named].filter((name) => !known.has(name))).toEqual([]);
   });
 
   it("gives the background wait's command line, for this session", async () => {
