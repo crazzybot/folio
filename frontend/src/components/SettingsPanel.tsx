@@ -21,6 +21,8 @@ interface SettingsPanelProps {
   onReadingWidthChange: (id: ReadingWidth["id"]) => void;
   fontSize: FontSize["id"];
   onFontSizeChange: (id: FontSize["id"]) => void;
+  smartValues: boolean;
+  onSmartValuesChange: (on: boolean) => void;
   groupByFolder: boolean;
   onGroupByFolderChange: (on: boolean) => void;
   outlinePinned: boolean;
@@ -103,6 +105,11 @@ export default function SettingsPanel(props: SettingsPanelProps): React.ReactEle
             <Choice label="Document style" options={DOC_STYLES} value={props.docStyle} onChange={props.onDocStyleChange} />
             <Choice label="Reading width" options={READING_WIDTHS} value={props.readingWidth} onChange={props.onReadingWidthChange} />
             <Choice label="Font size" options={FONT_SIZES} value={props.fontSize} onChange={props.onFontSizeChange} />
+            <Toggle
+              label="Smart values: a chip and a card for colours in code"
+              checked={props.smartValues}
+              onChange={props.onSmartValuesChange}
+            />
           </Section>
 
           <Section title="Sidebar and outline">

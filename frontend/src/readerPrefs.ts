@@ -131,6 +131,11 @@ export function useFrontMatterPrefs(): {
   return { open, setOpen, view, setView };
 }
 
+/** Whether values in inline code, such as colours, get a chip and a card (Display menu; smart-values.md). */
+export function useSmartValues(): [boolean, (on: boolean) => void] {
+  return useStoredFlag("folio.smartValues", true);
+}
+
 /** Whether the sidebar groups documents by folder (sidebar header toggle). */
 export function useGroupByFolder(): [boolean, (grouped: boolean) => void] {
   return useStoredFlag("folio.groupByFolder", true);

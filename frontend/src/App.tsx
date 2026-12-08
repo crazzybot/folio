@@ -36,6 +36,7 @@ import {
   useMarkSent,
   useReviewIntro,
   useSearchDocumentText,
+  useSmartValues,
 } from "./readerPrefs";
 import useTheme from "./theme";
 import { documentsInFolder, inFolder, startDocument } from "./documentTree";
@@ -352,6 +353,7 @@ function AppInner(): React.ReactElement {
   const [readingWidth, setReadingWidth] = useReadingWidth();
   const [fontSize, setFontSize] = useFontSize();
   const [docStyle, setDocStyle] = useDocStyle();
+  const [smartValues, setSmartValues] = useSmartValues();
   useCustomCss();
   const [outlinePinned, setOutlinePinned] = useOutlinePinned();
   const [notePlace, setNotePlace] = useNotePlace();
@@ -1292,6 +1294,8 @@ function AppInner(): React.ReactElement {
         onFontSizeChange={setFontSize}
         docStyle={docStyle.id}
         onDocStyleChange={setDocStyle}
+        smartValues={smartValues}
+        onSmartValuesChange={setSmartValues}
         buttonClassName={styles.iconBtn}
       />
 
@@ -1576,6 +1580,7 @@ function AppInner(): React.ReactElement {
           </header>
 
           <MarkdownViewer
+            smartValues={smartValues}
             toolbar={documentToolbar}
             barRef={barRef}
             content={contentValue}
@@ -1693,6 +1698,8 @@ function AppInner(): React.ReactElement {
           onReadingWidthChange={setReadingWidth}
           fontSize={fontSize.id}
           onFontSizeChange={setFontSize}
+          smartValues={smartValues}
+          onSmartValuesChange={setSmartValues}
           groupByFolder={groupByFolder}
           onGroupByFolderChange={setGroupByFolder}
           outlinePinned={outlinePinned}

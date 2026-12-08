@@ -207,11 +207,38 @@ or Escape in the list.
   `Ctrl+Shift+F`). Matching lines appear under each document.
 - **Within the open document:** `⌘F` / `Ctrl+F`.
 
+## Colours in code
+
+A colour written as inline code, such as `` `#0b1622` ``,
+`` `rgb(11 22 34)` ``, `` `hsl(210 50% 40%)` ``, `` `oklch(0.7 0.15 200)` ``
+or a CSS name like `` `rebeccapurple` ``, gets a small chip of that colour
+before it. A palette table reads as colours at a glance.
+
+Hover over the value, or move to it with `Tab`, to open its card:
+
+- a large swatch, with a checkerboard behind it when the colour is
+  see-through;
+- the colour as **Hex**, **RGB**, **HSL** and **OKLCH**, each with
+  **Copy**;
+- its contrast ratio as text on the page, and behind the page's text, with
+  the WCAG level it meets.
+
+From the keyboard, `Enter` moves into the card and `Esc` closes it.
+
+Only the whole code span counts: `` `#ffd27a is the accent` `` gets no
+chip, nor does a colour in plain text or in a code block. Short numbers
+like `` `#226` `` are left alone, as they're more often an issue than a
+colour. The chips aren't part of the text: highlights, notes and Find see
+the document as written.
+
+To turn them off, set **Smart values** to **Off** in the **Aa** menu.
+
 ## Display options
 
 The **Aa** menu in the document bar sets the appearance (System, Light, Dark), the
-document style (Default, Book, Compact), reading width and font size, each
-a row of buttons. Picking one applies it and closes the menu.
+document style (Default, Book, Compact), reading width, font size and
+**Smart values** (colour chips in code), each a row of buttons. Picking one
+applies it and closes the menu.
 
 On a narrow window, the document bar's bookmark, note, editor and outline
 buttons move into its **⋯** menu, one by one, so the summary line keeps its
