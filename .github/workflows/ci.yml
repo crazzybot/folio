@@ -87,8 +87,10 @@ jobs:
   core:
     needs: changes
     if: needs.changes.outputs.core == 'true'
-    # macOS, like the desktop job: the marks tests cover case-insensitive paths
-    runs-on: macos-latest
+    # Linux: macOS runners can queue for many minutes. The marks store's
+    # case-insensitive paths (macOS, Windows) are still run by the desktop
+    # job, on macOS, which runs whenever the core's source changes
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: packages/core
@@ -107,8 +109,8 @@ jobs:
   mcp:
     needs: changes
     if: needs.changes.outputs.mcp == 'true'
-    # macOS, like the core: the marks store's paths are case-insensitive there
-    runs-on: macos-latest
+    # Linux, like the core
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: packages/mcp
