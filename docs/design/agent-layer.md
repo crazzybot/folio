@@ -1,6 +1,6 @@
 # A map of the code for coding agents
 
-Status: in-progress: steps 1 to 3 of 4 in §6 are done; fixing what the maps found remains.
+Status: in-progress: steps 1 to 3 of 4 in §6 are done; step 4's fixes are in review (#278 to #282).
 
 Most changes to Folio are made with a coding agent. The design docs in
 this folder say what each feature does and why. The code says how. Nothing
@@ -143,9 +143,32 @@ only the map, not comments.
    was cut back.
 4. Fix the problems the maps found, each in its own pull request, and
    drop what each fix makes needless from the index's **Kept in two
-   places** and **Traps**. Until then, the index records them. The first one: the mark
-   types are kept twice, in `packages/core/src/markTypes.ts` and
-   `frontend/src/types.ts` (settled in review).
+   places** and **Traps**. Until then, the index records them.
+
+   Fixed, each in its own pull request:
+   - the mark types and `MAX_ROUNDS`: the frontend and the demo use the
+     core's (#278);
+   - the document types (`DocumentMeta` and the types it holds): moved to
+     a core file without Node, which the frontend uses (#279);
+   - the files a link may open: one list, in
+     `packages/core/src/linkedFileTypes.ts` (#280);
+   - the MCP tools the plugin's skills name: a test checks they exist
+     (#281);
+   - the git state and `AgentSession`: one definition, in
+     `packages/core/src/desktopState.ts` (#282).
+
+   Left as they are, and kept in the index:
+   - `frontend/src/desktop.d.ts`, the preload's API: the preload runs
+     sandboxed and is compiled with Electron's types, which the frontend
+     doesn't have, so the frontend can't import its type;
+   - the demo's data source: it re-implements the desktop app's IPC in the
+     page, which is what the demo is;
+   - skipped folders in the scanner and the watcher: each checks a
+     slightly different thing (a file to serve, an event's path), and
+     both are tested.
+
+   This pull request is merged first; then each fix's pull request drops
+   its entry from the index, as the update rule asks.
 
 ## 7. First measurement
 
