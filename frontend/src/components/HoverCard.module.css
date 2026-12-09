@@ -222,3 +222,11 @@
   margin-top: 2px;
   color: var(--color-accent);
 }
+
+/* A spec-kit feature's or OpenSpec change's state glyph, in its line */
+.unitIcon {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}

@@ -1,0 +1,85 @@
+/* Same column as the article and the properties strip (DocumentProperties.module.css) */
+.unit {
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-8) 0;
+  max-width: calc(var(--reading-width, 880px) + var(--notes-column-room, 0px));
+  padding-right: calc(var(--space-8) + var(--notes-column-room, 0px));
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  font-size: calc(var(--reading-font-size, var(--text-content)) * 0.85);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+/* The part and unit, then the links: they wrap, beside Approve */
+.parts {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+}
+
+.here {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+/* The other parts: links, after a rule */
+.here + .part {
+  margin-left: var(--space-1);
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--color-border);
+}
+
+.part {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--color-link);
+  cursor: pointer;
+}
+
+.part:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.part:disabled {
+  color: inherit;
+  cursor: default;
+}
+
+/* Approve: at the top right, however many lines the links take */
+.approveSlot {
+  flex-shrink: 0;
+}
+
+.approve {
+  padding: 1px var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font: inherit;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.approve:hover {
+  background: var(--color-hover-bg);
+}
+
+.asked {
+  color: var(--color-text-muted);
+}

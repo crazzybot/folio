@@ -154,7 +154,7 @@ let settings: Settings = { ...DEFAULT_SETTINGS };
 let recentWorkspaces: string[] = [];
 
 function scanOptions(): ScanOptions {
-  return { skipDirs: new Set(settings.skipDirs), maxDepth: settings.maxDepth };
+  return { skipDirs: new Set(settings.skipDirs), maxDepth: settings.maxDepth, frameworks: settings.frameworks };
 }
 let mainWindow: BrowserWindow | null = null;
 
@@ -1236,6 +1236,7 @@ interface SettingsView {
   workspace: string | null;
   skipDirs: string[];
   maxDepth: number | null;
+  frameworks: boolean;
   editor: string | null;
   reviewIntroOn: boolean;
   reviewIntro: string;
@@ -1249,6 +1250,7 @@ function settingsView(): SettingsView {
     workspace: settings.workspace,
     skipDirs: settings.skipDirs,
     maxDepth: settings.maxDepth,
+    frameworks: settings.frameworks,
     editor: settings.editor,
     reviewIntroOn: settings.reviewIntroOn,
     reviewIntro: settings.reviewIntro,
@@ -1269,7 +1271,9 @@ function broadcastSettings(): void {
 function applySettings(next: Settings): void {
   const workspaceChanged = next.workspace !== settings.workspace;
   const scanChanged =
-    next.maxDepth !== settings.maxDepth || next.skipDirs.join("\0") !== settings.skipDirs.join("\0");
+    next.maxDepth !== settings.maxDepth ||
+    next.frameworks !== settings.frameworks ||
+    next.skipDirs.join("\0") !== settings.skipDirs.join("\0");
   const themeChanged = next.theme !== settings.theme;
   const editorChanged = next.editor !== settings.editor;
   const introChanged = next.reviewIntroOn !== settings.reviewIntroOn || next.reviewIntro !== settings.reviewIntro;
@@ -1306,7 +1310,7 @@ function applySettings(next: Settings): void {
 function updateSettings(patch: unknown): SettingsView {
   if (patch === null || typeof patch !== "object") return settingsView();
   const changes = patch as Record<string, unknown>;
-  const editable = ["skipDirs", "maxDepth", "editor", "reviewIntroOn", "reviewIntro"].filter((key) => key in changes);
+  const editable = ["skipDirs", "maxDepth", "frameworks", "editor", "reviewIntroOn", "reviewIntro"].filter((key) => key in changes);
   const next = normalizeSettings({ ...settings, ...Object.fromEntries(editable.map((key) => [key, changes[key]])) });
   saveSettings(next);
   applySettings(next);

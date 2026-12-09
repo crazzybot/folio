@@ -8,6 +8,23 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Added
+
+- Folio reads spec-kit and OpenSpec folders. A spec-kit feature or an
+  OpenSpec change is one row in the Documents list, with its state
+  ("Waiting for review", "In progress") and its tasks done, and its
+  files listed under it in order. A document's header names its part and
+  links to the others; scrolled down, the document bar keeps the unit's
+  name, which opens them. **Waiting for review** in the filter menu lists
+  what waits, and is chosen when such a workspace opens. Turn it off in
+  **Settings → Workspace**.
+- **Approve** at the end of a feature's or change's line in the document
+  header asks the agent for the framework's next step: plan, tasks,
+  implement, converge, apply or archive. The Folio plugin's skills run
+  it with the project's command, or the framework's
+  (`/speckit.implement`). Folio doesn't write a status. Needs Folio
+  MCP server 0.10.0: an older one doesn't see the approval.
+
 ## [0.17.0] — 2026-12-08
 
 ### Added

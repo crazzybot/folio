@@ -18,6 +18,7 @@ names still exist.
 | Marks: highlights, notes, bookmarks, threads | `packages/core/src/marks.ts`, `frontend/src/useMarks.ts`, `frontend/src/components/MarksLayer.tsx` |
 | Rendering Markdown | `frontend/src/components/MarkdownViewer.tsx`, `frontend/src/links.ts` |
 | Documents, IDs, reads, search | `packages/core/src/scanner.ts`, `packages/core/src/reads.ts`, `desktop/src/search.ts` |
+| spec-kit and OpenSpec layouts: units, parts, state | `packages/core/src/presets.ts`, `detectFrameworks` in `packages/core/src/scanner.ts`; in the app, `frontend/src/frameworks.ts` |
 | Files changing on disk | `desktop/src/watcher.ts`, the `notify…` functions in `desktop/src/main.ts` |
 | Git (read-only) | `packages/core/src/git.ts`, `desktop/src/git.ts` |
 | The review loop and the MCP server | `packages/mcp/src/folio.ts`, `packages/core/src/reviewNotes.ts`, `packages/core/src/agents.ts`, `plugins/folio/skills/` |
@@ -72,7 +73,7 @@ Each feature's design doc is in `docs/design/`, named after it.
   `findPassage`).
 - **Core files the frontend imports have no Node imports**:
   `reviewNotes.ts`, `frontMatter.ts`, `sections.ts`, `metadata.ts`,
-  `headings.ts`, `agentNews.ts`, `sourceMap.ts`, `markTypes.ts`. Adding
+  `headings.ts`, `agentNews.ts`, `sourceMap.ts`, `markTypes.ts`, `presets.ts`. Adding
   `fs` or `path` to one breaks the frontend build.
 - **Markdown is untrusted.** It's sanitized in
   `frontend/src/components/MarkdownViewer.tsx` (`rehype-sanitize`), and
@@ -98,6 +99,9 @@ the other.
   types and limits; `desktop/test/demoSearch.test.ts` runs both searches
   on the same inputs; the rest only has the demo's own tests.
 - **Skipped folders:** in the scanner and in the watcher's `isRelevant`.
+- **The approval steps:** their ids in `UNIT_STEPS`
+  (`packages/core/src/presets.ts`), and the command each maps to in the
+  `review` and `review-loop` skills (`plugins/folio/skills/`).
 - **The MCP tools' arguments:** in `packages/mcp/src/server.ts` and in the
   plugin's skills (`plugins/folio/skills/*/SKILL.md`), which are text an
   agent follows. A test checks the tools the skills name exist, not how

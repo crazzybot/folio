@@ -35,3 +35,11 @@ describe("skipDirs", () => {
     expect(withSaved({ skipDirs: "nope" }).skipDirs).toEqual(DEFAULT_SKIP_DIRS);
   });
 });
+
+describe("frameworks", () => {
+  it("reads spec-kit and OpenSpec layouts unless turned off", () => {
+    expect(withSaved({}).frameworks).toBe(true);
+    expect(withSaved({ frameworks: "no" }).frameworks).toBe(true);
+    expect(withSaved({ frameworks: false }).frameworks).toBe(false);
+  });
+});

@@ -98,3 +98,7 @@ adds no files of its own:
   files have no status line, and the agent adds none.
 - You can use the framework's own commands for a step and Folio only to
   review: `/folio:review-loop` works on any document.
+
+Folio also shows each spec-kit feature and OpenSpec change as one row,
+with its state, and lets you approve it for the next step: see
+[spec-kit and OpenSpec](./spec-kit-and-openspec).

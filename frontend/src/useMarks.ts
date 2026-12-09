@@ -59,6 +59,8 @@ export interface DocMarks {
 export interface Marks {
   /** Marks by document id; documents without any are absent. */
   byDoc: ReadonlyMap<string, DocMarks>;
+  /** Whether the marks have been read once: before, an empty `byDoc` says nothing. */
+  loaded: boolean;
   /** Highlight a passage; resolves to the saved highlight, or null if it couldn't be saved. */
   add(docId: string, anchor: TextAnchor, color: HighlightColor, note?: string | null): Promise<Highlight | null>;
   recolor(docId: string, highlightId: string, color: HighlightColor): Promise<void>;
@@ -129,6 +131,7 @@ export default function useMarks(): Marks {
   const [byDoc, setByDoc] = useState<ReadonlyMap<string, DocMarks>>(new Map());
   const [missing, setMissing] = useState<readonly MissingMarks[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   // Only the latest load may update state; an older one can finish late
   const generation = useRef(0);
@@ -151,6 +154,7 @@ export default function useMarks(): Marks {
           ),
         );
         setMissing(listing.missing);
+        setLoaded(true);
       })
       .catch(() => {
         // Keep what's shown; the next change or focus retries
@@ -389,6 +393,7 @@ export default function useMarks(): Marks {
 
   return {
     byDoc,
+    loaded,
     add,
     recolor,
     setNote,

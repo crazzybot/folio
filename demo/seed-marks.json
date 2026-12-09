@@ -71,6 +71,27 @@
           "heading": null
         }
       ]
+    },
+    "openspec/changes/add-dead-letter-queue/proposal.md": {
+      "highlights": [
+        {
+          "quote": "Dead letters are kept for 30 days, then deleted.",
+          "color": "blue",
+          "note": "30 days is my guess. A tenant on holiday for a month would lose events again. Which limit should the proposal set?",
+          "kind": "decision",
+          "options": [
+            "30 days, as written",
+            "90 days",
+            "Configurable per tenant, 30 by default"
+          ]
+        },
+        {
+          "quote": "The replay runbook points to redelivery instead of the manual SQL.",
+          "color": "yellow",
+          "note": "I kept the manual SQL in the runbook as a fallback for events dropped before this change. Remove it once all of them have expired?",
+          "kind": "question"
+        }
+      ]
     }
   }
 }

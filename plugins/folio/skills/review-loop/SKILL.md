@@ -40,7 +40,14 @@ pick them up as they arrive.
    - Revise each document with your own editing tools. Keep its structure
      and language, and change only what the notes ask for. A status change
      in a note is the user's own decision (approving a document included):
-     change the status line to the exact word they chose.
+     change the status line to the exact word they chose. A line starting
+     `Approve:` approves a spec-kit feature or OpenSpec change: leave its
+     status line, run the step it names as the project's CLAUDE.md says,
+     else with the framework's command, and say in your reply which you
+     ran. spec-kit: `plan` → `/speckit.plan`, `tasks` → `/speckit.tasks`,
+     `implement` → `/speckit.implement`, `converge` → `/speckit.converge`.
+     OpenSpec: `apply` → `/openspec-apply-change`, `archive` →
+     `/openspec-archive-change`.
    - When a note changes what a document describes and that part is
      built, change the code with the document, in the same step, and
      check it as the project does.

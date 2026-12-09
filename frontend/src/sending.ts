@@ -8,6 +8,7 @@
  * the user resolves it, or answer it, and the user replies or resolves it. Private marks have no part in any of it.
  */
 
+import type { FrameworkUnit } from "./frameworks";
 import type { NoteIconKind } from "./noteIcons";
 import { agentAsks, answeredBy, isPrivate, openOptions, optionsBefore, pickedOption, sendableNote } from "../../packages/core/src/reviewNotes";
 import { inFolder } from "./documentTree";
@@ -266,6 +267,8 @@ export interface SendSource {
   note?: DocumentNote | undefined;
   /** Highlights known not to be in the current text (the open document's). */
   unplaced?: ReadonlySet<string> | undefined;
+  /** The spec-kit feature or OpenSpec change it's the main document of: its note's approval goes while it's still to do. */
+  unit?: Pick<FrameworkUnit, "state"> | undefined;
 }
 
 /** A note that can be ticked: a highlight, or (highlight null) the note on the document as a whole. */
@@ -295,7 +298,7 @@ export const highlightKey = (docId: string, highlightId: string) => `h:${docId}:
 
 /** The documents' notes as the Send dialog lists them; documents with nothing to list or count are left out. */
 export function sendGroups(sources: readonly SendSource[]): SendGroup[] {
-  return sources.flatMap(({ doc, source, highlights, note, unplaced }) => {
+  return sources.flatMap(({ doc, source, highlights, note, unplaced, unit }) => {
     const items: SendItem[] = [];
     const sentBefore: SendItem[] = [];
     let privateCount = 0;
@@ -306,7 +309,7 @@ export function sendGroups(sources: readonly SendSource[]): SendGroup[] {
       // Addressed and resolved notes go again once the user replies
     };
 
-    const sendable = sendableNote(note, doc.meta?.status);
+    const sendable = sendableNote(note, doc.meta?.status, unit);
     // A locked comment; its status change, if any, is still offered
     if (note?.private === true && note.text !== null) privateCount++;
     if (sendable !== null) {

@@ -1,0 +1,4 @@
+schema: spec-driven
+
+context: |
+  Relay: webhook delivery for the Courier platform. TypeScript, Postgres.

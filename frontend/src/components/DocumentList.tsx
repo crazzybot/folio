@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { searchDocuments } from "../api";
 import { documentName, titleIsName } from "../docName";
 import { documentNumber, titleWithoutNumber } from "../docNumber";
-import { buildDocumentTree, foldersContaining } from "../documentTree";
+import { buildDocumentTree, foldersAboveUnits, foldersContaining } from "../documentTree";
+import { partPrefix, unitKind, unitStateText } from "../frameworks";
+import type { FrameworkUnit } from "../frameworks";
 import type { TreeNode } from "../documentTree";
 import { slugify } from "../slug";
 import { hasFilters, NO_FILTERS, toggleFilter } from "../metaFilter";
@@ -36,6 +38,7 @@ import HoverCard from "./HoverCard";
 import { DocumentCard, FolderCard } from "./HoverCardContent";
 import MarkdownIcon from "./MarkdownIcon";
 import StatusIcon from "./StatusIcon";
+import { tasksText } from "./TaskProgress";
 import styles from "./DocumentList.module.css";
 import { getItem, setItem } from "../storage";
 
@@ -78,7 +81,14 @@ function saveExpanded(keys: ReadonlySet<string>): void {
  * Enter / Space open. `parent` is the key of the row → ← return to.
  */
 type Row = { key: string; level: number; parent: string | null } & (
-  | { kind: "folder"; folderKey: string; label: string; expanded: boolean }
+  | {
+      kind: "folder";
+      folderKey: string;
+      label: string;
+      expanded: boolean;
+      /** A spec-kit feature or an OpenSpec change: its documents are its parts. */
+      unit?: FrameworkUnit;
+    }
   | {
       kind: "document";
       doc: DocumentMeta;
@@ -151,6 +161,10 @@ interface DocumentListProps {
   branchChanges?: ReadonlyMap<string, GitChange> | null;
   /** Documents changed on the branch in the focused folder: the filter menu's count. */
   branchCount?: number;
+  /** spec-kit features and OpenSpec changes, by folder: rows in the tree (frameworks.ts). */
+  units?: ReadonlyMap<string, FrameworkUnit>;
+  /** Units waiting for review in the focused folder: the filter menu's count. */
+  waitingCount?: number;
   /** Each document's read record, by id: new and changed markers, hover cards. */
   reads?: ReadonlyMap<string, DocumentRead>;
   /** Documents that are new or changed. */
@@ -204,6 +218,8 @@ export default function DocumentList({
   agents = NO_AGENTS,
   branchChanges = null,
   branchCount = 0,
+  units = NO_UNITS,
+  waitingCount = 0,
   reads = NO_READS,
   unreadIds = NO_IDS,
   unreadCount = 0,
@@ -329,10 +345,16 @@ export default function DocumentList({
 
   // ── Group by folder (shown while not searching) ────────────────────────────
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(loadExpanded);
-  const tree = useMemo(() => buildDocumentTree(documents), [documents]);
+  const tree = useMemo(() => buildDocumentTree(documents, units), [documents, units]);
   const prefixes = useMemo(() => {
     const byId = new Map<string, { prefix: string; title: string }>();
     for (const doc of documents) {
+      // A framework's own file says what it is: "Plan", "Tasks"
+      const part = partPrefix(doc);
+      if (part !== null) {
+        byId.set(doc.id, { prefix: part, title: doc.title });
+        continue;
+      }
       const number = documentNumber(doc.filename);
       if (number !== null) {
         byId.set(doc.id, { prefix: number, title: titleWithoutNumber(doc.title, number) });
@@ -377,6 +399,18 @@ export default function DocumentList({
     setRevealedFor({ showTree, location: selectedLocation, tree });
     if (showTree && selectedLocation !== null) {
       const keys = foldersContaining(tree, selectedLocation);
+      if (keys.some((key) => !expanded.has(key))) setFolderExpanded(keys, true);
+    }
+  }
+
+  // Choosing Waiting for review (or opening with it) opens the folders above
+  // the units it lists, so they're in sight rather than in collapsed folders
+  const [waitingShown, setWaitingShown] = useState(false);
+  const waitingNow = showTree && filters.waiting && tree.length > 0;
+  if (waitingShown !== waitingNow) {
+    setWaitingShown(waitingNow);
+    if (waitingNow) {
+      const keys = foldersAboveUnits(tree);
       if (keys.some((key) => !expanded.has(key))) setFolderExpanded(keys, true);
     }
   }
@@ -430,7 +464,16 @@ export default function DocumentList({
         }
         const key = `f:${node.key}`;
         const open = expanded.has(node.key);
-        rows.push({ kind: "folder", key, level, parent, folderKey: node.key, label: node.label, expanded: open });
+        rows.push({
+          kind: "folder",
+          key,
+          level,
+          parent,
+          folderKey: node.key,
+          label: node.label,
+          expanded: open,
+          ...(node.unit === undefined ? {} : { unit: node.unit }),
+        });
         if (open) addNodes(node.children, level + 1, key);
       }
     };
@@ -719,9 +762,18 @@ export default function DocumentList({
                 filterOptions.tags.length > 0 ||
                 unreadCount > 0 ||
                 branchCount > 0 ||
+                waitingCount > 0 ||
                 hasFilters(filters)) && (
                 <FilterMenu
                   sections={[
+                    {
+                      id: "waiting",
+                      heading: "Review",
+                      options:
+                        waitingCount > 0 || filters.waiting
+                          ? [{ value: "waiting", label: "Waiting for review", count: waitingCount, checked: filters.waiting }]
+                          : [],
+                    },
                     {
                       id: "read",
                       heading: "Read",
@@ -761,10 +813,18 @@ export default function DocumentList({
                       })),
                     },
                   ]}
-                  active={filters.statuses.length + filters.tags.length + (filters.unread ? 1 : 0) + (filters.branch ? 1 : 0)}
+                  active={
+                    filters.statuses.length +
+                    filters.tags.length +
+                    (filters.unread ? 1 : 0) +
+                    (filters.branch ? 1 : 0) +
+                    (filters.waiting ? 1 : 0)
+                  }
                   onToggle={(section, value) =>
                     onFiltersChange(
-                      section === "read"
+                      section === "waiting"
+                        ? { ...filters, waiting: !filters.waiting }
+                        : section === "read"
                         ? { ...filters, unread: !filters.unread }
                         : section === "branch"
                           ? { ...filters, branch: !filters.branch }
@@ -797,6 +857,20 @@ export default function DocumentList({
         </div>
         {onFiltersChange !== undefined && hasFilters(filters) && (
           <div className={styles.filterChips} role="group" aria-label="Filters">
+            {filters.waiting && (
+              <button
+                type="button"
+                className={styles.chip}
+                onClick={() => onFiltersChange({ ...filters, waiting: false })}
+                aria-label="Remove filter: Waiting for review"
+                title="Remove filter"
+              >
+                Waiting for review
+                <span className={styles.chipRemove} aria-hidden="true">
+                  ×
+                </span>
+              </button>
+            )}
             {filters.unread && (
               <button
                 type="button"
@@ -997,6 +1071,7 @@ export default function DocumentList({
             <FolderCard
               folder={cardRow.folderKey}
               label={cardRow.label}
+              unit={cardRow.unit}
               documents={documents}
               highlightCounts={highlightCounts}
               repository={repositoryOf(git, cardRow.folderKey)}
@@ -1149,9 +1224,10 @@ function RowItem({
     return (
       <li
         {...common}
-        className={`${styles.entry} ${styles.folderEntry}`}
+        className={`${styles.entry} ${styles.folderEntry} ${row.unit?.archived === true ? styles.entryRetired : ""}`}
         style={{ paddingLeft: TREE_PADDING + row.level * INDENT }}
         aria-expanded={row.expanded}
+        {...(row.unit === undefined ? {} : { "aria-label": unitLabel(row.unit) })}
         aria-selected={false}
         onContextMenu={(e) => {
           // Desktop: a native menu (Focus on Folder, Reveal in Finder…);
@@ -1177,7 +1253,13 @@ function RowItem({
         >
           <path d="M6 4l4 4-4 4" strokeWidth="1.2" />
         </svg>
+        {row.unit !== undefined && row.unit.status !== null && <StatusIcon status={row.unit.status} className={styles.statusIcon} />}
         <span className={styles.entryTitle}>{row.label}</span>
+        {row.unit?.tasks != null && (
+          <span className={styles.unitTasks} title={tasksText(row.unit.tasks)} aria-hidden="true">
+            {row.unit.tasks.done}/{row.unit.tasks.total}
+          </span>
+        )}
         {repository !== null && <RepositoryIcon repository={repository} />}
         <LivePill agents={agents} dot />
         {/* What's inside, only while collapsed: open, the rows below show it */}
@@ -1339,6 +1421,16 @@ function RowItem({
   );
 }
 
+/** A unit's row for screen readers: "001-albums — spec-kit feature — waiting for review, from the layout — 3 of 8 tasks". */
+function unitLabel(unit: FrameworkUnit): string {
+  const state = unitStateText(unit);
+  return (
+    `${unit.name} — ${unitKind(unit)}` +
+    (state === null ? "" : ` — ${lowerFirst(state)}`) +
+    (unit.tasks === null ? "" : ` — ${tasksText(unit.tasks)}`)
+  );
+}
+
 /** The agent's questions waiting on the user inside a folder: the document rows' pill. */
 function FolderQuestions({ count }: { count: number }): React.ReactElement {
   const text = `${count} ${count === 1 ? "question" : "questions"} from the agent`;
@@ -1370,4 +1462,5 @@ const NO_NOTES: ReadonlyMap<string, DocumentNote> = new Map();
 const NO_READS: ReadonlyMap<string, DocumentRead> = new Map();
 const NO_OPTIONS: { statuses: FilterOption[]; tags: FilterOption[] } = { statuses: [], tags: [] };
 const NO_IDS: ReadonlySet<string> = new Set();
+const NO_UNITS: ReadonlyMap<string, FrameworkUnit> = new Map();
 const NO_COMMITS: ReadonlyMap<string, GitLastCommit | null> = new Map();

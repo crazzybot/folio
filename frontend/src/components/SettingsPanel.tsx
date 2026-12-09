@@ -3,6 +3,8 @@ import type { DesktopSettings } from "../desktop";
 import { DOC_STYLES, FONT_SIZES, READING_WIDTHS } from "../readerPrefs";
 import type { DocStyle, FontSize, ReadingWidth } from "../readerPrefs";
 import { defaultIntro } from "../reviewNotes";
+import { PRESETS } from "../../../packages/core/src/presets";
+import type { FrameworkPreset } from "../../../packages/core/src/presets";
 import { copyText } from "./SendNotesDialog";
 import { THEME_OPTIONS } from "../theme";
 import type { ThemePreference } from "../theme";
@@ -34,6 +36,8 @@ interface SettingsPanelProps {
   /** Custom wording; "" for the default. */
   reviewIntro: string;
   onReviewIntroChange: (text: string) => void;
+  /** The framework layouts found in the workspace (frameworks.ts detectedPresets). */
+  frameworks: readonly FrameworkPreset[];
 }
 
 /**
@@ -142,7 +146,7 @@ export default function SettingsPanel(props: SettingsPanelProps): React.ReactEle
 
           {/* The demo keeps its marks in the page, where an agent can't reach them */}
           {desktop && <AgentsSection />}
-          {desktop && <DesktopSettingsSections />}
+          {desktop && <DesktopSettingsSections frameworks={props.frameworks} />}
           {/* The desktop app has them under Help → Third-Party Licenses */}
           {!desktop && (
             <footer className={styles.footer}>
@@ -307,7 +311,13 @@ function Snippet({ label, hint, text }: { label: string; hint: string; text: str
 
 // ─── Desktop: settings.json ──────────────────────────────────────────────────
 
-function DesktopSettingsSections(): React.ReactElement | null {
+/** "Found: spec-kit (checked with 1.4.8)", or that there's none. */
+function frameworksHint(found: readonly FrameworkPreset[]): string {
+  if (found.length === 0) return "None found in this folder";
+  return `Found: ${found.map((preset) => `${PRESETS[preset].name} (checked with ${PRESETS[preset].checkedVersion})`).join(", ")}`;
+}
+
+function DesktopSettingsSections({ frameworks }: { frameworks: readonly FrameworkPreset[] }): React.ReactElement | null {
   const [settings, setSettings] = useState<DesktopSettings | null>(null);
   const api = desktop?.settings;
 
@@ -349,6 +359,12 @@ function DesktopSettingsSections(): React.ReactElement | null {
           onChange={(skipDirs) => update({ skipDirs })}
         />
         <ScanDepth value={settings.maxDepth} onChange={(maxDepth) => update({ maxDepth })} />
+        <Toggle
+          label="Read spec-kit and OpenSpec folders as features and changes"
+          {...(settings.frameworks ? { hint: frameworksHint(frameworks) } : {})}
+          checked={settings.frameworks}
+          onChange={(on) => update({ frameworks: on })}
+        />
       </Section>
 
       <Section title="Editor">

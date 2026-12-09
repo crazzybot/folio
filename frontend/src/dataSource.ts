@@ -4,6 +4,7 @@
  * one at startup.
  */
 
+import type { Approval } from "../../packages/core/src/presets";
 import type {
   Bookmark,
   BookmarkHeading,
@@ -36,7 +37,14 @@ export type HighlightChanges = {
   replacement?: Pick<TextAnchor, "quote" | "position">;
 };
 /** A document's note as set: both null (or blank) removes it. Privacy carries over unless given; so does the state, unless given or the text or status changed (open again). */
-export type NoteChanges = { text: string | null; requestedStatus: string | null; state?: NoteState; private?: boolean | null };
+export type NoteChanges = {
+  text: string | null;
+  requestedStatus: string | null;
+  state?: NoteState;
+  private?: boolean | null;
+  /** A spec-kit feature's or OpenSpec change's approval (framework-presets.md §5): absent keeps it, null takes it off. */
+  approval?: Approval | null;
+};
 
 /** The open workspace folder: its name, and its absolute path where there is one (not in the demo). */
 export type WorkspaceInfo = { name: string; path: string | null };

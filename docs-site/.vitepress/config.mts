@@ -52,6 +52,7 @@ export default defineConfig({
           { text: "Reviewing specs with a coding agent", link: "/guide/review-loop" },
           { text: "Build first", link: "/guide/build-first" },
           { text: "Draft, plan, implement", link: "/guide/draft-plan-implement" },
+          { text: "spec-kit and OpenSpec", link: "/guide/spec-kit-and-openspec" },
           { text: "From spec to prototype", link: "/guide/prototype" },
           { text: "Getting to know a project's docs", link: "/guide/new-to-a-project" },
         ],

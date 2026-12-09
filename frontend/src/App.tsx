@@ -43,7 +43,10 @@ import useTheme from "./theme";
 import { documentsInFolder, inFolder, startDocument } from "./documentTree";
 import { useFolderFocus } from "./folderFocus";
 import { recallForWorkspace, rememberForWorkspace } from "./workspaceMemory";
-import { filterByMeta, filterOptions, hasFilters } from "./metaFilter";
+import { filterByMeta, filterOptions, hasFilters, NO_FILTERS } from "./metaFilter";
+import { detectedPresets, unitsByFolder, waitingCount, waitingIds, withUnit } from "./frameworks";
+import type { FrameworkUnit, UnitApproval } from "./frameworks";
+import { approvalFor, approvalPending } from "../../packages/core/src/presets";
 import { requestDone } from "./status";
 import { useMetaFilters } from "./useMetaFilters";
 import useMarks from "./useMarks";
@@ -268,9 +271,15 @@ function AppInner(): React.ReactElement {
   // (not the Marks view, which has nowhere to show them). The open document
   // stays listed under Unread once it's read
   const [metaFilters, setMetaFilters] = useMetaFilters();
+  // spec-kit features and OpenSpec changes (framework-presets.md), and the
+  // documents of those waiting for review
+  const units = useMemo(() => unitsByFolder(documents), [documents]);
+  const waitingDocIds = useMemo(() => waitingIds(units.values()), [units]);
+  const unitList = useMemo(() => [...units.values()], [units]);
+  const waitingInFocus = useMemo(() => waitingCount(focusedDocuments, units), [focusedDocuments, units]);
   const listedDocuments = useMemo(
-    () => filterByMeta(focusedDocuments, metaFilters, reads.unreadIds, selectedId, changedIds),
-    [focusedDocuments, metaFilters, reads.unreadIds, selectedId, changedIds],
+    () => filterByMeta(focusedDocuments, metaFilters, reads.unreadIds, selectedId, changedIds, waitingDocIds),
+    [focusedDocuments, metaFilters, reads.unreadIds, selectedId, changedIds, waitingDocIds],
   );
   const unreadInFocus = useMemo(
     () => unreadCount(focusedDocuments.map((doc) => doc.id), reads.unreadIds),
@@ -711,6 +720,33 @@ function AppInner(): React.ReactElement {
     },
     [sendTo, recordSend, markSent, setStatusMessage],
   );
+  // Approve on a spec-kit feature or OpenSpec change (framework-presets.md §5):
+  // the approval goes on its main document's note (its step, and the state
+  // it was approved in), and to the agent at once when one listens here. The agent runs the
+  // framework's next step; Folio writes nothing
+  const unitApproval = useMemo((): UnitApproval => {
+    const noteOf = (unit: FrameworkUnit) => (unit.main === null ? undefined : marks.byDoc.get(unit.main)?.note);
+    return {
+      asked: (unit) => {
+        const note = noteOf(unit);
+        return note !== undefined && note.state !== "resolved" && approvalPending(note.approval, unit);
+      },
+      approve: (unit) => {
+        const approval = approvalFor(unit);
+        if (unit.main === null || approval === null) return;
+        const note = noteOf(unit);
+        const saved = marks.saveDocumentNote(unit.main, {
+          text: note?.text ?? null,
+          requestedStatus: note?.requestedStatus ?? null,
+          approval,
+          state: "open",
+        });
+        if (sendTo !== null) sendNow(unit.main, saved, "document");
+        else void saved.then(() => setStatusMessage({ text: `Approval of ${unit.name} saved: send it to the agent with Send or Copy` }));
+      },
+    };
+  }, [marks, sendTo, sendNow, setStatusMessage]);
+
   // The live demo has no agent: a reply saved there says where one would answer it
   const demoSaved = useCallback(() => {
     if (IS_DEMO) {
@@ -830,6 +866,18 @@ function AppInner(): React.ReactElement {
   // The Documents list marks where they are, so a reply in a document that
   // isn't open is found without the status bar
   const newsCounts = useMemo(() => newsByDoc(allReplied), [allReplied]);
+
+  // A workspace with spec-kit or OpenSpec opens on what waits for review
+  // (framework-presets.md §4), unless the agent has something new or a
+  // question for the user, or filters were left on. Once per page: a new
+  // workspace reloads it
+  const chosenWaiting = useRef(false);
+  useEffect(() => {
+    if (chosenWaiting.current || listLoading || !marks.loaded) return;
+    chosenWaiting.current = true;
+    if (waitingInFocus === 0 || hasFilters(metaFilters) || newsCounts.size > 0 || questionCounts.size > 0) return;
+    setMetaFilters({ ...NO_FILTERS, waiting: true });
+  }, [listLoading, marks.loaded, waitingInFocus, metaFilters, newsCounts, questionCounts, setMetaFilters]);
   const repliedInFocus = useMemo(() => {
     if (focus === null) return allReplied;
     const ids = new Set(focusedDocuments.map((doc) => doc.id));
@@ -895,10 +943,10 @@ function AppInner(): React.ReactElement {
             located !== null && located.docId === doc.id
               ? new Set(highlights.filter((h) => !located.ids.has(h.id) && !located.atSection.has(h.id)).map((h) => h.id))
               : undefined;
-          return { doc, source, highlights, note: withNote ? docMarks?.note : undefined, unplaced };
+          return { doc, source, highlights, note: withNote ? docMarks?.note : undefined, unplaced, ...withUnit(doc, unitList) };
         }),
       ),
-    [marksByDoc, located],
+    [marksByDoc, located, unitList],
   );
   const sendingGroups = useMemo(() => (sending === null ? [] : groupsFor(sending.docs)), [sending, groupsFor]);
 
@@ -940,6 +988,7 @@ function AppInner(): React.ReactElement {
     (picks: readonly Picked[], message?: UserMessage) =>
       formatReviewNotes(
         picks.map(({ group: { doc, source }, highlights, note }) => ({
+          ...withUnit(doc, unitList),
           docId: doc.id,
           path: reviewPath(doc.location, window.markdownApi?.workspacePath, window.markdownApi?.platform),
           name: doc.filename,
@@ -952,7 +1001,7 @@ function AppInner(): React.ReactElement {
         reviewIntroText,
         { message },
       ),
-    [reviewIntroText],
+    [reviewIntroText, unitList],
   );
 
   // The agents Send reaches, and what the message can be about: their root bounds the folder offered
@@ -1614,6 +1663,8 @@ function AppInner(): React.ReactElement {
             agents={agents}
             branchChanges={branchChanges}
             branchCount={changedInFocus}
+            units={units}
+            waitingCount={waitingInFocus}
             loading={listLoading}
             error={listError}
           />
@@ -1750,6 +1801,7 @@ function AppInner(): React.ReactElement {
             }
             documentNote={documentNote}
             onEditDocumentNote={openNoteEditor}
+            unitApproval={unitApproval}
             searchQuery={searchQuery}
             searchFocus={searchFocus}
             outline={{
@@ -1836,6 +1888,7 @@ function AppInner(): React.ReactElement {
       {settingsOpen && (
         <SettingsPanel
           onClose={() => setSettingsOpen(false)}
+          frameworks={detectedPresets(documents)}
           theme={theme}
           onThemeChange={setTheme}
           docStyle={docStyle.id}

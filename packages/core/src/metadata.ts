@@ -10,6 +10,7 @@ import { countTasks, FENCE, FRONT_MATTER, HEADING_LINE, plainHeading } from "./h
 import type { Heading, TaskCount } from "./headings";
 import { FRONT_MATTER_KEY, frontMatterFields, list, scalar } from "./frontMatter";
 import { normaliseStatus } from "./reviewNotes";
+import type { DocumentFramework } from "./presets";
 
 /** What a document says about itself: front matter fields, or its status line. */
 export interface Metadata {
@@ -44,6 +45,8 @@ export interface DocumentMeta {
   headings: Heading[];
   /** Left out when the document has none of its fields. */
   meta?: Metadata;
+  /** Its part in a framework's layout (presets.ts); left out outside every layout. */
+  framework?: DocumentFramework;
 }
 
 // Not a YAML parser: the few forms these keys are written in

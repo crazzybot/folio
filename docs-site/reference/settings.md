@@ -27,7 +27,8 @@ as you save the file.
   "theme": "system",
   "editor": null,
   "reviewIntroOn": true,
-  "reviewIntro": ""
+  "reviewIntro": "",
+  "frameworks": true
 }
 ```
 
@@ -39,6 +40,7 @@ as you save the file.
 | `theme` | `"system"`, `"light"` or `"dark"`. The **Aa** menu sets the same value. |
 | `editor` | The editor for **Open in Editor**. On macOS, an app name such as `"Visual Studio Code"` or `"Cursor"`; on Windows and Linux, a command on the `PATH`, such as `"code"`. |
 | `reviewIntroOn`, `reviewIntro` | **Settings → Review notes**: whether review notes start with instructions for the agent, and their wording. `""` uses the default; `{documents}` stands for the file name or "3 documents". Folio's MCP server reads them too. |
+| `frameworks` | **Settings → Workspace**: whether spec-kit features and OpenSpec changes show as units ([spec-kit and OpenSpec](../guide/spec-kit-and-openspec)). Folio's MCP server reads it too. |
 
 ### Skipped folders
 

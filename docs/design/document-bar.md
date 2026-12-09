@@ -64,8 +64,11 @@ At the top of a document the left of the bar is empty: the header itself
 is in view, under it. Once the header is scrolled past, its summary shows
 there, as it was pinned before: the status (opens the note on the
 document), the task count, the note's icon, "Changed: …", and "N notes not
-found". When the document has nothing more to show than that line, the
-line is the header's own properties strip, as before.
+found". A spec-kit feature's or OpenSpec change's document starts the
+line with the unit's name, which opens the details
+([framework-presets.md](framework-presets.md) §2). When the document has
+nothing more to show than that line, the line is the header's own
+properties strip, as before.
 
 The summary is left-aligned in the bar, not with the text's column: the
 buttons are on the right of the same row, and the column would put the

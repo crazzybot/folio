@@ -1,5 +1,7 @@
 import React from "react";
 import { documentsInFolder } from "../documentTree";
+import { unitKind, unitStateText } from "../frameworks";
+import type { FrameworkUnit } from "../frameworks";
 import { branchSentence, commitSentence, folderName, isOnBase } from "../git";
 import { requestDone, statusText } from "../status";
 import { agentNoteLabel, noteText, answeredBy, isPrivate, lastSent, loopKind, loopSentence, needsYou, pickedUpBy, sendableNote } from "../sending";
@@ -179,9 +181,12 @@ export function FolderCard({
   unread = 0,
   questions = 0,
   news = 0,
+  unit,
 }: {
   folder: string;
   label: string;
+  /** Set when the folder is a spec-kit feature or an OpenSpec change. */
+  unit?: FrameworkUnit | undefined;
   documents: DocumentMeta[];
   highlightCounts: ReadonlyMap<string, number>;
   repository?: GitRepository | null;
@@ -198,6 +203,7 @@ export function FolderCard({
     <>
       <div className={styles.title}>{label}</div>
       <div className={styles.path}>{folder}</div>
+      {unit !== undefined && <UnitLine unit={unit} />}
       <div className={styles.detail}>
         {plural(inside.length, "document", "documents")}
         {unread > 0 && ` · ${unread} unread`}
@@ -221,6 +227,19 @@ export function FolderCard({
         </div>
       )}
     </>
+  );
+}
+
+/** A unit's kind and state, said as derived when it is: "spec-kit feature · Waiting for review, from the layout · 3 of 8 tasks". */
+function UnitLine({ unit }: { unit: FrameworkUnit }): React.ReactElement {
+  const state = unitStateText(unit);
+  return (
+    <div className={styles.detail}>
+      {unit.status !== null && <StatusIcon status={unit.status} className={styles.unitIcon} />}
+      {unitKind(unit)}
+      {state !== null && ` · ${state}`}
+      {unit.tasks !== null && ` · ${tasksText(unit.tasks)}`}
+    </div>
   );
 }
 

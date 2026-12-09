@@ -20,7 +20,14 @@ Documents to review: $ARGUMENTS
    Keep the document's structure and the language it's written in. Change
    only what the notes ask for. A status change in a note is the user's
    own decision (approving a document included): change the status line
-   to the exact word they chose.
+   to the exact word they chose. A line starting `Approve:` approves a
+   spec-kit feature or OpenSpec change: leave its status line, run the
+   step it names as the project's CLAUDE.md says, else with the
+   framework's command, and say in your reply which you ran. spec-kit:
+   `plan` → `/speckit.plan`, `tasks` → `/speckit.tasks`, `implement` →
+   `/speckit.implement`, `converge` → `/speckit.converge`. OpenSpec:
+   `apply` → `/openspec-apply-change`, `archive` →
+   `/openspec-archive-change`.
 
    When a note changes what a document describes and that part is built
    (a rule, a number, a behaviour), change the code with the document, in

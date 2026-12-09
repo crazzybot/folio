@@ -16,12 +16,14 @@ import type { StopReason } from "../../core/src/agents";
 import { filesOnOtherBranches } from "../../core/src/git";
 import { listMarks, MarkError, MarksStore, newRoundId, realPath } from "../../core/src/marks";
 import type { AgentNoteRequest, DocumentMarks, DocumentNote, Highlight, NoteState, Round } from "../../core/src/marks";
+import { frameworkUnits, unitWithMain } from "../../core/src/presets";
+import type { FrameworkUnit } from "../../core/src/presets";
 import { answeredBy, formatReviewNotes, isPrivate, reviewPath, sendableNote, shortNoteId } from "../../core/src/reviewNotes";
 import type { MessageAbout, ReviewDocument } from "../../core/src/reviewNotes";
 import { scanWorkspace } from "../../core/src/scanner";
 import { findPassage } from "../../core/src/sourceMap";
 import type { DocumentMeta, ScanOptions } from "../../core/src/scanner";
-import { maxDepthSetting, readAppSettings, reviewIntroSetting, skipDirsSetting } from "../../core/src/settings";
+import { frameworksSetting, maxDepthSetting, readAppSettings, reviewIntroSetting, skipDirsSetting } from "../../core/src/settings";
 
 // Paths differ only by case on these platforms' default file systems
 const CASE_INSENSITIVE = process.platform === "darwin" || process.platform === "win32";
@@ -157,7 +159,11 @@ export class Folio {
 
   private scanOptions(): ScanOptions {
     const settings = this.settings();
-    return { skipDirs: new Set(skipDirsSetting(settings["skipDirs"])), maxDepth: maxDepthSetting(settings["maxDepth"]) };
+    return {
+      skipDirs: new Set(skipDirsSetting(settings["skipDirs"])),
+      maxDepth: maxDepthSetting(settings["maxDepth"]),
+      frameworks: frameworksSetting(settings["frameworks"]),
+    };
   }
 
   /**
@@ -167,7 +173,7 @@ export class Folio {
    */
   private documents(): Promise<DocumentMeta[]> {
     const options = this.scanOptions();
-    const key = JSON.stringify([[...(options.skipDirs ?? [])], options.maxDepth]);
+    const key = JSON.stringify([[...(options.skipDirs ?? [])], options.maxDepth, options.frameworks]);
     if (this.scan === null || this.scan.key !== key || !this.watching) {
       this.startWatching();
       this.scan = { key, documents: scanWorkspace(this.root, options) };
@@ -267,7 +273,7 @@ export class Folio {
       if (doc === undefined) continue;
       const status = doc.meta?.status ?? null;
       const highlights = marks.highlights.filter((h) => !isPrivate(h) && sendable.has(h.state ?? "open"));
-      const sendableDocNote = sendableNote(marks.note, status);
+      const sendableDocNote = sendableNote(marks.note, status, await this.unitOf(doc));
       const note = sendableDocNote !== null && sendable.has(sendableDocNote.state ?? "open") ? sendableDocNote : undefined;
       if (highlights.length === 0 && note === undefined) continue;
       picked.push({
@@ -296,9 +302,17 @@ export class Folio {
     return { text: formatted.text, notes: formatted.notes.length + formatted.documentNotes, documents: picked.length };
   }
 
+  /** The spec-kit feature or OpenSpec change whose main document `doc` is, if it's one. */
+  private async unitOf(doc: DocumentMeta): Promise<FrameworkUnit | undefined> {
+    return doc.framework?.unit === undefined ? undefined : unitWithMain(doc, frameworkUnits(await this.documents()));
+  }
+
   private async reviewDocument(doc: DocumentMeta, highlights: Highlight[], note: DocumentNote | undefined): Promise<ReviewDocument> {
     const source = await readFile(path.join(this.root, ...doc.location.split("/")), "utf8");
+    // A spec-kit feature's or OpenSpec change's main document: an approval asks for its next step
+    const unit = await this.unitOf(doc);
     return {
+      ...(unit === undefined ? {} : { unit }),
       docId: doc.id,
       path: this.absolute(doc.location),
       name: doc.filename,
@@ -461,7 +475,7 @@ export class Folio {
       }
       const ids = new Set(rounds.flatMap((r) => r.notes));
       const highlights = marks.highlights.filter((h) => ids.has(h.id) && !isPrivate(h) && h.state !== "resolved");
-      const docNote = rounds.some((r) => r.documentNote === true) ? sendableNote(marks.note, doc.meta?.status) : null;
+      const docNote = rounds.some((r) => r.documentNote === true) ? sendableNote(marks.note, doc.meta?.status, await this.unitOf(doc)) : null;
       const note = docNote !== null && docNote.state !== "resolved" ? docNote : undefined;
       if (highlights.length === 0 && note === undefined) continue;
       picked.push(await this.reviewDocument(doc, highlights, note));

@@ -1,0 +1,4 @@
+schema: spec-driven
+
+context: |
+  Tech stack: TypeScript, Postgres

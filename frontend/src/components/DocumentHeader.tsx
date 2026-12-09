@@ -1,8 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { statusNew, statusText } from "../status";
 import { newReplies } from "../threads";
 import { hiddenProperties } from "../frontMatter";
+import { unitKind, unitsByFolder } from "../frameworks";
+import type { UnitApproval } from "../frameworks";
 import type { FrontMatter } from "../frontMatter";
 import { useFrontMatterPrefs } from "../readerPrefs";
 import type { TaskItem } from "../taskList";
@@ -14,6 +16,7 @@ import DocumentProperties from "./DocumentProperties";
 import type { FrontMatterProps } from "./DocumentProperties";
 import StatusIcon from "./StatusIcon";
 import TaskProgress from "./TaskProgress";
+import UnitParts from "./UnitParts";
 import styles from "./DocumentHeader.module.css";
 
 interface DocumentHeaderProps {
@@ -24,6 +27,8 @@ interface DocumentHeaderProps {
   onOpenDocument?: ((id: string, anchor: string | null) => void) | undefined;
   note?: DocumentNote | undefined;
   onEditNote?: ((from: HTMLElement) => void) | undefined;
+  /** Approve the unit the document is part of (frameworks.ts). */
+  unitApproval?: UnitApproval | undefined;
   /** The document's front matter, opened from the properties strip; null when it has none. */
   frontMatter: FrontMatter | null;
   /** What changed since the document was read, while that's shown. */
@@ -48,21 +53,24 @@ function shownNote(note: DocumentNote | undefined): DocumentNote | undefined {
 
 /**
  * The header has a summary to show in the document bar once it's scrolled
- * past: a status, a task count, an open note on the document, or news.
+ * past: a status, a task count, an open note on the document, news, or
+ * the unit the document is part of.
  */
 export function hasPinnedSummary(
   doc: DocumentMeta | undefined,
   note: DocumentNote | undefined,
   changes: ChangesBannerProps | undefined,
   notFound: number,
+  inUnit = false,
 ): boolean {
-  return (doc?.meta?.status ?? null) !== null || doc?.meta?.tasks !== undefined || shownNote(note) !== undefined || changes !== undefined || notFound > 0;
+  return inUnit || (doc?.meta?.status ?? null) !== null || doc?.meta?.tasks !== undefined || shownNote(note) !== undefined || changes !== undefined || notFound > 0;
 }
 
 /**
  * The summary's details would show more than its line: a note, news,
- * people, tags, or front matter the strip doesn't show. Without any, the
- * line is the properties strip itself, and has nothing to open.
+ * people, tags, front matter the strip doesn't show, or a unit's other
+ * parts. Without any, the line is the properties strip itself, and has
+ * nothing to open.
  */
 export function hasPinnedDetails(
   doc: DocumentMeta | undefined,
@@ -70,9 +78,11 @@ export function hasPinnedDetails(
   frontMatter: FrontMatter | null,
   changes: ChangesBannerProps | undefined,
   notFound: number,
+  inUnit = false,
 ): boolean {
   const meta = doc?.meta;
   return (
+    inUnit ||
     shownNote(note) !== undefined ||
     changes !== undefined ||
     notFound > 0 ||
@@ -100,6 +110,7 @@ export default function DocumentHeader({
   onOpenDocument,
   note,
   onEditNote,
+  unitApproval,
   frontMatter,
   changes,
   notFound,
@@ -113,7 +124,12 @@ export default function DocumentHeader({
   const frontMatterPrefs = useFrontMatterPrefs();
   const frontMatterProps: FrontMatterProps | undefined = frontMatter === null ? undefined : { frontMatter, ...frontMatterPrefs };
   const headerRef = useRef<HTMLDivElement>(null);
-  const summary = hasPinnedSummary(doc, note, changes, notFound);
+  // A spec-kit feature's or OpenSpec change's document: its unit, for the line above the properties and in the bar
+  const unitLocation = doc?.framework?.unit;
+  const units = useMemo(() => (unitLocation === undefined ? null : unitsByFolder(documents)), [unitLocation, documents]);
+  const unit = unitLocation === undefined ? undefined : units?.get(unitLocation);
+
+  const summary = hasPinnedSummary(doc, note, changes, notFound, unit !== undefined);
   // The header is above the top of the view (not merely below its bottom)
   const [scrolledPast, setScrolledPast] = useState(false);
   // The details under the document bar, open for this document
@@ -140,7 +156,7 @@ export default function DocumentHeader({
   }, [containerRef, summary]);
 
   const pinned = summary && scrolledPast;
-  const details = hasPinnedDetails(doc, note, frontMatter, changes, notFound);
+  const details = hasPinnedDetails(doc, note, frontMatter, changes, notFound, unit !== undefined);
   const open = pinned && details && openFor === docKey;
   const setOpen = (value: boolean) => setOpenFor(value ? docKey : null);
 
@@ -197,6 +213,17 @@ export default function DocumentHeader({
             {open && <span className={styles.detailsLabel}>Document details</span>}
             {details && !open && (
               <div className={styles.row}>
+                {unit !== undefined && (
+                  // Which feature or change this is; its other parts are in the details
+                  <button
+                    type="button"
+                    className={styles.unitName}
+                    onClick={() => setOpen(true)}
+                    title={`${unitKind(unit)} ${unit.name}: its other documents`}
+                  >
+                    {unit.name}
+                  </button>
+                )}
                 {status !== null && doc?.meta !== undefined && (
                   // Opens the note on the document, as the status in the header does
                   <button
@@ -244,9 +271,19 @@ export default function DocumentHeader({
             {open && (
               <div className={styles.sheet}>
                 <div className={styles.details}>
+                  {doc !== undefined && unit !== undefined && (
+                    <UnitParts
+                      className={styles.detailsUnit}
+                      doc={doc}
+                      unit={unit}
+                      documents={documents}
+                      onOpenDocument={onOpenDocument}
+                      approval={unitApproval}
+                    />
+                  )}
                   {doc !== undefined && (
                     <DocumentProperties
-                      className={styles.detailsProperties}
+                      className={`${styles.detailsProperties} ${unit === undefined ? "" : styles.afterUnit}`}
                       doc={doc}
                       documents={documents}
                       onOpenDocument={onOpenDocument}
@@ -279,8 +316,12 @@ export default function DocumentHeader({
           summarySlot,
         )}
       <div ref={headerRef} className={styles.header}>
+        {doc !== undefined && unit !== undefined && (
+          <UnitParts doc={doc} unit={unit} documents={documents} onOpenDocument={onOpenDocument} approval={unitApproval} />
+        )}
         {doc !== undefined && (
           <DocumentProperties
+            className={unit === undefined ? undefined : styles.afterUnit}
             doc={doc}
             documents={documents}
             onOpenDocument={onOpenDocument}

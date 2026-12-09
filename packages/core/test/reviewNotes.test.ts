@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentNote, Highlight, Reply } from "../src/marks";
-import { answeredBy, formatReviewNotes, openOptions, optionsBefore, pickedOption, reviewPath, statusRequest } from "../src/reviewNotes";
+import type { FrameworkPart, UnitState } from "../src/presets";
+import { approvalFor } from "../src/presets";
+import { answeredBy, approvalRequest, formatReviewNotes, sendableNote, openOptions, optionsBefore, pickedOption, reviewPath, statusRequest } from "../src/reviewNotes";
 import type { ReviewDocument } from "../src/reviewNotes";
 
 const SOURCE = `---
@@ -227,6 +229,45 @@ describe("formatReviewNotes with a note on the document", () => {
       'Status: I\'ve decided on "y": change it to that word. It is "x" now, on line 1: `` Status: `x` ``.',
     );
     expect(statusRequest({ source: ADR, status: "proposed", note: note(null, "Text only") })).toBeNull();
+  });
+
+  it("asks for a spec-kit or OpenSpec unit's next step when it's approved", () => {
+    const feature = (state: UnitState, parts: FrameworkPart[]) => ({
+      preset: "spec-kit" as const,
+      location: "specs/001-albums",
+      state,
+      parts: parts.map((part, i) => ({ id: String(i), part })),
+    });
+    const approve = (unit: ReturnType<typeof feature> | { preset: "openspec"; location: string; state: UnitState; parts: [] }) => ({
+      note: { text: null, requestedStatus: null, approval: approvalFor(unit) ?? undefined },
+      unit,
+    });
+    expect(approvalRequest(approve(feature("waiting", ["spec", "plan", "tasks"])))).toBe(
+      "Approve: I've approved the spec-kit feature specs/001-albums (waiting for review). " +
+        "Go ahead with its next step: implement its tasks (step `implement`). Don't change its status line.",
+    );
+    expect(approvalRequest(approve(feature("waiting", ["spec", "plan"])))).toContain("break its plan into tasks (step `tasks`)");
+    expect(approvalRequest(approve(feature("specifying", ["spec"])))).toContain("plan it (step `plan`)");
+    expect(approvalRequest(approve(feature("done", ["spec", "tasks"])))).toContain("(step `converge`)");
+    expect(approvalRequest(approve({ preset: "openspec", location: "openspec/changes/add-2fa", state: "ready-to-archive", parts: [] }))).toBe(
+      "Approve: I've approved the OpenSpec change openspec/changes/add-2fa (ready to archive). " +
+        "Go ahead with its next step: archive it (step `archive`). Don't change its status line.",
+    );
+    // A status asked for on the same note is still a status change
+    expect(statusRequest({ source: "# T\n", status: null, note: { text: null, requestedStatus: "approved" } })).toMatch(/^Status: /);
+  });
+
+  it("leaves out an approval whose unit has moved on, and counts it", () => {
+    const unit = { preset: "openspec" as const, location: "openspec/changes/add-2fa", state: "in-progress" as const };
+    const result = formatReviewNotes([adr({ status: null, note: { ...note(null, "Good."), approval: { step: "apply", state: "waiting" } }, unit })]);
+    expect(result.text).not.toContain("Approve:");
+    expect(result.text).toContain("Overall: Good.");
+    expect(result.requestsDone).toBe(1);
+  });
+
+  it("sends an approval alone, even when the comment is private", () => {
+    const approval = { step: "apply" as const, state: "waiting" as const };
+    expect(sendableNote({ text: "mine", requestedStatus: null, private: true, approval }, null)).toMatchObject({ text: null, approval });
   });
 
   it("leaves out a change the document already has, and counts it", () => {

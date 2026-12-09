@@ -176,6 +176,17 @@ describe("DemoMarks", () => {
     expect(() => marks.deleteNote("a")).toThrow();
   });
 
+  it("keeps an approval as the desktop store does", () => {
+    const marks = new DemoMarks(listed, seed, memoryStorage());
+    const approval = { step: "apply", state: "waiting" } as const;
+    expect(marks.setNote("a", { text: null, requestedStatus: null, approval })?.approval).toEqual(approval);
+    // Absent keeps it, null takes it off, and with nothing left the note goes
+    expect(marks.setNote("a", { text: "Go.", requestedStatus: null })?.approval).toEqual(approval);
+    expect(marks.setNote("a", { text: "Go.", requestedStatus: null, approval: null })?.approval).toBeUndefined();
+    marks.setNote("a", { text: null, requestedStatus: null, approval });
+    expect(marks.setNote("a", { text: null, requestedStatus: null, approval: null })).toBeNull();
+  });
+
   it("records a round, makes open notes sent and undoes it", () => {
     const marks = new DemoMarks(listed, seed, memoryStorage());
     const round = marks.send([{ docId: "b", highlightIds: ["s1"], documentNote: false }], true);
