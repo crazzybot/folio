@@ -26,3 +26,4 @@ copy your notes for the agent from the clipboard button in the header.
 | `docs/adr`       | Architecture decision records           |
 | `docs/research`  | Comparisons and spikes behind decisions |
 | `docs/runbooks`  | Step-by-step operational procedures     |
+| `openspec`       | Changes in OpenSpec's layout: proposals, designs, tasks |

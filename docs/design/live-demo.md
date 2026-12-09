@@ -85,8 +85,10 @@ as the check.
 ## 3. Demo content and bundle
 
 - `demo/relay/`: the Relay repository from the site video. Extended so each feature has something to show: a few
-  longer ADRs, an image, a formula, an Obsidian-style `[[link]]`, and enough
-  text that full-text search finds several documents.
+  longer ADRs, an image, a formula, an Obsidian-style `[[link]]`, enough
+  text that full-text search finds several documents, and an `openspec/`
+  folder in OpenSpec's layout for the framework presets
+  ([framework-presets.md](framework-presets.md) §6).
 - `desktop/scripts/demo-bundle.mjs` (`npm run demo:bundle` in `desktop/`):
   runs the desktop scanner (`scanWorkspace`, `scanAttachments`) over
   `demo/relay/` and writes `bundle.json` and the static copy of the

@@ -1,6 +1,6 @@
 # Framework presets: spec-kit and OpenSpec
 
-Status: in-progress: phases 1 to 3 of 4 (the core, the app, approving).
+Status: implemented: phases 1 to 4 (the core, the app, approving, demo and docs).
 Builds on [task-progress.md](task-progress.md),
 [frontmatter-metadata.md](frontmatter-metadata.md) and
 [folio-skills.md](folio-skills.md).
@@ -201,12 +201,19 @@ status, as before).
 
 ## 6. Demo and docs (phase 4)
 
-- A second sample repository in the live demo, in OpenSpec's layout,
-  with one change waiting, one in progress and one archived, and agent
-  notes on the proposal.
-- docs-site: the section on spec-kit and OpenSpec grows into its own
-  page, saying what Folio reads and which framework versions each preset
-  follows.
+- **The live demo:** an `openspec/` folder in the Relay repository
+  (`demo/relay/openspec/`), rather than a second repository: the demo
+  opens one workspace, and Relay is a project that might use OpenSpec. It
+  has a living spec (`specs/delivery`) and three changes:
+  `add-dead-letter-queue` waiting for review, with two of the agent's
+  notes on its proposal (`demo/seed-marks.json`); `add-event-filters` in
+  progress; and `add-delivery-receipts`, archived. The demo still opens
+  on the README: the agent's questions keep the **Waiting for review**
+  filter off.
+- **docs-site:** the page `guide/spec-kit-and-openspec.md`: what Folio
+  reads, the states, **Approve**, the setting, and the versions each
+  preset was checked with. **Draft, plan, implement** links to it, and
+  the settings reference lists `frameworks`.
 
 ## Phases
 
@@ -216,7 +223,8 @@ status, as before).
    **Waiting for review** filter, and the setting.
 3. **Approving** (done): the request with `preset` and `unit`, and the
    plugin's skills.
-4. **Demo and docs.**
+4. **Demo and docs** (done): an OpenSpec folder in the demo's Relay
+   repository, and a docs-site page.
 
 ## Risks
 
