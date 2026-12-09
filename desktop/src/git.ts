@@ -16,68 +16,14 @@ import type { FSWatcher } from "node:fs";
 import path from "node:path";
 import { findGit, git, gitOrNull, repositoryDirs, samePath } from "../../packages/core/src/git";
 import type { RepositoryDirs } from "../../packages/core/src/git";
+import type { Change, GitState, LastCommit, Repository, Worktree } from "../../packages/core/src/desktopState";
+
+// The state's types are shared with the page (packages/core/src/desktopState.ts)
+export type { Change, GitState, LastCommit, Repository, Worktree } from "../../packages/core/src/desktopState";
 
 const DEBOUNCE_MS = 150;
 // What the document list counts as Markdown (the scanner's extensions)
 const MARKDOWN = /\.(md|markdown)$/i;
-
-/** A worktree of a repository (`git worktree list`). */
-export interface Worktree {
-  path: string;
-  /** Null when its HEAD is detached. */
-  branch: string | null;
-  /** The worktree the workspace is in. */
-  current: boolean;
-}
-
-/** A document changed on the branch: since the merge base with the base branch, or not committed yet. */
-export interface Change {
-  /** Its workspace location ("docs/spec.md"). */
-  location: string;
-  /** Added or modified, like VS Code's explorer letters. */
-  status: "A" | "M";
-  /** Whether it has changes that aren't committed (untracked counts). */
-  uncommitted: boolean;
-}
-
-/** The last commit that touched a document, for its hover card. */
-export interface LastCommit {
-  subject: string;
-  author: string;
-  /** ISO 8601. */
-  date: string;
-  /** Whether its message has a `Co-Authored-By: Claude` trailer. */
-  withClaude: boolean;
-}
-
-/** A repository, as the renderer sees it. */
-export interface Repository {
-  /** Its root's workspace location ("projects/api"); "" for the repository the workspace is in. */
-  location: string;
-  /** Its root's absolute path. */
-  root: string;
-  /** Null when HEAD is detached. */
-  branch: string | null;
-  /** The short commit of HEAD; null before the first commit. */
-  head: string | null;
-  /**
-   * The branch it's compared with: the one chosen in the branch menu, else
-   * "origin/main", "main" or "master"; null when there's none of those.
-   */
-  base: string | null;
-  /** Whether `base` was chosen in the branch menu rather than found. */
-  baseChosen: boolean;
-  /** For a linked worktree, the path of the main checkout; else null. */
-  mainCheckout: string | null;
-  /** All the repository's worktrees, the main checkout first. */
-  worktrees: Worktree[];
-  /** Markdown documents in the workspace changed on the branch, by location. */
-  changes: Change[];
-}
-
-export interface GitState {
-  repositories: Repository[];
-}
 
 // ---------------------------------------------------------------------------
 // Reading a repository

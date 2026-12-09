@@ -9,6 +9,8 @@
 export const COLORS = ["yellow", "green", "blue", "pink"] as const;
 export const NOTE_STATES = ["open", "sent", "addressed", "resolved"] as const;
 export const NOTE_KINDS = ["question", "decision", "comment"] as const;
+/** The rounds a document keeps, the latest; the desktop app's store and the demo's both use it. */
+export const MAX_ROUNDS = 5;
 
 export type Color = (typeof COLORS)[number];
 
