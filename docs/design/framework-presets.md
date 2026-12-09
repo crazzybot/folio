@@ -197,7 +197,7 @@ not use).
   recorded: the agent isn't sent it any more (it's counted as done), and
   the header's "Approved" gives way to the next step's button, if any.
   The user still resolves the note, as any.
-- **Needs the next Folio MCP server.** An older one (0.9.0) reads a note
+- **Needs Folio MCP server 0.10.0.** An older one (0.9.0) reads a note
   with only an approval as no note: the approval reaches the agent only
   through **Copy**, or once the server is updated. Decided 2026-12-09:
   a field of its own over reusing `requestedStatus`, at that cost.

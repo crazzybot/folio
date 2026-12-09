@@ -22,8 +22,8 @@ turns them into the next release's section.
   header asks the agent for the framework's next step: plan, tasks,
   implement, converge, apply or archive. The Folio plugin's skills run
   it with the project's command, or the framework's
-  (`/speckit.implement`). Folio doesn't write a status. Needs the next
-  Folio MCP server: an older one doesn't see the approval.
+  (`/speckit.implement`). Folio doesn't write a status. Needs Folio
+  MCP server 0.10.0: an older one doesn't see the approval.
 
 ## [0.17.0] — 2026-12-08
 
