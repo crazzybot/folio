@@ -38,7 +38,9 @@ dimmed. The flat list and search results list the files on their own.
 
 When you open one of the files, the line above the document names its
 part and its unit ("Plan · 001-photo-albums"), with links to the unit's
-other files.
+other files. Scrolled down, the bar at the top of the document keeps the
+unit's name: click it, or the chevron before it, for the links and
+**Approve**.
 
 ## Waiting for review
 

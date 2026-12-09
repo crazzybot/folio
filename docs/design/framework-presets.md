@@ -94,7 +94,14 @@ Where it shows (`frontend/src/frameworks.ts`):
   list a unit's files as documents, without the unit's row.
 - **Document header**: the part and the unit ("Plan · 012-export-notes"),
   with links to the unit's other parts. Several files of one part (the
-  reference files, checklists) are named by file.
+  reference files, checklists) are named by file. The links wrap beside
+  **Approve**, which stays at the line's top right.
+- **Document bar**, once the header is scrolled past
+  ([document-bar.md](document-bar.md) §2): the unit's name only, first in
+  the summary; the links would crowd out the status and the news the line
+  is there for. The name opens the details, where the unit's line is
+  first, links and **Approve** included. So a unit's document always has
+  a summary and details to open.
 
 ## 3. State
 

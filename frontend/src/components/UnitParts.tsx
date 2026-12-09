@@ -14,6 +14,7 @@ interface UnitPartsProps {
   onOpenDocument?: ((id: string, anchor: string | null) => void) | undefined;
   /** Approve the unit: its next step goes to the agent (framework-presets.md §5). */
   approval?: UnitApproval | undefined;
+  className?: string | undefined;
 }
 
 /**
@@ -21,7 +22,7 @@ interface UnitPartsProps {
  * the unit ("Plan · 001-albums"), then the unit's other parts, each a link
  * (framework-presets.md §2).
  */
-export default function UnitParts({ doc, unit, documents, onOpenDocument, approval }: UnitPartsProps): React.ReactElement {
+export default function UnitParts({ doc, unit, documents, onOpenDocument, approval, className }: UnitPartsProps): React.ReactElement {
   const next = approvalStep(unit);
   const byId = new Map(documents.map((d) => [d.id, d]));
   const part = doc.framework?.part ?? "other";
@@ -34,25 +35,28 @@ export default function UnitParts({ doc, unit, documents, onOpenDocument, approv
     return (counts.get(partName) ?? 0) > 1 && name !== undefined ? name : PART_LABELS[partName];
   };
   return (
-    <nav className={styles.unit} aria-label={`${unitKind(unit)} ${unit.name}`}>
-      <span className={styles.here} title={state ?? undefined}>
-        {unit.status !== null && <StatusIcon status={unit.status} className={styles.icon} />}
-        {labelOf(doc.id, part)} · {unit.name}
-      </span>
-      {unit.parts
-        .filter((p) => p.id !== doc.id && byId.has(p.id))
-        .map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className={styles.part}
-            onClick={() => onOpenDocument?.(p.id, null)}
-            disabled={onOpenDocument === undefined}
-            title={byId.get(p.id)?.location}
-          >
-            {labelOf(p.id, p.part)}
-          </button>
-        ))}
+    <nav className={className === undefined ? styles.unit : `${styles.unit} ${className}`} aria-label={`${unitKind(unit)} ${unit.name}`}>
+      {/* The links wrap within their own column, so Approve stays at the top right */}
+      <div className={styles.parts}>
+        <span className={styles.here} title={state ?? undefined}>
+          {unit.status !== null && <StatusIcon status={unit.status} className={styles.icon} />}
+          {labelOf(doc.id, part)} · {unit.name}
+        </span>
+        {unit.parts
+          .filter((p) => p.id !== doc.id && byId.has(p.id))
+          .map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className={styles.part}
+              onClick={() => onOpenDocument?.(p.id, null)}
+              disabled={onOpenDocument === undefined}
+              title={byId.get(p.id)?.location}
+            >
+              {labelOf(p.id, p.part)}
+            </button>
+          ))}
+      </div>
       {approval !== undefined && next !== null && unit.main !== null && (
         <span className={styles.approveSlot}>
           {approval.asked(unit) ? (

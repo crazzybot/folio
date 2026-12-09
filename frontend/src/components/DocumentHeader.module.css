@@ -70,6 +70,26 @@
   font-size: var(--text-sm);
 }
 
+/* The unit's name, before the status: it opens the details, where its other parts are */
+.unitName {
+  flex-shrink: 1;
+  min-width: 4em;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--color-text);
+  font-weight: 500;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unitName:hover {
+  text-decoration: underline;
+}
+
 .detailsLabel {
   padding-left: var(--space-1);
   color: var(--color-text);
@@ -215,6 +235,7 @@
 }
 
 .statusButton:focus-visible,
+.unitName:focus-visible,
 .noteIcon:focus-visible,
 .notFound:focus-visible,
 .toggle:focus-visible {
@@ -243,6 +264,7 @@
 }
 
 /* In the details' column rather than their own */
+.details .detailsUnit,
 .details .detailsProperties {
   max-width: none;
   padding: 6px 0 0;

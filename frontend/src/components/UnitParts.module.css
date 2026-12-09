@@ -6,13 +6,22 @@
   max-width: calc(var(--reading-width, 880px) + var(--notes-column-room, 0px));
   padding-right: calc(var(--space-8) + var(--notes-column-room, 0px));
   display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  font-size: calc(var(--reading-font-size, var(--text-content)) * 0.85);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+/* The part and unit, then the links: they wrap, beside Approve */
+.parts {
+  flex: 1;
+  min-width: 0;
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   column-gap: var(--space-3);
   row-gap: var(--space-1);
-  font-size: calc(var(--reading-font-size, var(--text-content)) * 0.85);
-  line-height: 1.5;
-  color: var(--color-text-muted);
 }
 
 .here {
@@ -52,9 +61,9 @@
   cursor: default;
 }
 
-/* Approve: at the line's end */
+/* Approve: at the top right, however many lines the links take */
 .approveSlot {
-  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .approve {
