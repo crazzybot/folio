@@ -81,7 +81,7 @@ describe("frameworkOf", () => {
     const features = new Set(["specs/001-a"]);
     expect(frameworkOf("specs/001-a/checklists/ux.md", specKit, features)?.part).toBe("checklist");
     expect(frameworkOf("specs/001-a/contracts/api.md", specKit, features)?.part).toBe("supporting");
-    expect(frameworkOf("specs/notes/ideas.md", specKit, features)).toBeNull();
+    expect(frameworkOf("specs/ideas/backlog.md", specKit, features)).toBeNull();
     expect(frameworkOf("specs/001-a/spec.md", NO_FRAMEWORKS, features)).toBeNull();
   });
 });
@@ -96,7 +96,7 @@ describe("scanWorkspace with presets", () => {
       "specs/001-photo-albums/spec.md": "spec",
       "specs/001-photo-albums/research.md": "supporting",
       "specs/001-photo-albums/checklists/requirements.md": "checklist",
-      "specs/notes/ideas.md": null,
+      "specs/ideas/backlog.md": null,
     });
   });
 
