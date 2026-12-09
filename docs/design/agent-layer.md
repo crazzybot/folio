@@ -1,6 +1,6 @@
 # A map of the code for coding agents
 
-Status: in-progress: steps 1 to 3 of 4 in §6 are done; step 4's fixes are in review (#278 to #282).
+Status: implemented: all four steps in §6 are done.
 
 Most changes to Folio are made with a coding agent. The design docs in
 this folder say what each feature does and why. The code says how. Nothing
@@ -167,8 +167,9 @@ only the map, not comments.
      slightly different thing (a file to serve, an event's path), and
      both are tested.
 
-   This pull request is merged first; then each fix's pull request drops
-   its entry from the index, as the update rule asks.
+   The fixes were merged before the map, so their entries were dropped
+   from the index (and from `frontend/CLAUDE.md`) in a pull request of
+   their own.
 
 ## 7. First measurement
 

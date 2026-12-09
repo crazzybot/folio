@@ -23,9 +23,10 @@ Checks: `npm run lint && npx tsc --noEmit && npm test`.
 
 ## Traps
 
-- **Types kept by hand.** `frontend/src/types.ts` copies the core's mark
-  and document types, and `frontend/src/desktop.d.ts` the preload's API.
-  Nothing checks they agree: change both sides.
+- **The preload's API is typed by hand** in `frontend/src/desktop.d.ts`.
+  Nothing checks it against `desktop/src/preload.ts`: change both sides.
+  The mark, document and git types come from the core
+  (`frontend/src/types.ts` re-exports them).
 - **The demo build has no `window.markdownApi`.** Code that reaches for it
   must handle `undefined`; check `npm run dev:demo` for a change you can
   see.

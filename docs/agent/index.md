@@ -90,21 +90,18 @@ Each feature's design doc is in `docs/design/`, named after it.
 Nothing checks these agree; a change to one side compiles and is lost on
 the other.
 
-- **Types.** `frontend/src/types.ts` copies the core's mark and document
-  types (`packages/core/src/markTypes.ts`, `DocumentMeta`) and the desktop
-  app's git state (`desktop/src/git.ts`); `frontend/src/desktop.d.ts`
-  copies the preload's API.
+- **The preload's API.** `frontend/src/desktop.d.ts` types
+  `window.markdownApi` by hand: the preload is compiled with Electron's
+  types, which the frontend doesn't have.
 - **The demo's data source.** `frontend/src/demo/` re-implements what the
-  desktop app does over IPC: marks (`MAX_ROUNDS` included), reads and
-  search. `desktop/test/demoSearch.test.ts` runs both searches on the same
-  inputs; the rest only has the demo's own tests.
-- **Files a link may open:** `OPENABLE_EXTENSIONS` in `frontend/src/links.ts`
-  (how the link looks) and `LINKED_FILE_EXTENSIONS` in
-  `desktop/src/files.ts` (what the main process opens).
+  desktop app does over IPC: marks, reads and search. It shares the core's
+  types and limits; `desktop/test/demoSearch.test.ts` runs both searches
+  on the same inputs; the rest only has the demo's own tests.
 - **Skipped folders:** in the scanner and in the watcher's `isRelevant`.
-- **The MCP tools' names and arguments:** in `packages/mcp/src/server.ts`
-  and in the plugin's skills (`plugins/folio/skills/*/SKILL.md`), which
-  are text an agent follows.
+- **The MCP tools' arguments:** in `packages/mcp/src/server.ts` and in the
+  plugin's skills (`plugins/folio/skills/*/SKILL.md`), which are text an
+  agent follows. A test checks the tools the skills name exist, not how
+  they're called.
 
 ## Traps
 
