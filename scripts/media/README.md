@@ -9,7 +9,7 @@ demo build (`demo/relay/` and `demo/seed-marks.json`) in headless Chrome:
 | `app-light.webp`, `app-dark.webp`, `status.webp`, `search.webp`, `book.webp`, `marks.webp` | `shoot.mjs` (1440×900 @2x), then `cwebp` |
 | `og.png` (1200×630 link preview) | `og.mjs` + `og.html`, from `app-light.png` |
 
-Last made: stills and `og.png` 2026-12-02 (0.15.1, with the agent's
+Last made: stills and `og.png` 2026-12-08 (0.17.0, with the agent's
 decision on ADR 0003 from the demo's seed marks); video and poster
 2026-11-25 (dark theme, the agent panel on the right).
 
