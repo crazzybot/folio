@@ -1,6 +1,6 @@
 # Framework presets: spec-kit and OpenSpec
 
-Status: in-progress: phase 1 of 4 (the core: detection, parts, state).
+Status: in-progress: phases 1 and 2 of 4 (the core, and the app).
 Builds on [task-progress.md](task-progress.md),
 [frontmatter-metadata.md](frontmatter-metadata.md) and
 [folio-skills.md](folio-skills.md).
@@ -26,7 +26,7 @@ which runs the framework's own step (§5).
 |---|---|
 | Which frameworks | spec-kit and OpenSpec only. Others wait until these two are in use |
 | Built how | Two presets in `packages/core/src/presets.ts`, holding only the fields this design reads. A general schema for user-defined layouts can come later, built from these two real cases |
-| Detection | From the layout alone (§1). No Folio file in the repository, and no setting needed. A **Framework** line in the workspace's settings shows what was detected and turns it off (`ScanOptions.frameworks`) |
+| Detection | From the layout alone (§1). No Folio file in the repository, and no setting needed. **Settings → Workspace → Read spec-kit and OpenSpec folders as features and changes** shows what was found and turns it off: `frameworks` in `settings.json`, passed to the scan as `ScanOptions.frameworks`, and read by the MCP server too |
 | The unit | A spec-kit feature folder, or an OpenSpec change. Shown as one item with its parts (§2) |
 | State | Derived from where files sit and from their tasks (§3), and mapped to Folio's status kinds so the existing glyphs, filters and dimming apply. spec-kit's template status in `spec.md` stays on the spec and doesn't set the feature's state |
 | What's waiting | A **Waiting for review** filter in the Documents list, for units in their review state (§4) |
@@ -82,14 +82,19 @@ changes are units with `archived` set.
 state, status, task progress, the main document, and the parts in the
 order above.
 
-Where it shows (phase 2):
+Where it shows (`frontend/src/frameworks.ts`):
 
-- **Documents list**: a unit's files are grouped under one row named for
-  the unit, with its state glyph and task progress. Expanding the row
-  shows the parts in the order above. Files outside a unit are listed as
-  today.
+- **Documents list**, grouped by folder: a unit's files, at any depth,
+  are grouped under one row named for the unit, with its state glyph and
+  task count ("1/3"). Expanding the row shows the parts in the order
+  above, with the framework's own files named before their titles
+  ("Plan", "Tasks"). A unit's row is never merged with the folders around
+  it. Its hover card says the state and where it comes from. Files
+  outside a unit are listed as today. The flat list and search results
+  list a unit's files as documents, without the unit's row.
 - **Document header**: the part and the unit ("Plan · 012-export-notes"),
-  with links to the unit's other parts.
+  with links to the unit's other parts. Several files of one part (the
+  reference files, checklists) are named by file.
 
 ## 3. State
 
@@ -115,13 +120,19 @@ which adds tasks to `tasks.md` until the work matches the spec. A
 "Done" feature can then go back to "In progress", and the derived state
 follows on its own.
 
-## 4. What's waiting (phase 2)
+## 4. What's waiting
 
-A **Waiting for review** filter in the Documents list, beside the status
-filters, shown when a preset is detected. It lists the units in their
-review state, oldest first, with their task progress. It's selected when
-a workspace with a preset opens and nothing else is waiting on the user
-(unread agent notes come first).
+A **Waiting for review** filter in the Documents list's filter menu,
+under **Review**, shown when a unit waits. It keeps the documents of the
+units whose status is a proposal, derived or written (a team's
+`accepted` on `spec.md` takes a feature out), and its count is of units.
+The units are listed in folder order, which for spec-kit's numbered or
+dated folders is the order they were made. Choosing it opens the folders
+above the units it lists.
+
+It's selected when a workspace with a unit waiting opens, unless the
+agent has a reply or a question for the user, or filters were left on.
+It's remembered per workspace like the other filters.
 
 ## 5. Approving (phase 3)
 
@@ -154,8 +165,8 @@ will run in its reply, and never starts it without the request.
 
 1. **The core** (done): detection, each document's part, units and
    their derived state, with fixture layouts and tests.
-2. **The app**: units in the Documents list and the header, the
-   **Waiting for review** filter, and the **Framework** setting.
+2. **The app** (done): units in the Documents list and the header, the
+   **Waiting for review** filter, and the setting.
 3. **Approving**: the request with `preset` and `unit`, and the plugin's
    skills.
 4. **Demo and docs.**

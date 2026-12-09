@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { statusNew, statusText } from "../status";
 import { newReplies } from "../threads";
 import { hiddenProperties } from "../frontMatter";
+import { unitsByFolder } from "../frameworks";
 import type { FrontMatter } from "../frontMatter";
 import { useFrontMatterPrefs } from "../readerPrefs";
 import type { TaskItem } from "../taskList";
@@ -14,6 +15,7 @@ import DocumentProperties from "./DocumentProperties";
 import type { FrontMatterProps } from "./DocumentProperties";
 import StatusIcon from "./StatusIcon";
 import TaskProgress from "./TaskProgress";
+import UnitParts from "./UnitParts";
 import styles from "./DocumentHeader.module.css";
 
 interface DocumentHeaderProps {
@@ -153,6 +155,11 @@ export default function DocumentHeader({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // A spec-kit feature's or OpenSpec change's document: its unit, for the line above the properties
+  const unitLocation = doc?.framework?.unit;
+  const units = useMemo(() => (unitLocation === undefined ? null : unitsByFolder(documents)), [unitLocation, documents]);
+  const unit = unitLocation === undefined ? undefined : units?.get(unitLocation);
+
   const status = doc?.meta?.status ?? null;
   const openNote = shownNote(note);
   const repliesNew = openNote === undefined ? 0 : newReplies(openNote).length;
@@ -279,8 +286,12 @@ export default function DocumentHeader({
           summarySlot,
         )}
       <div ref={headerRef} className={styles.header}>
+        {doc !== undefined && unit !== undefined && (
+          <UnitParts doc={doc} unit={unit} documents={documents} onOpenDocument={onOpenDocument} />
+        )}
         {doc !== undefined && (
           <DocumentProperties
+            className={unit === undefined ? undefined : styles.afterUnit}
             doc={doc}
             documents={documents}
             onOpenDocument={onOpenDocument}

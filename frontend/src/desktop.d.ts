@@ -21,6 +21,8 @@ export interface DesktopSettings {
   workspace: string | null;
   skipDirs: string[];
   maxDepth: number | null;
+  /** Read spec-kit and OpenSpec layouts (framework-presets.md). */
+  frameworks: boolean;
   editor: string | null;
   /** Whether review notes start with instructions for the agent. */
   reviewIntroOn: boolean;
@@ -61,7 +63,7 @@ interface MarkdownDesktopApi {
   settings: {
     get(): Promise<DesktopSettings>;
     set(
-      patch: Partial<Pick<DesktopSettings, "skipDirs" | "maxDepth" | "editor" | "reviewIntroOn" | "reviewIntro">>,
+      patch: Partial<Pick<DesktopSettings, "skipDirs" | "maxDepth" | "frameworks" | "editor" | "reviewIntroOn" | "reviewIntro">>,
     ): Promise<DesktopSettings>;
     chooseWorkspace(): Promise<void>;
     openFile(): Promise<void>;

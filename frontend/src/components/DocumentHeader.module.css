@@ -254,3 +254,8 @@
     display: none;
   }
 }
+
+/* Under a unit's line (UnitParts): one strip, not two spaced apart */
+.afterUnit.afterUnit {
+  padding-top: var(--space-1);
+}

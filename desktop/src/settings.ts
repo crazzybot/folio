@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   DEFAULT_SKIP_DIRS,
+  frameworksSetting,
   maxDepthSetting,
   reviewIntroOnSetting,
   reviewIntroTextSetting,
@@ -30,6 +31,8 @@ export interface Settings {
   skipDirs: string[];
   /** Folder levels below the workspace to scan ("docs/guide.md" is depth 1); null = unlimited. */
   maxDepth: number | null;
+  /** Read spec-kit and OpenSpec layouts as features and changes (framework-presets.md). */
+  frameworks: boolean;
   /** Light or dark appearance; "system" follows the OS setting. */
   theme: Theme;
   /**
@@ -50,6 +53,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   workspace: null,
   skipDirs: [...DEFAULT_SKIP_DIRS],
   maxDepth: null,
+  frameworks: true,
   theme: "system",
   editor: null,
   reviewIntroOn: true,
@@ -72,6 +76,7 @@ export function normalizeSettings(raw: Partial<Record<keyof Settings, unknown>>)
     workspace: workspace !== null && fs.existsSync(workspace) ? workspace : null,
     skipDirs,
     maxDepth,
+    frameworks: frameworksSetting(raw.frameworks),
     theme,
     editor,
     reviewIntroOn: reviewIntroOnSetting(raw.reviewIntroOn),

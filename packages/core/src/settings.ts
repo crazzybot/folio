@@ -70,6 +70,11 @@ export function reviewIntroOnSetting(raw: unknown): boolean {
   return raw !== false;
 }
 
+/** A saved `frameworks`: whether spec-kit and OpenSpec layouts are read (presets.ts); on unless false. */
+export function frameworksSetting(raw: unknown): boolean {
+  return raw !== false;
+}
+
 /** A saved `reviewIntro`: its wording, or "" for the default. */
 export function reviewIntroTextSetting(raw: unknown): string {
   return typeof raw === "string" ? raw.slice(0, MAX_REVIEW_INTRO) : "";

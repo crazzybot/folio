@@ -21,7 +21,7 @@ import type { MessageAbout, ReviewDocument } from "../../core/src/reviewNotes";
 import { scanWorkspace } from "../../core/src/scanner";
 import { findPassage } from "../../core/src/sourceMap";
 import type { DocumentMeta, ScanOptions } from "../../core/src/scanner";
-import { maxDepthSetting, readAppSettings, reviewIntroSetting, skipDirsSetting } from "../../core/src/settings";
+import { frameworksSetting, maxDepthSetting, readAppSettings, reviewIntroSetting, skipDirsSetting } from "../../core/src/settings";
 
 // Paths differ only by case on these platforms' default file systems
 const CASE_INSENSITIVE = process.platform === "darwin" || process.platform === "win32";
@@ -157,7 +157,11 @@ export class Folio {
 
   private scanOptions(): ScanOptions {
     const settings = this.settings();
-    return { skipDirs: new Set(skipDirsSetting(settings["skipDirs"])), maxDepth: maxDepthSetting(settings["maxDepth"]) };
+    return {
+      skipDirs: new Set(skipDirsSetting(settings["skipDirs"])),
+      maxDepth: maxDepthSetting(settings["maxDepth"]),
+      frameworks: frameworksSetting(settings["frameworks"]),
+    };
   }
 
   /**
@@ -167,7 +171,7 @@ export class Folio {
    */
   private documents(): Promise<DocumentMeta[]> {
     const options = this.scanOptions();
-    const key = JSON.stringify([[...(options.skipDirs ?? [])], options.maxDepth]);
+    const key = JSON.stringify([[...(options.skipDirs ?? [])], options.maxDepth, options.frameworks]);
     if (this.scan === null || this.scan.key !== key || !this.watching) {
       this.startWatching();
       this.scan = { key, documents: scanWorkspace(this.root, options) };

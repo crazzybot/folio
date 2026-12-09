@@ -8,6 +8,16 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Added
+
+- Folio reads spec-kit and OpenSpec folders. A spec-kit feature or an
+  OpenSpec change is one row in the Documents list, with its state
+  ("Waiting for review", "In progress") and its tasks done, and its
+  files listed under it in order. A document's header names its part and
+  links to the others. **Waiting for review** in the filter menu lists
+  what waits, and is chosen when such a workspace opens. Turn it off in
+  **Settings → Workspace**.
+
 ## [0.17.0] — 2026-12-08
 
 ### Added
