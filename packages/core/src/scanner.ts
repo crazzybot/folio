@@ -13,11 +13,14 @@ import { extractHeadings, splitFrontMatter } from "./headings";
 import { IMAGE_TYPES } from "./imageTypes";
 import { extractMeta } from "./metadata";
 import type { DocumentMeta } from "./metadata";
+import { frameworkOf, frameworkParts, NO_FRAMEWORKS, OPENSPEC_SCHEMA, specKitFeatures } from "./presets";
+import type { FrameworkDetection } from "./presets";
 
 export { countTasks, extractHeadings, splitFrontMatter, wikiLinkText } from "./headings";
 export type { Heading, TaskCount } from "./headings";
 export { extractMeta } from "./metadata";
 export type { DocumentMeta, Metadata } from "./metadata";
+export type { DocumentFramework, FrameworkDetection } from "./presets";
 
 // ---------------------------------------------------------------------------
 // Data model
@@ -28,6 +31,8 @@ export interface ScanOptions {
   skipDirs?: ReadonlySet<string>;
   /** Folder levels below the workspace to scan ("docs/guide.md" is depth 1); unlimited if null. */
   maxDepth?: number | null;
+  /** Read spec-kit and OpenSpec layouts (presets.ts); on unless false. */
+  frameworks?: boolean;
 }
 
 export interface DocumentContent {
@@ -125,6 +130,79 @@ async function buildMeta(workspace: string, fullPath: string): Promise<DocumentM
 }
 
 // ---------------------------------------------------------------------------
+// Framework layouts (presets.ts): what only the file system can tell
+// ---------------------------------------------------------------------------
+
+// Config files are a few lines; a larger one isn't read
+const MAX_CONFIG_BYTES = 64 * 1024;
+
+async function isDirectory(fullPath: string): Promise<boolean> {
+  try {
+    return (await fs.stat(fullPath)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** A small file's text, or null when it's missing, not a file or too large. */
+async function readSmall(fullPath: string): Promise<string | null> {
+  try {
+    const stat = await fs.stat(fullPath);
+    if (!stat.isFile() || stat.size > MAX_CONFIG_BYTES) return null;
+    return await fs.readFile(fullPath, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/** The top-level `schema:` of an OpenSpec YAML file, or null. Not a YAML parser: one plain line. */
+export function openSpecSchema(text: string | null): string | null {
+  const match = text === null ? null : /^schema:[ \t]*["']?([\w.-]+)["']?[ \t]*(?:#.*)?$/m.exec(text);
+  return match?.[1] ?? null;
+}
+
+/** The change folders under `dir` (workspace-relative, forward slashes) with their `.openspec.yaml` schema. */
+async function changeSchemas(workspace: string, dir: string, into: Record<string, string>): Promise<void> {
+  let entries: Dirent[];
+  try {
+    entries = await fs.readdir(path.join(workspace, dir), { withFileTypes: true });
+  } catch {
+    return;
+  }
+  await Promise.all(
+    entries
+      .filter((entry) => entry.isDirectory() && entry.name !== "archive")
+      .map(async (entry) => {
+        const schema = openSpecSchema(await readSmall(path.join(workspace, dir, entry.name, ".openspec.yaml")));
+        if (schema !== null) into[`${dir}/${entry.name}`] = schema;
+      }),
+  );
+}
+
+/**
+ * Which framework layouts are in `workspace`: spec-kit by `.specify/` at the
+ * root; OpenSpec by `openspec/config.yaml`, or `openspec/` with `specs/` or
+ * `changes/` (framework-presets.md §1).
+ */
+export async function detectFrameworks(workspace: string, options: ScanOptions = {}): Promise<FrameworkDetection> {
+  if (options.frameworks === false) return NO_FRAMEWORKS;
+  const root = (name: string): string => path.join(workspace, name);
+  const [specKit, config, specs, changes] = await Promise.all([
+    isDirectory(root(".specify")),
+    readSmall(root("openspec/config.yaml")),
+    isDirectory(root("openspec/specs")),
+    isDirectory(root("openspec/changes")),
+  ]);
+  if (config === null && !specs && !changes) return { specKit, openSpec: null };
+  const schemas: Record<string, string> = {};
+  await Promise.all([
+    changeSchemas(workspace, "openspec/changes", schemas),
+    changeSchemas(workspace, "openspec/changes/archive", schemas),
+  ]);
+  return { specKit, openSpec: { schema: openSpecSchema(config) ?? OPENSPEC_SCHEMA, changeSchemas: schemas } };
+}
+
+// ---------------------------------------------------------------------------
 // ID index
 // Every scan records id -> location, so opening a document is a lookup plus
 // one file read instead of a full re-walk of the workspace.
@@ -132,9 +210,11 @@ async function buildMeta(workspace: string, fullPath: string): Promise<DocumentM
 
 let indexKey: string | null = null;
 let index = new Map<string, string>();
+// The layouts the last scan found, so one document read alone gets its part too
+let features: { key: string; detection: FrameworkDetection; specKit: Set<string> } | null = null;
 
-function indexKeyFor(workspace: string, { skipDirs = new Set(), maxDepth = null }: ScanOptions): string {
-  return JSON.stringify([workspace, [...skipDirs].sort(), maxDepth]);
+function indexKeyFor(workspace: string, { skipDirs = new Set(), maxDepth = null, frameworks = true }: ScanOptions): string {
+  return JSON.stringify([workspace, [...skipDirs].sort(), maxDepth, frameworks]);
 }
 
 /**
@@ -166,7 +246,7 @@ async function walk(
   realWorkspace: string,
   dir: string,
   depth: number,
-  options: Required<ScanOptions>,
+  options: Required<Omit<ScanOptions, "frameworks">>,
   results: DocumentMeta[],
 ): Promise<void> {
   let entries: Dirent[];
@@ -221,12 +301,24 @@ export async function scanWorkspace(
     return [];
   }
   const results: DocumentMeta[] = [];
-  const resolved: Required<ScanOptions> = {
+  const resolved: Required<Omit<ScanOptions, "frameworks">> = {
     skipDirs: options.skipDirs ?? new Set(),
     maxDepth: options.maxDepth ?? null,
   };
-  await walk(workspace, realWorkspace, workspace, 0, resolved, results);
+  const [detection] = await Promise.all([
+    detectFrameworks(workspace, options),
+    walk(workspace, realWorkspace, workspace, 0, resolved, results),
+  ]);
   results.sort((a, b) => (a.location < b.location ? -1 : a.location > b.location ? 1 : 0));
+  const parts = frameworkParts(
+    results.map((doc) => doc.location),
+    detection,
+  );
+  for (const doc of results) {
+    const framework = parts.get(doc.location);
+    if (framework !== undefined) doc.framework = framework;
+  }
+  features = { key: indexKeyFor(workspace, options), detection, specKit: specKitFeatures(results.map((doc) => doc.location)) };
   index = new Map(results.map((doc) => [doc.id, doc.location]));
   indexKey = indexKeyFor(workspace, options);
   return results;
@@ -254,6 +346,8 @@ export async function findDocument(
   const fullPath = path.join(workspace, location);
   try {
     const [meta, content] = await Promise.all([buildMeta(workspace, fullPath), fs.readFile(fullPath, "utf8")]);
+    const framework = features?.key === key ? frameworkOf(location, features.detection, features.specKit) : null;
+    if (framework !== null) meta.framework = framework;
     return { meta, content };
   } catch {
     return null;
