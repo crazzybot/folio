@@ -10,30 +10,18 @@ import { promises as fs } from "node:fs";
 import type { Dirent } from "node:fs";
 import path from "node:path";
 import { extractHeadings, splitFrontMatter } from "./headings";
-import type { Heading } from "./headings";
 import { IMAGE_TYPES } from "./imageTypes";
 import { extractMeta } from "./metadata";
-import type { Metadata } from "./metadata";
+import type { DocumentMeta } from "./metadata";
 
 export { countTasks, extractHeadings, splitFrontMatter, wikiLinkText } from "./headings";
 export type { Heading, TaskCount } from "./headings";
 export { extractMeta } from "./metadata";
-export type { Metadata } from "./metadata";
+export type { DocumentMeta, Metadata } from "./metadata";
 
 // ---------------------------------------------------------------------------
 // Data model
 // ---------------------------------------------------------------------------
-
-export interface DocumentMeta {
-  id: string;
-  filename: string;
-  location: string; // relative path from workspace root, forward-slash separated
-  title: string;
-  created: string; // ISO-8601
-  headings: Heading[];
-  /** Left out when the document has none of its fields. */
-  meta?: Metadata;
-}
 
 export interface ScanOptions {
   /** Folder **names** pruned from the walk entirely, e.g. "node_modules". */

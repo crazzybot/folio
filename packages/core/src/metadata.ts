@@ -7,7 +7,7 @@
  */
 
 import { countTasks, FENCE, FRONT_MATTER, HEADING_LINE, plainHeading } from "./headings";
-import type { TaskCount } from "./headings";
+import type { Heading, TaskCount } from "./headings";
 import { FRONT_MATTER_KEY, frontMatterFields, list, scalar } from "./frontMatter";
 import { normaliseStatus } from "./reviewNotes";
 
@@ -29,6 +29,21 @@ export interface Metadata {
   statusLine: number | null;
   /** Its task list items, ticked and all (task-progress.md); left out when it has none. */
   tasks?: TaskCount;
+}
+
+/**
+ * A document in the workspace's list (scanner.ts). Here, without Node, so the
+ * frontend uses this definition too.
+ */
+export interface DocumentMeta {
+  id: string;
+  filename: string;
+  location: string; // relative path from workspace root, forward-slash separated
+  title: string;
+  created: string; // ISO-8601
+  headings: Heading[];
+  /** Left out when the document has none of its fields. */
+  meta?: Metadata;
 }
 
 // Not a YAML parser: the few forms these keys are written in

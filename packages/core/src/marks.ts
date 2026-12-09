@@ -18,7 +18,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, promises as fs, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { COLORS, NOTE_KINDS, NOTE_STATES } from "./markTypes";
+import { COLORS, MAX_ROUNDS, NOTE_KINDS, NOTE_STATES } from "./markTypes";
 import type {
   Author,
   Bookmark,
@@ -49,7 +49,6 @@ const MAX_HIGHLIGHTS = 1_000; // per document
 const MAX_BOOKMARKS = 1_000; // per document
 const MAX_HEADING_TEXT = 1_000;
 const MAX_REQUESTED_STATUS = 40;
-const MAX_ROUNDS = 5; // per document, the latest kept
 const MAX_REPLIES = 100; // per note
 const MAX_REPLY = 10_000; // characters
 const MAX_NAME = 100; // an author's name or login
