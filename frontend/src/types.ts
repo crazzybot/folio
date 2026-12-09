@@ -2,47 +2,10 @@ import type { Bookmark, DocumentNote, Highlight, Round } from "../../packages/co
 import type { MessageAbout } from "../../packages/core/src/reviewNotes";
 
 
-/** How many of a document's (or a section's) tasks are ticked (task-progress.md). */
-export interface TaskCount {
-  done: number;
-  total: number;
-}
-
-/** A section heading, as rendered (no markdown syntax). */
-export interface Heading {
-  level: number; // 1-6
-  text: string;
-  /** The tasks under it, its subsections' included; left out when there are none. */
-  tasks?: TaskCount;
-}
-
-/** What a document says about itself: front matter fields, or its status line. */
-export interface Metadata {
-  /** First word of the status, lowercased: "accepted", "superseded", "draft"… */
-  status: string | null;
-  /** The status as written, when it says more than that word ("superseded by ADR-0005"); may hold Markdown links. */
-  statusDetail: string | null;
-  date: string | null;
-  /** decision-makers / deciders. */
-  people: string[];
-  /** Lowercased, without "#". */
-  tags: string[];
-  /** The 1-based line the status is written on (front matter or a "Status:" line); null without a status. */
-  statusLine: number | null;
-  /** Its task list items, ticked and all; left out when it has none. */
-  tasks?: TaskCount;
-}
-
-export interface DocumentMeta {
-  id: string;
-  filename: string;
-  location: string; // relative path from workspace root
-  title: string;
-  created: string; // ISO-8601
-  headings: Heading[];
-  /** Left out when the document has none of its fields. */
-  meta?: Metadata;
-}
+// The documents' types are the core's, which the scanner fills
+// (packages/core/src/headings.ts and metadata.ts, both without Node).
+export type { TaskCount, Heading } from "../../packages/core/src/headings";
+export type { DocumentMeta, Metadata } from "../../packages/core/src/metadata";
 
 export interface DocumentContent {
   id: string;
