@@ -288,3 +288,95 @@ export function frameworkUnits(docs: readonly UnitDocument[]): FrameworkUnit[] {
   }
   return units.sort((a, b) => (a.location < b.location ? -1 : a.location > b.location ? 1 : 0));
 }
+
+// ---------------------------------------------------------------------------
+// Approving (framework-presets.md §5)
+// ---------------------------------------------------------------------------
+
+/**
+ * The steps an approval can ask for, by id: what a note's `approval.step`
+ * holds. Folio names the step; the plugin's skills map it to the
+ * framework's command, or the project's own (decided 2026-12-09).
+ */
+export const UNIT_STEPS = {
+  plan: { label: "Approve", step: "plan it" },
+  tasks: { label: "Approve", step: "break its plan into tasks" },
+  implement: { label: "Approve", step: "implement its tasks" },
+  converge: { label: "Check it's complete", step: "check the work is complete against its spec" },
+  apply: { label: "Approve", step: "apply the change" },
+  archive: { label: "Archive", step: "archive it" },
+} as const satisfies Record<string, { label: string; step: string }>;
+
+export type UnitStepId = keyof typeof UNIT_STEPS;
+
+/** The unit states, for checking a stored approval. */
+export const UNIT_STATES: readonly UnitState[] = ["specifying", "waiting", "in-progress", "done", "ready-to-archive", "archived"];
+
+/**
+ * An approval kept on a unit's main document's note: the step it asks for,
+ * and the unit's state when it was asked. Done once the state moves on.
+ */
+export interface Approval {
+  step: UnitStepId;
+  state: UnitState;
+}
+
+/** What approving a unit asks the agent to do next. */
+export interface UnitStep {
+  id: UnitStepId;
+  /** The button's word: "Approve", "Check it's complete", "Archive". */
+  label: string;
+  /** The step, for the agent: "implement its tasks". */
+  step: string;
+}
+
+function unitStep(id: UnitStepId): UnitStep {
+  return { id, ...UNIT_STEPS[id] };
+}
+
+/**
+ * The step approving `unit` asks for, from its state; null when there's
+ * nothing to approve (work under way, archived, or a schema Folio doesn't know).
+ */
+export function approvalStep(unit: Pick<FrameworkUnit, "preset" | "state" | "parts">): UnitStep | null {
+  const id = approvalStepId(unit);
+  return id === null ? null : unitStep(id);
+}
+
+function approvalStepId(unit: Pick<FrameworkUnit, "preset" | "state" | "parts">): UnitStepId | null {
+  if (unit.preset === "spec-kit") {
+    switch (unit.state) {
+      case "specifying":
+        return "plan";
+      case "waiting":
+        return unit.parts.some((p) => p.part === "tasks") ? "implement" : "tasks";
+      case "done":
+        return "converge";
+      default:
+        return null;
+    }
+  }
+  return unit.state === "waiting" ? "apply" : unit.state === "ready-to-archive" ? "archive" : null;
+}
+
+/** The approval to store for `unit` now; null when there's nothing to approve. */
+export function approvalFor(unit: Pick<FrameworkUnit, "preset" | "state" | "parts">): Approval | null {
+  const step = approvalStepId(unit);
+  return step === null || unit.state === null ? null : { step, state: unit.state };
+}
+
+/** Whether `approval` still waits: its unit is in the state it was approved in. */
+export function approvalPending(approval: Approval | undefined, unit: Pick<FrameworkUnit, "state"> | undefined): boolean {
+  return approval !== undefined && unit !== undefined && unit.state === approval.state;
+}
+
+/** The step of a stored approval. */
+export function stepOf(approval: Approval): UnitStep {
+  return unitStep(approval.step);
+}
+
+/** The unit whose main document (spec.md, proposal.md) `doc` is, among `units`; undefined for any other document. */
+export function unitWithMain(doc: { id: string; framework?: DocumentFramework }, units: readonly FrameworkUnit[]): FrameworkUnit | undefined {
+  const location = doc.framework?.unit;
+  return location === undefined ? undefined : units.find((unit) => unit.location === location && unit.main === doc.id);
+}

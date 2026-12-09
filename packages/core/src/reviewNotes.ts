@@ -12,6 +12,8 @@
  */
 
 import type { Author, DocumentNote, Highlight, NoteKind, Reply } from "./markTypes";
+import { approvalPending, PRESETS, stepOf, UNIT_STATE_LABELS } from "./presets";
+import type { FrameworkUnit } from "./presets";
 import { locateInSource } from "./sourceMap";
 
 // Quotes longer than this are shortened to their first and last QUOTE_KEEP
@@ -47,20 +49,26 @@ export function isPrivate(h: { note: string | null; private?: boolean | undefine
  * The part of a document's note that goes to the agent: its comment unless
  * locked, and a status change the document doesn't have yet (always
  * feedback). A thread whose latest reply is the user's goes too, even with
- * nothing else left to send: the agent gets the thread. Null when there's
- * nothing to send.
+ * nothing else left to send: the agent gets the thread. An approval goes
+ * while its unit is in the state it was approved in; without `unit` it's
+ * taken to be. Null when there's nothing to send.
  */
 export function sendableNote<
   T extends Pick<DocumentNote, "text" | "requestedStatus"> & {
+    approval?: DocumentNote["approval"] | undefined;
     private?: boolean | undefined;
     replies?: readonly { author: Author }[] | undefined;
   },
->(note: T | undefined, status: string | null | undefined): T | null {
+>(note: T | undefined, status: string | null | undefined, unit?: Pick<FrameworkUnit, "state">): T | null {
   if (note === undefined) return null;
+  const approving = note.approval !== undefined && (unit === undefined || approvalPending(note.approval, unit));
   const text = note.private === true ? null : note.text;
   const requestedStatus = requestDone(status, note.requestedStatus) ? null : note.requestedStatus;
   const userReplied = note.private !== true && note.replies?.[note.replies.length - 1]?.author.kind === "user";
-  return text === null && requestedStatus === null && !userReplied ? null : { ...note, text, requestedStatus };
+  // An approval goes whatever the comment's privacy, as a status change does
+  return text === null && requestedStatus === null && !approving && !userReplied
+    ? null
+    : { ...note, text, requestedStatus };
 }
 
 /**
@@ -91,6 +99,7 @@ export type ReviewHighlight = Pick<Highlight, "id" | "note" | "quote" | "positio
 /** A document's note as formatted. */
 export type ReviewDocumentNote = Pick<DocumentNote, "text" | "requestedStatus"> & {
   replies?: readonly Reply[] | undefined;
+  approval?: DocumentNote["approval"] | undefined;
 };
 
 /**
@@ -134,6 +143,12 @@ export interface ReviewDocument {
   /** The document's status now (meta.status), and the line it's written on (meta.statusLine). */
   status?: string | null | undefined;
   statusLine?: number | null | undefined;
+  /**
+   * The spec-kit feature or OpenSpec change it's the main document of
+   * (presets.ts): an approval on its note asks for the framework's next
+   * step (framework-presets.md §5).
+   */
+  unit?: Pick<FrameworkUnit, "preset" | "location" | "state"> | undefined;
 }
 
 /** A note in the copied text. */
@@ -217,6 +232,26 @@ export function statusRequest(doc: Pick<ReviewDocument, "note" | "status" | "sta
   return line === undefined || line === ""
     ? `${decided}: change it to that word. It is "${status}" now.`
     : `${decided}: change it to that word. It is "${status}" now, on line ${doc.statusLine}: ${code(line)}.`;
+}
+
+/**
+ * The approval on a unit's main document's note (framework-presets.md §5),
+ * as the framework's next step; null without one, or once the unit's state
+ * has moved on from the one it was approved in. The status line stays: the
+ * unit's state comes from its files.
+ */
+export function approvalRequest(doc: Pick<ReviewDocument, "note" | "unit">): string | null {
+  const approval = doc.note?.approval;
+  const unit = doc.unit;
+  if (approval === undefined || unit === undefined || !approvalPending(approval, unit)) return null;
+  const next = stepOf(approval);
+  const name = PRESETS[unit.preset].name;
+  const kind = unit.preset === "spec-kit" ? "feature" : "change";
+  // The step by name and id; the skills say which command runs it
+  return (
+    `Approve: I've approved the ${name} ${kind} ${unit.location} (${UNIT_STATE_LABELS[approval.state].toLowerCase()}). ` +
+    `Go ahead with its next step: ${next.step} (step \`${next.id}\`). Don't change its status line.`
+  );
 }
 
 /** Who wrote a reply, as the agent is told. */
@@ -384,11 +419,13 @@ export function formatReviewNotes(
       .sort((a, b) => a.position.start - b.position.start);
     const request = statusRequest(doc);
     if (request === null && requestDone(doc.status, doc.note?.requestedStatus)) requestsDone++;
+    const approval = approvalRequest(doc);
+    if (approval === null && doc.note?.approval !== undefined) requestsDone++;
     const comment = doc.note?.text?.trim() || null;
     // A thread goes even without a comment: the user's reply after a status change that's made
     const thread = (doc.note?.replies?.length ?? 0) > 0;
-    const noted = request !== null || comment !== null || thread;
-    return highlights.length === 0 && !noted ? [] : [{ doc, highlights, request, comment, noted }];
+    const noted = approval !== null || request !== null || comment !== null || thread;
+    return highlights.length === 0 && !noted ? [] : [{ doc, highlights, approval, request, comment, noted }];
   });
   const copied = parts.length > 0 ? parts.map((part) => part.doc) : documents;
   const documentNotes = parts.filter((part) => part.noted).length;
@@ -400,10 +437,11 @@ export function formatReviewNotes(
   // A message alone: nothing to revise, so no opening line
   if (opening !== null && opening.trim() !== "" && (parts.length > 0 || !said)) out.push(opening.trim(), "");
 
-  for (const { doc, highlights, request, comment, noted } of parts) {
+  for (const { doc, highlights, approval, request, comment, noted } of parts) {
     if (documents.length > 1) out.push(`## ${doc.path}`, "");
     // One document: the opening line names only the file, so its note says which one
     else if (noted) out.push(`Document: ${doc.path}`);
+    if (approval !== null) out.push(approval, "");
     if (request !== null) out.push(request, "");
     const replies = replyLines({ replies: doc.note?.replies }, "");
     if (comment !== null) {

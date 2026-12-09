@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync, existsSync, mkdi
 import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { fingerprint, listMarks, MarkError, MarksStore, realPath, recordId } from "../src/marks";
+import { fingerprint, listMarks, MarkError, MarksStore, realPath, recordId, storedNote } from "../src/marks";
 import type { DocumentNote, Highlight } from "../src/marks";
 import { scanWorkspace, stableId } from "../src/scanner";
 import { FIXTURES, SKIP, WORKSPACE } from "./fixtures";
@@ -329,6 +329,28 @@ describe("moved and deleted documents", () => {
     expect(await store.setNote(BLANK, { text: "  ", requestedStatus: null })).toBeNull();
     expect(recordOf(BLANK)).toBeNull();
     expect(await refusal(() => store.deleteNote(BLANK))).toBe(404);
+  });
+
+  it("keeps an approval until it's taken off, alone or with a comment", async () => {
+    const approval = { step: "implement", state: "waiting" };
+    const approved = await store.setNote(BLANK, { text: null, requestedStatus: null, approval });
+    expect(approved?.approval).toEqual(approval);
+    // An edit without it keeps it; the note is new feedback again
+    const edited = await store.setNote(BLANK, { text: "Go.", requestedStatus: null, state: "sent" });
+    expect([edited?.text, edited?.approval]).toEqual(["Go.", approval]);
+    expect(storedNote(recordOf(BLANK)?.["documentNote"])?.approval).toEqual(approval);
+    // null takes it off; with nothing else left the note goes
+    expect((await store.setNote(BLANK, { text: "Go.", requestedStatus: null, approval: null }))?.approval).toBeUndefined();
+    await store.setNote(BLANK, { text: null, requestedStatus: null, approval });
+    expect(await store.setNote(BLANK, { text: null, requestedStatus: null, approval: null })).toBeNull();
+    expect(recordOf(BLANK)).toBeNull();
+  });
+
+  it("refuses an approval with a step or state it doesn't know", async () => {
+    expect(await refusal(() => store.setNote(BLANK, { text: null, requestedStatus: null, approval: { step: "ship", state: "waiting" } }))).toBe(400);
+    expect(await refusal(() => store.setNote(BLANK, { text: null, requestedStatus: null, approval: { step: "apply" } }))).toBe(400);
+    // A stored one this version can't read is dropped, not the note
+    expect(storedNote({ text: "Hi", requestedStatus: null, created: "x", updated: "x", approval: { step: "ship" } })).toMatchObject({ text: "Hi" });
   });
 
   it("keeps a note and unknown fields when marks change", async () => {

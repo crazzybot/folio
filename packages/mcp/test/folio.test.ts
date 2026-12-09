@@ -118,6 +118,32 @@ describe("reviewNotes", () => {
     expect(record?.documentNote?.state).toBe("sent");
   });
 
+  it("asks for the framework's next step when a spec-kit feature's spec is approved", async () => {
+    const feature = path.join(root, "specs", "001-albums");
+    mkdirSync(path.join(root, ".specify"));
+    mkdirSync(feature, { recursive: true });
+    writeFileSync(path.join(feature, "spec.md"), "# Albums\n\n**Status**: Draft\n");
+    writeFileSync(path.join(feature, "plan.md"), "# Plan\n");
+    writeFileSync(path.join(feature, "tasks.md"), "# Tasks\n\n- [ ] T001 Start\n");
+    await store.setNote(path.join(feature, "spec.md"), { text: null, requestedStatus: null, approval: { step: "implement", state: "waiting" } });
+    const result = await folio.reviewNotes({ paths: ["specs/001-albums/spec.md"] }, "Claude Code");
+    expect(result?.text).toContain(
+      "Approve: I've approved the spec-kit feature specs/001-albums (waiting for review). " +
+        "Go ahead with its next step: implement its tasks (step `implement`).",
+    );
+    expect(result?.text).not.toContain("Status: I've decided");
+  });
+
+  it("leaves an approval out once its feature has moved on", async () => {
+    const feature = path.join(root, "specs", "001-albums");
+    mkdirSync(path.join(root, ".specify"));
+    mkdirSync(feature, { recursive: true });
+    writeFileSync(path.join(feature, "spec.md"), "# Albums\n");
+    writeFileSync(path.join(feature, "tasks.md"), "# Tasks\n\n- [x] T001 Start\n- [ ] T002 Next\n");
+    await store.setNote(path.join(feature, "spec.md"), { text: null, requestedStatus: null, approval: { step: "implement", state: "waiting" } });
+    expect(await folio.reviewNotes({ paths: ["specs/001-albums/spec.md"] }, "Claude Code")).toBeNull();
+  });
+
   it("uses the app's opening line", async () => {
     await note("Why?");
     settings = { reviewIntro: "Notes on {documents}:" };

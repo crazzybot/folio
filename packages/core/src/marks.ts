@@ -32,6 +32,8 @@ import type {
   Round,
   Thread,
 } from "./markTypes";
+import { UNIT_STATES, UNIT_STEPS } from "./presets";
+import type { Approval, UnitStepId } from "./presets";
 import { openOptions } from "./reviewNotes";
 import { findPassage } from "./sourceMap";
 
@@ -332,31 +334,47 @@ function requestedStatus(value: unknown): string | null {
   return text === "" ? null : text;
 }
 
+/** A stored or sent approval (presets.ts), or null when it isn't one. */
+function approvalOf(value: unknown): Approval | null {
+  if (!isObject(value)) return null;
+  const { step, state } = value;
+  const known = Object.keys(UNIT_STEPS).find((id) => id === step) as UnitStepId | undefined;
+  const at = UNIT_STATES.find((s) => s === state);
+  return known === undefined || at === undefined ? null : { step: known, state: at };
+}
+
 /**
  * A PUT body's note: `{text, requestedStatus}`, each null (or blank) for
- * none, and optionally `state` and `private` (null: back to the default).
+ * none, and optionally `state`, `private` (null: back to the default) and
+ * `approval` (null: none).
  */
 function documentNoteBody(
   body: unknown,
-): Pick<DocumentNote, "text" | "requestedStatus"> & { state?: NoteState; private?: boolean | null } {
+): Pick<DocumentNote, "text" | "requestedStatus"> & { state?: NoteState; private?: boolean | null; approval?: Approval | null } {
   if (!isObject(body)) throw new MarkError(400, "Expected a JSON object");
+  const approval = body["approval"];
+  const checked = approval === null || approval === undefined ? null : approvalOf(approval);
+  if (approval != null && checked === null) throw new MarkError(400, "approval must be {step, state} with a known step and state");
   return {
     text: note(body["text"]),
     requestedStatus: requestedStatus(body["requestedStatus"]),
     ...("state" in body ? { state: noteState(body["state"]) } : {}),
     ...("private" in body ? { private: privacy(body["private"]) } : {}),
+    ...("approval" in body ? { approval: checked } : {}),
   };
 }
 
 /** A record's saved note, or null when it has none (or one this version can't read). */
 export function storedNote(value: unknown): DocumentNote | null {
   if (!isObject(value)) return null;
-  const { text, requestedStatus: status, created, updated, state, resolvedFrom, private: locked, statusSeen, ...unknown } = value;
+  const { text, requestedStatus: status, created, updated, state, resolvedFrom, private: locked, statusSeen, approval, ...unknown } = value;
   const textOrNull = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v : null);
   if (typeof created !== "string" || typeof updated !== "string") return null;
   // Fields this version doesn't know are kept, as on a highlight
   const found: DocumentNote = { ...unknown, text: textOrNull(text), requestedStatus: textOrNull(status), created, updated };
-  if (found.text === null && found.requestedStatus === null) return null;
+  const approved = approvalOf(approval);
+  if (approved !== null) found.approval = approved;
+  if (found.text === null && found.requestedStatus === null && found.approval === undefined) return null;
   const known = NOTE_STATES.find((s) => s === state);
   if (known !== undefined && known !== "open") found.state = known;
   const from = NOTE_STATES.find((s) => s === resolvedFrom);
@@ -378,6 +396,7 @@ function mergedNote(dest: DocumentNote | null, moved: DocumentNote | null): Docu
     ...dest,
     text: [dest.text, moved.text].filter((t): t is string => t !== null).join("\n\n") || null,
     requestedStatus: dest.requestedStatus ?? moved.requestedStatus,
+    ...((dest.approval ?? moved.approval) === undefined ? {} : { approval: dest.approval ?? moved.approval }),
     ...(dest.replies || moved.replies ? { replies: mergedReplies(dest.replies, moved.replies) } : {}),
     updated: now(),
   };
@@ -779,9 +798,13 @@ export class MarksStore {
 
   // ── The document's note ──────────────────────────────────────────────────
 
-  /** Set the document's note (`{text, requestedStatus}`); both null removes it. Returns it, or null. */
+  /**
+   * Set the document's note (`{text, requestedStatus}`, and `approval` when
+   * given: null removes it, absent keeps it); with none of them left it's
+   * removed. Returns it, or null.
+   */
   setNote(file: string, body: unknown): Promise<DocumentNote | null> {
-    const { text, requestedStatus: status, ...loop } = documentNoteBody(body);
+    const { text, requestedStatus: status, approval: asked, ...loop } = documentNoteBody(body);
     const id = recordId(file);
     return this.serially(async () => {
       const record = (await this.writable(id)) ?? emptyRecord();
@@ -789,12 +812,18 @@ export class MarksStore {
       const time = now();
       // Privacy carries over an edit, and so does the state, unless the comment or the status asked for changed:
       // new feedback goes with the next round
-      const edited = old !== null && (text !== old.text || status !== old.requestedStatus);
+      const approval = asked === undefined ? old?.approval : (asked ?? undefined);
+      const sameApproval = approval?.step === old?.approval?.step && approval?.state === old?.approval?.state;
+      const edited = old !== null && (text !== old.text || status !== old.requestedStatus || !sameApproval);
       if (edited && loop.state === undefined) loop.state = "open";
+      const { approval: _old, ...kept } = old ?? {};
       const saved =
-        text === null && status === null
+        text === null && status === null && approval === undefined
           ? null
-          : withLoop({ ...old, text, requestedStatus: status, created: old?.created ?? time, updated: time }, loop);
+          : withLoop(
+              { ...kept, text, requestedStatus: status, ...(approval === undefined ? {} : { approval }), created: old?.created ?? time, updated: time },
+              loop,
+            );
       await this.write(id, await refreshed(withNote(record, saved), file));
       return saved;
     });

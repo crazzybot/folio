@@ -4,6 +4,7 @@ import { statusNew, statusText } from "../status";
 import { newReplies } from "../threads";
 import { hiddenProperties } from "../frontMatter";
 import { unitsByFolder } from "../frameworks";
+import type { UnitApproval } from "../frameworks";
 import type { FrontMatter } from "../frontMatter";
 import { useFrontMatterPrefs } from "../readerPrefs";
 import type { TaskItem } from "../taskList";
@@ -26,6 +27,8 @@ interface DocumentHeaderProps {
   onOpenDocument?: ((id: string, anchor: string | null) => void) | undefined;
   note?: DocumentNote | undefined;
   onEditNote?: ((from: HTMLElement) => void) | undefined;
+  /** Approve the unit the document is part of (frameworks.ts). */
+  unitApproval?: UnitApproval | undefined;
   /** The document's front matter, opened from the properties strip; null when it has none. */
   frontMatter: FrontMatter | null;
   /** What changed since the document was read, while that's shown. */
@@ -102,6 +105,7 @@ export default function DocumentHeader({
   onOpenDocument,
   note,
   onEditNote,
+  unitApproval,
   frontMatter,
   changes,
   notFound,
@@ -287,7 +291,7 @@ export default function DocumentHeader({
         )}
       <div ref={headerRef} className={styles.header}>
         {doc !== undefined && unit !== undefined && (
-          <UnitParts doc={doc} unit={unit} documents={documents} onOpenDocument={onOpenDocument} />
+          <UnitParts doc={doc} unit={unit} documents={documents} onOpenDocument={onOpenDocument} approval={unitApproval} />
         )}
         {doc !== undefined && (
           <DocumentProperties

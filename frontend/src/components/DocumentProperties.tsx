@@ -1,4 +1,5 @@
 import React, { useId } from "react";
+import { stepOf } from "../../../packages/core/src/presets";
 import { propertiesLabel } from "../frontMatter";
 import type { FrontMatter } from "../frontMatter";
 import type { FrontMatterView } from "../readerPrefs";
@@ -175,6 +176,10 @@ export default function DocumentProperties({
               className={styles.request}
               iconClassName={styles.statusIcon}
             />
+          )}
+          {/* A spec-kit feature's or OpenSpec change's approval (framework-presets.md §5) */}
+          {shownNote.approval !== undefined && (
+            <span className={styles.request}>Approved: {stepOf(shownNote.approval).step}</span>
           )}
           {shownNote.text !== null && <span className={styles.noteText}>{shownNote.text.split("\n")[0]}</span>}
           {onEditNote !== undefined && (

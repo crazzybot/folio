@@ -45,8 +45,15 @@ frontmatter-metadata.md (statuses).
 - `requestedStatus`: one word as the user picked or typed it, trimmed, ≤ 40
   characters, or null. Compared with the document's `meta.status` by its
   first word, lowercased — the same normalisation as the scanners'.
-- A note with neither is removed. A record with no highlights, bookmarks or
-  note is removed (today: no highlights or bookmarks).
+- `approval` (optional): on a spec-kit feature's or OpenSpec change's main
+  document, `{ "step": "implement", "state": "waiting" }`: the user
+  approved it, asking for the framework's next step, while it was in that
+  state ([framework-presets.md](framework-presets.md) §5). One of the
+  steps in `UNIT_STEPS` and the states in `UNIT_STATES`
+  (`packages/core/src/presets.ts`); a stored one this version can't read
+  is dropped.
+- A note with none of these is removed. A record with no highlights,
+  bookmarks or note is removed (today: no highlights or bookmarks).
 
 ### Compatibility
 
@@ -72,8 +79,10 @@ rewrite a record, so later additions won't have the problem.
 | Set the document's note | `PUT /api/documents/{id}/note` | `marks:note-set` |
 | Remove it | `DELETE /api/documents/{id}/note` | `marks:note-delete` |
 
-- `PUT` takes `{ "text": string | null, "requestedStatus": string | null }`
-  and returns the saved note; both null removes it (as `DELETE`).
+- `PUT` takes `{ "text": string | null, "requestedStatus": string | null }`,
+  and optionally `approval` (null takes it off, absent keeps it), and
+  returns the saved note; with none of them left it's removed (as
+  `DELETE`).
   `created` is kept across updates.
 - `GET /api/marks`: each document gains `note` (the note, or absent), and a
   document with only a note is listed. Missing files' records carry `note`

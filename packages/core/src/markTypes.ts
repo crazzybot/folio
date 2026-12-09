@@ -6,6 +6,8 @@
  * types in the browser.
  */
 
+import type { Approval } from "./presets";
+
 export const COLORS = ["yellow", "green", "blue", "pink"] as const;
 export const NOTE_STATES = ["open", "sent", "addressed", "resolved"] as const;
 export const NOTE_KINDS = ["question", "decision", "comment"] as const;
@@ -134,6 +136,11 @@ export interface DocumentNote extends Thread {
   private?: boolean;
   /** The document's status when the user last opened the note: a status reached since is new to them. */
   statusSeen?: string;
+  /**
+   * On a spec-kit feature's or OpenSpec change's main document: the user
+   * approved it, asking for the framework's next step (framework-presets.md §5).
+   */
+  approval?: Approval;
 }
 
 /** Notes sent together: copied, sent to an agent in a review loop, or fetched by an agent. */

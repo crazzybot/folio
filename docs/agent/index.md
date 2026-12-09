@@ -99,6 +99,9 @@ the other.
   types and limits; `desktop/test/demoSearch.test.ts` runs both searches
   on the same inputs; the rest only has the demo's own tests.
 - **Skipped folders:** in the scanner and in the watcher's `isRelevant`.
+- **The approval steps:** their ids in `UNIT_STEPS`
+  (`packages/core/src/presets.ts`), and the command each maps to in the
+  `review` and `review-loop` skills (`plugins/folio/skills/`).
 - **The MCP tools' arguments:** in `packages/mcp/src/server.ts` and in the
   plugin's skills (`plugins/folio/skills/*/SKILL.md`), which are text an
   agent follows. A test checks the tools the skills name exist, not how

@@ -1,6 +1,7 @@
 import React from "react";
+import { approvalStep } from "../../../packages/core/src/presets";
 import { PART_LABELS, unitKind, unitStateText } from "../frameworks";
-import type { FrameworkUnit } from "../frameworks";
+import type { FrameworkUnit, UnitApproval } from "../frameworks";
 import type { DocumentMeta } from "../types";
 import StatusIcon from "./StatusIcon";
 import styles from "./UnitParts.module.css";
@@ -11,6 +12,8 @@ interface UnitPartsProps {
   unit: FrameworkUnit;
   documents: readonly DocumentMeta[];
   onOpenDocument?: ((id: string, anchor: string | null) => void) | undefined;
+  /** Approve the unit: its next step goes to the agent (framework-presets.md §5). */
+  approval?: UnitApproval | undefined;
 }
 
 /**
@@ -18,7 +21,8 @@ interface UnitPartsProps {
  * the unit ("Plan · 001-albums"), then the unit's other parts, each a link
  * (framework-presets.md §2).
  */
-export default function UnitParts({ doc, unit, documents, onOpenDocument }: UnitPartsProps): React.ReactElement {
+export default function UnitParts({ doc, unit, documents, onOpenDocument, approval }: UnitPartsProps): React.ReactElement {
+  const next = approvalStep(unit);
   const byId = new Map(documents.map((d) => [d.id, d]));
   const part = doc.framework?.part ?? "other";
   const state = unitStateText(unit);
@@ -49,6 +53,24 @@ export default function UnitParts({ doc, unit, documents, onOpenDocument }: Unit
             {labelOf(p.id, p.part)}
           </button>
         ))}
+      {approval !== undefined && next !== null && unit.main !== null && (
+        <span className={styles.approveSlot}>
+          {approval.asked(unit) ? (
+            <span className={styles.asked} title={`Asked of the agent: ${next.step}`}>
+              {next.label === "Approve" ? "Approved" : `${next.label}: asked`}
+            </span>
+          ) : (
+            <button
+              type="button"
+              className={styles.approve}
+              onClick={() => approval.approve(unit)}
+              title={`Ask the agent to ${next.step}`}
+            >
+              {next.label}
+            </button>
+          )}
+        </span>
+      )}
     </nav>
   );
 }

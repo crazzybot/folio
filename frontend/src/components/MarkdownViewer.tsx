@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { UnitApproval } from "../frameworks";
 import { useHref } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -97,6 +98,8 @@ interface MarkdownViewerProps {
   documentNote?: DocumentNote | undefined;
   /** Open the document note editor under `from` (clicking the status or the note in the header). */
   onEditDocumentNote?: (from: HTMLElement) => void;
+  /** Approve a spec-kit feature or OpenSpec change from its line in the header. */
+  unitApproval?: UnitApproval | undefined;
   /** What changed since the document was read, while that's shown in its header. */
   changes?: ChangesBannerProps | undefined;
   /** Search text to highlight in the document ("" for none). */
@@ -637,6 +640,7 @@ export default function MarkdownViewer({
   onOpenDocument,
   documentNote,
   onEditDocumentNote,
+  unitApproval,
   changes,
   searchQuery = "",
   searchFocus = null,
@@ -1553,6 +1557,7 @@ export default function MarkdownViewer({
                 onOpenDocument={onOpenDocument}
                 note={documentNote}
                 onEditNote={onEditDocumentNote}
+                unitApproval={unitApproval}
                 frontMatter={frontMatter}
                 changes={changes}
                 notFound={markHandlers === undefined ? 0 : notFound}

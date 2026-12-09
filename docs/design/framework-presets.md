@@ -1,6 +1,6 @@
 # Framework presets: spec-kit and OpenSpec
 
-Status: in-progress: phases 1 and 2 of 4 (the core, and the app).
+Status: in-progress: phases 1 to 3 of 4 (the core, the app, approving).
 Builds on [task-progress.md](task-progress.md),
 [frontmatter-metadata.md](frontmatter-metadata.md) and
 [folio-skills.md](folio-skills.md).
@@ -136,21 +136,68 @@ It's remembered per workspace like the other filters.
 
 ## 5. Approving (phase 3)
 
-**Approve** on a unit in its review state doesn't write a status, since
+**Approve** on a unit doesn't write a status, since
 the unit's state comes from its files. It sends the agent a request with
 the preset and the unit, the same way a status request is sent today,
 and the plugin's skills map it to the framework's step:
 
-| Preset | Approve means | The agent runs |
-|---|---|---|
-| spec-kit | go ahead with the tasks | `/speckit.implement` (`/speckit-implement` as a skill), or `/folio:implement` on `tasks.md`, as the project's `CLAUDE.md` says |
-| spec-kit, all tasks done | check it's complete | `/speckit.converge` |
-| OpenSpec | apply the change | `/openspec-apply-change`, or `/folio:implement` on `tasks.md` |
-| OpenSpec, ready to archive | archive it | `/openspec-archive-change` |
+| Preset, state | The button | The agent is asked to (step) | The skills run |
+|---|---|---|---|
+| spec-kit, specifying | **Approve** | plan it (`plan`) | `/speckit.plan` |
+| spec-kit, waiting, no `tasks.md` | **Approve** | break its plan into tasks (`tasks`) | `/speckit.tasks` |
+| spec-kit, waiting | **Approve** | implement its tasks (`implement`) | `/speckit.implement` |
+| spec-kit, done | **Check it's complete** | check the work is complete against its spec (`converge`) | `/speckit.converge` |
+| OpenSpec, waiting | **Approve** | apply the change (`apply`) | `/openspec-apply-change` |
+| OpenSpec, ready to archive | **Archive** | archive it (`archive`) | `/openspec-archive-change` |
 
-The MCP request carries `preset` and `unit` (path), so a skill can tell
-an OpenSpec change from a plain plan. The skill names the command it
-will run in its reply, and never starts it without the request.
+In progress and archived units have no button. **Check it's complete**
+and **Archive** come once the work is finished, not after a review; they
+stay so a finished unit's next step is one click too (decided 2026-12-09). `approvalStep` and
+`UNIT_STEPS` in `packages/core/src/presets.ts` hold the first three
+columns. Folio names only the step; the `review` and `review-loop`
+skills map it to a command, the project's own first, as its `CLAUDE.md`
+says (decided 2026-12-09: the app doesn't name a command a project may
+not use).
+
+- **Where it's asked.** At the end of the unit's line in the document
+  header (§2), on any of its parts. Once asked, the button reads
+  "Approved" (or "Archive: asked") until the unit's state moves on or
+  the note is resolved.
+- **What it stores.** An `approval` on the note on the unit's main
+  document (`spec.md`, `proposal.md`): the step asked for and the unit's
+  state then, `{ "step": "implement", "state": "waiting" }`
+  ([document-notes.md](document-notes.md) §1). Its comment and any status
+  asked for stay. An approval isn't a status, so it doesn't reuse
+  `requestedStatus`, where "approved" means a status change on any other
+  document. With an agent in a review loop on the folder it's sent at
+  once, as **Save and send** does; without one, the user sends it with
+  **Send** or **Copy**.
+- **What the agent gets.** In the review notes' text
+  (`approvalRequest` in `packages/core/src/reviewNotes.ts`), a unit's
+  main document's approval is this line:
+
+  ```
+  Approve: I've approved the spec-kit feature specs/001-photo-albums
+  (waiting for review). Go ahead with its next step: implement its
+  tasks (step `implement`). Don't change its status line.
+  ```
+
+  The copied text and the MCP server's notes share this formatter. The
+  `review` and `review-loop` skills map the step to a command (the table
+  above) and say to name it in the reply. A status asked for on the same
+  note is a status change, as anywhere.
+- **When it's done.** Once the unit's state differs from the one
+  recorded: the agent isn't sent it any more (it's counted as done), and
+  the header's "Approved" gives way to the next step's button, if any.
+  The user still resolves the note, as any.
+- **Needs the next Folio MCP server.** An older one (0.9.0) reads a note
+  with only an approval as no note: the approval reaches the agent only
+  through **Copy**, or once the server is updated. Decided 2026-12-09:
+  a field of its own over reusing `requestedStatus`, at that cost.
+
+Not built: **Approve** in the unit row's context menu, and the approval
+in the note's own editor and hover card (they show its comment and
+status, as before).
 
 ## 6. Demo and docs (phase 4)
 
@@ -167,8 +214,8 @@ will run in its reply, and never starts it without the request.
    their derived state, with fixture layouts and tests.
 2. **The app** (done): units in the Documents list and the header, the
    **Waiting for review** filter, and the setting.
-3. **Approving**: the request with `preset` and `unit`, and the plugin's
-   skills.
+3. **Approving** (done): the request with `preset` and `unit`, and the
+   plugin's skills.
 4. **Demo and docs.**
 
 ## Risks

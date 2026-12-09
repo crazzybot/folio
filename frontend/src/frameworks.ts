@@ -5,7 +5,7 @@
  * (docs/design/framework-presets.md §2 and §4).
  */
 
-import { frameworkUnits, PRESETS, UNIT_STATE_LABELS } from "../../packages/core/src/presets";
+import { frameworkUnits, PRESETS, UNIT_STATE_LABELS, unitWithMain } from "../../packages/core/src/presets";
 import type { FrameworkPart, FrameworkPreset, FrameworkUnit } from "../../packages/core/src/presets";
 import { statusKind } from "./status";
 import type { DocumentMeta } from "./types";
@@ -89,3 +89,20 @@ function mainFile(unit: FrameworkUnit): string {
 }
 
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Approving a unit from its header line (framework-presets.md §5): whether
+ * an approval waits on its main document's note, and the action that asks
+ * for one.
+ */
+export interface UnitApproval {
+  /** The approval is on the unit's main document's note and still to do. */
+  asked: (unit: FrameworkUnit) => boolean;
+  approve: (unit: FrameworkUnit) => void;
+}
+
+/** `{ unit }` when `doc` is a unit's main document, for the review notes (an approval asks for its next step); else nothing. */
+export function withUnit(doc: DocumentMeta, units: readonly FrameworkUnit[]): { unit?: FrameworkUnit } {
+  const unit = unitWithMain(doc, units);
+  return unit === undefined ? {} : { unit };
+}

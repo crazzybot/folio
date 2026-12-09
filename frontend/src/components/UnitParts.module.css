@@ -51,3 +51,26 @@
   color: inherit;
   cursor: default;
 }
+
+/* Approve: at the line's end */
+.approveSlot {
+  margin-left: auto;
+}
+
+.approve {
+  padding: 1px var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font: inherit;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.approve:hover {
+  background: var(--color-hover-bg);
+}
+
+.asked {
+  color: var(--color-text-muted);
+}

@@ -229,20 +229,25 @@ export class DemoMarks {
     this.changed(docId);
   }
 
-  /** Set the document's note; both parts empty removes it (and resolves to null). */
+  /** Set the document's note; with no comment, status or approval left it's removed (and resolves to null). */
   setNote(docId: string, changes: NoteChanges): DocumentNote | null {
     const marks = this.marksOf(docId);
     const text = note(changes.text);
     const requestedStatus = changes.requestedStatus?.trim() || null;
-    if (text === null && requestedStatus === null) {
+    // As the desktop store: absent keeps the approval, null takes it off
+    const approval = changes.approval === undefined ? marks.note?.approval : (changes.approval ?? undefined);
+    if (text === null && requestedStatus === null && approval === undefined) {
       delete marks.note;
       this.changed(docId);
       return null;
     }
     const time = now();
     // A new comment or status asked for goes with the next round
-    const edited = marks.note !== undefined && (text !== marks.note.text || requestedStatus !== marks.note.requestedStatus);
-    marks.note = { ...marks.note, text, requestedStatus, created: marks.note?.created ?? time, updated: time };
+    const old = marks.note;
+    const sameApproval = approval?.step === old?.approval?.step && approval?.state === old?.approval?.state;
+    const edited = old !== undefined && (text !== old.text || requestedStatus !== old.requestedStatus || !sameApproval);
+    const { approval: _old, ...kept } = old ?? {};
+    marks.note = { ...kept, text, requestedStatus, ...(approval === undefined ? {} : { approval }), created: old?.created ?? time, updated: time };
     applyLoop(marks.note, edited && changes.state === undefined ? { ...changes, state: "open" } : changes);
     this.changed(docId);
     return structuredClone(marks.note);

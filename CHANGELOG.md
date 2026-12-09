@@ -17,6 +17,12 @@ turns them into the next release's section.
   links to the others. **Waiting for review** in the filter menu lists
   what waits, and is chosen when such a workspace opens. Turn it off in
   **Settings → Workspace**.
+- **Approve** at the end of a feature's or change's line in the document
+  header asks the agent for the framework's next step: plan, tasks,
+  implement, converge, apply or archive. The Folio plugin's skills run
+  it with the project's command, or the framework's
+  (`/speckit.implement`). Folio doesn't write a status. Needs the next
+  Folio MCP server: an older one doesn't see the approval.
 
 ## [0.17.0] — 2026-12-08
 
