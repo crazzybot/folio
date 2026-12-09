@@ -10,7 +10,8 @@ import { mkdirSync, watch } from "node:fs";
 import type { FSWatcher } from "node:fs";
 import path from "node:path";
 import { agentsFolder, liveAgents, postMessage, requestStop, requestStopSync } from "../../packages/core/src/agents";
-import type { AgentPresence, AgentState, StopReason } from "../../packages/core/src/agents";
+import type { AgentPresence, StopReason } from "../../packages/core/src/agents";
+import type { AgentSession } from "../../packages/core/src/desktopState";
 import type { MessageAbout } from "../../packages/core/src/reviewNotes";
 import { realPath } from "../../packages/core/src/marks";
 
@@ -18,18 +19,7 @@ import { realPath } from "../../packages/core/src/marks";
 const RECHECK_MS = 15_000;
 const SETTLE_MS = 200;
 
-/** A session the workspace's documents can be sent to (frontend/src/types.ts). */
-export interface AgentSession {
-  /** The session's MCP server process: how the app asks it to end its loop. */
-  pid: number;
-  /** Its folder's workspace location ("projects/api"); "" when it's the workspace or holds it. */
-  location: string;
-  root: string;
-  client: string;
-  state: AgentState;
-  /** The agent panel session it runs in, when it runs in one (agentPanel.ts). */
-  panelSession?: string;
-}
+export type { AgentSession } from "../../packages/core/src/desktopState";
 
 /**
  * The sessions whose folder overlaps `workspace`: inside it, or holding it
