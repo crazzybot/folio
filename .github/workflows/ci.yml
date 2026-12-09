@@ -77,12 +77,15 @@ jobs:
               - frontend/vite.config.ts
 
   # The desktop app and frontend share one version number
-  # (scripts/release.mjs sets it); a hand edit that misses a file fails here
+  # (scripts/release.mjs sets it); a hand edit that misses a file fails here.
+  # The map of the code for agents (docs/agent/) is checked here too: it
+  # needs only Node, and a renamed file or function must update it
   versions:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: node scripts/release.mjs --check
+      - run: node scripts/check-agent-docs.mjs
 
   # packages/core: the marks store, the scanner and locating quotes in the
   # source, shared by the desktop app, the frontend and the MCP server

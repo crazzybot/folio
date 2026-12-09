@@ -1,0 +1,148 @@
+# Folio's code, for coding agents
+
+Read this before designing a change or fixing a bug. It says what no
+single file says: how the packages fit, the rules that hold across them,
+what's kept in two places, and the steps of the most common change. The
+code's own comments say the rest; read the files you change. Why it's this
+short: [design/agent-layer.md](../design/agent-layer.md) §8.
+
+**Keep it current.** When your change moves, renames or deletes something
+named here, or changes a rule or a recipe, update this file in the same
+pull request. `node scripts/check-agent-docs.mjs` checks that the paths and
+names still exist.
+
+## Where to start
+
+| Area | Start from |
+|---|---|
+| Marks: highlights, notes, bookmarks, threads | `packages/core/src/marks.ts`, `frontend/src/useMarks.ts`, `frontend/src/components/MarksLayer.tsx` |
+| Rendering Markdown | `frontend/src/components/MarkdownViewer.tsx`, `frontend/src/links.ts` |
+| Documents, IDs, reads, search | `packages/core/src/scanner.ts`, `packages/core/src/reads.ts`, `desktop/src/search.ts` |
+| Files changing on disk | `desktop/src/watcher.ts`, the `notify…` functions in `desktop/src/main.ts` |
+| Git (read-only) | `packages/core/src/git.ts`, `desktop/src/git.ts` |
+| The review loop and the MCP server | `packages/mcp/src/folio.ts`, `packages/core/src/reviewNotes.ts`, `packages/core/src/agents.ts`, `plugins/folio/skills/` |
+| The agent panel | `desktop/src/agentPanel.ts`, `frontend/src/agent/main.ts` |
+| The app's shell, menus, settings | `frontend/src/App.tsx`, `buildMenu` in `desktop/src/main.ts`, `desktop/src/settings.ts` |
+
+Each feature's design doc is in `docs/design/`, named after it.
+
+## The big picture
+
+```
+ desktop/src/main.ts (Electron main)          packages/mcp (run by the agent, stdio)
+   scanner, MarksStore, ReadsStore, git,        Folio class over the same core
+   watchers, IPC handlers, app:// + CSP                       │
+        ▲ invoke              │ "marks:changed" …             │
+        │ window.markdownApi  ▼                               │
+ desktop/src/preload.ts ── frontend/src (React)               │
+                            api.ts → DataSource               │
+                              desktop: IPC                    │
+                              demo: frontend/src/demo/        │
+        │                                                     │
+        └──────────────► ~/.folio ◄───────────────────────────┘
+                          marks/<record id>.json
+                          reads/, snapshots/, agents/<pid>.json, <pid>.stop
+```
+
+- `packages/core/src` is **source, not a package**: the desktop app, the
+  MCP server and the frontend import it by relative path
+  (`../../packages/core/src/marks`). It has no build of its own.
+- The app and the MCP servers **never talk to each other**. They read and
+  write files in `~/.folio` (atomic rename) and watch them.
+- The frontend has **two data sources** behind one interface, `DataSource`
+  in `frontend/src/dataSource.ts`: the desktop app's IPC, and the live
+  demo's bundle with marks in `localStorage`. `frontend/src/api.ts` picks
+  one at startup (`import.meta.env.MODE === "demo"`).
+
+## Rules everywhere
+
+- **The workspace is read-only.** Nothing writes under the opened folder.
+  What Folio keeps goes in `~/.folio` (`defaultDataDir` in
+  `packages/core/src/marks.ts`) or Electron's `userData` (`settings.json`).
+- **Two IDs for a document.** The document ID is `stableId` of the
+  workspace-relative path (`packages/core/src/scanner.ts`): used in URLs
+  (`/doc/<id>`) and IPC, and pinned by `tests/fixtures/expected-scan.json`.
+  The record ID is `recordId` of the real path (`packages/core/src/marks.ts`):
+  names the marks and reads files, the same whichever folder is open. IPC
+  handlers take a document ID and turn it into a path with `markedDocument`
+  in `desktop/src/main.ts`.
+- **Two ways to place a passage.** The frontend anchors a highlight in the
+  rendered text (`frontend/src/anchoring.ts`). Agents work in source lines.
+  `packages/core/src/sourceMap.ts` maps between them (`locateInSource`,
+  `findPassage`).
+- **Core files the frontend imports have no Node imports**:
+  `reviewNotes.ts`, `frontMatter.ts`, `sections.ts`, `metadata.ts`,
+  `headings.ts`, `agentNews.ts`, `sourceMap.ts`, `markTypes.ts`. Adding
+  `fs` or `path` to one breaks the frontend build.
+- **Markdown is untrusted.** It's sanitized in
+  `frontend/src/components/MarkdownViewer.tsx` (`rehype-sanitize`), and
+  `CONTENT_SECURITY_POLICY` in `desktop/src/main.ts` is the second layer.
+  The windows run with `sandbox: true`. Don't loosen any of these without
+  a reason stated in the pull request.
+- **The demo behaves like the app.** A change to what `DataSource` does
+  goes in both `frontend/src/api.ts` (`desktopSource`) and
+  `frontend/src/demo/`. Check it in the demo too (`npm run dev:demo`).
+- **IPC handlers trust nothing.** Each calls `assertTrustedSender` first and
+  takes its arguments as `unknown`, checking each one.
+
+## Kept in two places
+
+Nothing checks these agree; a change to one side compiles and is lost on
+the other.
+
+- **Types.** `frontend/src/types.ts` copies the core's mark and document
+  types (`packages/core/src/markTypes.ts`, `DocumentMeta`) and the desktop
+  app's git state (`desktop/src/git.ts`); `frontend/src/desktop.d.ts`
+  copies the preload's API.
+- **The demo's data source.** `frontend/src/demo/` re-implements what the
+  desktop app does over IPC: marks (`MAX_ROUNDS` included), reads and
+  search. `desktop/test/demoSearch.test.ts` runs both searches on the same
+  inputs; the rest only has the demo's own tests.
+- **Files a link may open:** `OPENABLE_EXTENSIONS` in `frontend/src/links.ts`
+  (how the link looks) and `LINKED_FILE_EXTENSIONS` in
+  `desktop/src/files.ts` (what the main process opens).
+- **Skipped folders:** in the scanner and in the watcher's `isRelevant`.
+- **The MCP tools' names and arguments:** in `packages/mcp/src/server.ts`
+  and in the plugin's skills (`plugins/folio/skills/*/SKILL.md`), which
+  are text an agent follows.
+
+## Traps
+
+- **The core drops keys it doesn't know.** `newHighlight` and
+  `updateHighlight` in `packages/core/src/marks.ts` copy only the fields
+  they validate: a field added in the frontend alone is lost quietly.
+- **Text Folio adds to the article** must be left out of the text model
+  (`data-marks-skip`, see `frontend/src/textModel.ts`), or every highlight
+  after it is anchored wrong.
+- **`marks:changed` reaches every window,** for the app's own writes too.
+  Work started from it must not write marks again.
+- **Fetches started by events can finish out of order.** Keep only the
+  latest, as `useShownDocument` does with its generation counter.
+- **The MCP server is released apart from the app.** An older app reads
+  what a newer server wrote, and the reverse: add stored fields as
+  optional; renaming one needs the record's `VERSION` raised.
+
+## Recipe: a new IPC call
+
+For example, a new action on marks. The same steps fit `reads:*` and the
+others.
+
+1. The work, in the core (`packages/core/src/`), with a test in
+   `packages/core/test/`.
+2. `desktop/src/main.ts`: `ipcMain.handle("area:action", …)`, calling
+   `assertTrustedSender`, checking arguments, and telling windows what
+   changed (`notifyMarksChanged`).
+3. `desktop/src/preload.ts`: expose it on `window.markdownApi`.
+4. `frontend/src/desktop.d.ts`: its type on `window.markdownApi`.
+5. `frontend/src/dataSource.ts`: add it to `DataSource`.
+6. `frontend/src/api.ts`: `desktopSource`, `unavailableSource`, and an
+   exported function the UI calls.
+7. `frontend/src/demo/`: the demo's version, with a test.
+8. The hook or component that uses it (for marks, `frontend/src/useMarks.ts`).
+
+## Checks
+
+The commands are in the root `CLAUDE.md`. A change to `packages/core`
+needs the frontend's, the desktop app's and the MCP server's checks too.
+A change you can see in the app: run the `verify-desktop` skill before
+saying it works.

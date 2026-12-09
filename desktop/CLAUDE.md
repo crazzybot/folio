@@ -1,0 +1,35 @@
+# desktop/
+
+The Electron main process (`desktop/src/main.ts`: window, `app://` scheme,
+IPC, menus), its preloads, the updater and packaging. Before designing a
+change, read [docs/agent/index.md](../docs/agent/index.md).
+
+Checks: `npx tsc --noEmit && npm test`. A change you can see in the app:
+the `verify-desktop` skill.
+
+## Here only
+
+- **The core is compiled in.** `tsc` builds `desktop/src` and
+  `packages/core/src` together into `dist/`; there's no core package to
+  install.
+- **Preloads run sandboxed** and may import only `electron`: no Node
+  modules, no core files. `desktop/src/preload.ts` is the document page's
+  bridge, `desktop/src/agentPreload.ts` the agent panel's.
+- **Tests are in `desktop/test/`**, run by vitest in Node, without
+  Electron: keep logic in modules that don't import `electron` so they can
+  be tested (as `git.ts`, `search.ts`, `agentLaunch.ts` are).
+- **App state and preferences live in `userData`**: `settings.json` (the
+  user's, validated by `normalizeSettings`), and app state such as
+  `recent.json`, `window-state.json`, `view-state.json`, `git-bases.json`.
+  Marks and reads live in `~/.folio`, through the core.
+- **The CSP and sandboxing** (`CONTENT_SECURITY_POLICY`, `sandbox: true`)
+  don't loosen without a reason stated in the PR.
+
+## Traps
+
+- **`ELECTRON_RUN_AS_NODE=1`** set by a tool makes Electron start as
+  Node: unset it before `npm start` or `npm run dev`.
+- **`main.ts` is long** (2,000 lines). Find a handler by its channel name
+  (`"marks:send"`), and put new logic in a module of its own.
+- **Native modules** (`node-pty`) need `npm install` in this folder;
+  `desktop/scripts/fix-node-pty.mjs` runs after it.

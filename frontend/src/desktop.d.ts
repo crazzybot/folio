@@ -94,7 +94,7 @@ interface MarkdownDesktopApi {
   showWorkspaceMenu(x: number, y: number): Promise<void>;
   /** Subscribe to markdown changes in the workspace; returns an unsubscribe function. */
   onWorkspaceChange(callback: () => void): () => void;
-  /** Highlights and bookmarks, kept by the main process in ~/.folio/marks (desktop/src/marks.ts). */
+  /** Highlights and bookmarks, kept by the main process in ~/.folio/marks (packages/core/src/marks.ts). */
   marks: {
     list(): Promise<MarksListing>;
     addHighlight(docId: string, body: unknown): Promise<Highlight>;

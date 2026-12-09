@@ -20,6 +20,7 @@ CONTRIBUTING.md has the checks and commit conventions.
 | `site/` | Product site (plain HTML/CSS/JS), on GitHub Pages at `crazzybot.github.io/folio/` |
 | `docs-site/` | User docs (VitePress), published at `/folio/docs/`. Linked from Help → Folio Documentation and the demo banner |
 | `docs/design/` | Design docs for contributors, one per feature, with a `Status:` line |
+| `docs/agent/` | The map of the code for coding agents: where things are, rules across packages, recipes. Each package has a `CLAUDE.md` too |
 | `docs/development.md`, `docs/releasing.md` | Architecture, project structure, scripts; how each part is released |
 | `scripts/release.mjs` | Prepares a release (version, CHANGELOG, `release-X.Y.Z` branch) |
 | `scripts/media/` | Records the site's demo video, screenshots and link preview |
@@ -59,11 +60,16 @@ cd packages/core && npm run typecheck && npm test
 cd packages/mcp  && npm run typecheck && npm test && npm run build
 cd docs-site     && npm run build
 node scripts/release.mjs --check          # versions agree everywhere
+node scripts/check-agent-docs.mjs         # the map of the code names what exists
 ```
 
 A change to the core is compiled into the frontend, desktop and MCP server
 too, so run their checks as well. Pages that change the site or the demo: look at them at
 phone width (375px and 320px), with no horizontal scroll.
+
+## Before changing code
+
+Read `docs/agent/index.md` before designing a change or fixing a bug.
 
 ## Rules that are easy to break
 
@@ -103,6 +109,11 @@ phone width (375px and 320px), with no horizontal scroll.
   `CHANGELOG.md`, and the user docs in `docs-site/` (the `sync-docs-site`
   skill). The README's Features list changes only for a core feature: keep
   it to one line each. Design changes update or add a doc in `docs/design/`.
+- **The map of the code** (`docs/agent/`, the packages' `CLAUDE.md`): a
+  change that moves, renames or deletes something it names, or changes a
+  rule or a recipe it states, updates it in the same PR.
+  `node scripts/check-agent-docs.mjs`
+  catches renamed files and names, not stale rules.
 - **A design doc's `Status:` line** starts with one of `draft`, `proposed`,
   `accepted`, `in-progress`, `implemented`, `deferred`, `rejected`,
   `deprecated`, `superseded`; details follow it (`Status: in-progress:
