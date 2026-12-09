@@ -14,6 +14,7 @@
  * and last until the page is closed.
  */
 
+import { MAX_ROUNDS } from "../../../packages/core/src/markTypes";
 import { openOptions } from "../../../packages/core/src/reviewNotes";
 import type { HighlightChanges, NewHighlight, NoteChanges } from "../dataSource";
 import type {
@@ -31,7 +32,6 @@ import type {
 
 export const STORAGE_KEY = "folio.demo.marks";
 const VERSION = 1;
-const MAX_ROUNDS = 5;
 
 /** One document's marks, as stored. */
 export interface StoredMarks {

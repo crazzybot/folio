@@ -55,6 +55,8 @@ jobs:
               - packages/mcp/**
               # Bundled into the server from source
               - packages/core/src/**
+              # test/server.test.ts checks the tools the skills name
+              - plugins/folio/skills/**
             demo:
               - *ci
               - demo/**
