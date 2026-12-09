@@ -1,29 +1,14 @@
 /**
  * files.ts — Opens a file a document links to ([report](report.pdf)) in the
- * system's default app.
- *
- * A document can link to anything, and documents aren't trusted (a cloned
- * repository could link to `install.command`), so only these kinds of file
- * open: documents, data, office files, images and media. Never HTML or SVG
- * (they'd run scripts from a local file), executables, scripts, launchers
- * (.command, .webloc, .app), archives, disk images or macro-enabled Office
- * files; not .key either (Keynote, but also private keys). Images too.
+ * system's default app, if it's one of the kinds a link may open
+ * (packages/core/src/linkedFileTypes.ts: never HTML, SVG, scripts,
+ * executables, launchers or archives).
  */
 
 import { shell } from "electron";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-
-export const LINKED_FILE_EXTENSIONS: ReadonlySet<string> = new Set([
-  // documents and data
-  ".pdf", ".txt", ".log", ".csv", ".tsv", ".json", ".yaml", ".yml", ".xml", ".rtf", ".epub",
-  // office
-  ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".pages", ".numbers",
-  // images
-  ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp", ".ico", ".heic", ".tif", ".tiff",
-  // audio and video
-  ".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".mp4", ".m4v", ".mov", ".webm",
-]);
+import { LINKED_FILE_EXTENSIONS } from "../../packages/core/src/linkedFileTypes";
 
 export type OpenFileResult = "opened" | "not-allowed" | "not-found" | "failed";
 
