@@ -292,6 +292,7 @@ export default function MarksPanel({
           >
             {current === null ? "No document open" : current.title}
           </span>
+          <span className={listStyles.focusSpacer} />
           <button
             type="button"
             className={listStyles.focusClear}
