@@ -4,7 +4,7 @@
  * With / double-click (macOS open-file), or a drop onto the window.
  */
 
-import { promises as fs } from "node:fs";
+import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 
 const MARKDOWN_EXTENSIONS = new Set([".md", ".markdown"]);
@@ -62,5 +62,17 @@ export async function locationInWorkspace(file: string, workspace: string): Prom
     return path.relative(realWorkspace, realFile).split(path.sep).join("/");
   } catch {
     return null;
+  }
+}
+
+/**
+ * The path for a new folder's save dialog: `name` in `parent`, or `name 2`,
+ * `name 3`… if it's taken. Given a folder that exists, the macOS save panel
+ * opens inside it and names the new one "Untitled".
+ */
+export function freeName(parent: string, name: string): string {
+  for (let n = 1; ; n++) {
+    const candidate = path.join(parent, n === 1 ? name : `${name} ${n}`);
+    if (!existsSync(candidate)) return candidate;
   }
 }

@@ -68,6 +68,8 @@ interface MarkdownDesktopApi {
     chooseWorkspace(): Promise<void>;
     /** Names a new project and makes its empty folder, then opens it with the agent panel shown. */
     newProject(): Promise<void>;
+    /** Copies the sample project, with an agent's notes on it, to a new folder the user names, then opens it. */
+    openSample(): Promise<void>;
     openFile(): Promise<void>;
     editCustomCss(): Promise<void>;
     onChange(callback: (settings: DesktopSettings) => void): () => void;

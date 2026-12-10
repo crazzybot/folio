@@ -11,9 +11,9 @@
     "build:renderer": "npm --prefix ../frontend run build && node scripts/copy-renderer.mjs",
     "build:main": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc",
     "demo:bundle": "npm run build:main && node scripts/demo-bundle.mjs",
-    "build": "npm run build:renderer && npm run build:main",
+    "build": "npm run build:renderer && npm run demo:bundle",
     "start": "npm run build && electron .",
-    "dev": "npm run build:main && VITE_DEV_SERVER_URL=http://localhost:3000 electron .",
+    "dev": "npm run demo:bundle && VITE_DEV_SERVER_URL=http://localhost:3000 electron .",
     "dist": "npm run build && electron-builder",
     "dist:mac": "npm run build && electron-builder --mac",
     "dist:win": "npm run build && electron-builder --win",
@@ -37,6 +37,24 @@
       "dist/**",
       "renderer/**",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../demo/relay",
+        "to": "sample/relay",
+        "filter": [
+          "**/*",
+          "!**/.DS_Store"
+        ]
+      },
+      {
+        "from": "../demo/build/bundle.json",
+        "to": "sample/bundle.json"
+      },
+      {
+        "from": "../demo/sample/README.md",
+        "to": "sample/README.md"
+      }
     ],
     "electronFuses": {
       "runAsNode": false,

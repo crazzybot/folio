@@ -260,6 +260,19 @@ export class ReadsStore {
     });
   }
 
+  /**
+   * Record `text` as the version of `file` last read, at `at`: the sample
+   * project's document that changed since it was read (sample.ts). The
+   * document then shows as changed, and can be compared with `text`.
+   */
+  seed(file: string, text: string, at: string): Promise<void> {
+    return this.serially(async () => {
+      const bytes = Buffer.from(text, "utf8");
+      await this.snapshots.save(bytes);
+      await this.write(recordId(file), { version: VERSION, path: realPath(file), read: { sha1: sha1Of(bytes), at }, baseline: false });
+    });
+  }
+
   /** Snapshot `file` when its bytes are still the version `sha1`. */
   private async keepSnapshot(file: string, sha1: string): Promise<void> {
     const bytes = await fs.readFile(file).catch(() => null);

@@ -1780,6 +1780,7 @@ function AppInner(): React.ReactElement {
                 <Welcome
                   onOpenFolder={() => void window.markdownApi?.settings.chooseWorkspace()}
                   onNewProject={() => void window.markdownApi?.settings.newProject()}
+                  onOpenSample={() => void window.markdownApi?.settings.openSample()}
                 />
               ) : !listLoading && listError === null && documents.length === 0 ? (
                 <EmptyWorkspace onShowAgent={window.markdownApi !== undefined ? showAgentPanel : undefined} />
