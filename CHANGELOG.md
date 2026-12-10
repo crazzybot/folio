@@ -47,6 +47,9 @@ turns them into the next release's section.
   start the session there again. A note on a document outside the agent's
   folder has no **Send**: it now says where the agent takes notes from,
   with **Open Agent in Workspace**.
+- With the agent panel on the right, the review loop has a row of its own
+  under the panel's header, saying whether Claude is waiting for your
+  notes or working on them.
 
 ### Changed
 

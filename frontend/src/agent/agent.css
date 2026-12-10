@@ -73,7 +73,8 @@ body {
   text-overflow: ellipsis;
 }
 
-.bar button {
+.bar button,
+.loopBar button {
   padding: 2px var(--space-2);
   border: none;
   border-radius: var(--radius-sm);
@@ -85,9 +86,48 @@ body {
   cursor: pointer;
 }
 
+/* The review loop's row (main.ts header): inline in the header at the
+   bottom; on the right, its own row under the header, the state in words
+   on the left and the command or the pill on the right */
+.loopBar {
+  display: contents;
+}
+
+.loopState {
+  display: none;
+}
+
+:root[data-position="right"] .loopBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  min-height: 30px;
+  padding: 2px var(--space-2) 2px var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+:root[data-position="right"] .loopState {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Nothing to show: no command for this agent, or setup comes first */
+:root[data-position="right"] .loopBar:has(> .loop[hidden]):has(> .loopOffer[hidden]),
+:root[data-position="right"][data-setup="open"] .loopBar:has(> .loop[hidden]) {
+  display: none;
+}
+
 /* The review loop: a pill as the status bar's Live one, its dot the state,
    that stops the loop */
-.bar .loop {
+.loopBar .loop {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -132,11 +172,13 @@ body {
 
 .loop[hidden],
 .loopOffer[hidden],
-.bar button[hidden] {
+.bar button[hidden],
+.loopBar button[hidden] {
   display: none;
 }
 
-.bar button:hover:not(:disabled) {
+.bar button:hover:not(:disabled),
+.loopBar button:hover:not(:disabled) {
   background: var(--color-hover-bg);
   color: var(--color-text-strong);
 }
@@ -171,7 +213,8 @@ body {
 }
 
 /* Copy, Restart, the move button and Hide: icons, with their names in tooltips */
-.bar .icon {
+.bar .icon,
+.loopBar .icon {
   display: inline-flex;
   align-items: center;
   padding: 3px var(--space-1);

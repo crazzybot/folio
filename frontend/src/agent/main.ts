@@ -90,6 +90,12 @@ const COPY_ICON = ["M4.5 4.5V2.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-
 const COPIED_ICON = ["M2.5 7.5l3 3 6-7"];
 const RESTART_ICON = ["M11.5 7a4.5 4.5 0 1 1-1.3-3.2", "M11 1.5v2.8H8.2"];
 const MENU_ICON = ["M4 5.5 7 8.5l3-3"];
+/** The review loop's state in words, on its row when the panel is on the right. */
+const LOOP_STATES: Record<LoopState, string> = {
+  off: "No review loop",
+  waiting: "Waiting for your notes",
+  working: "Working on your notes",
+};
 /** Hides toward the window's edge it's docked at. */
 const HIDE_ICON: Record<PanelPosition, string[]> = { bottom: ["M3.5 5.5 7 9l3.5-3.5"], right: ["M5.5 3.5 9 7l-3.5 3.5"] };
 
@@ -149,6 +155,13 @@ function header(api: AgentApi, terminal: Terminal): Header {
     terminal.focus();
   });
   offer.append(command, copy);
+  // The review loop's row: in the header at the bottom; on the right, where
+  // the header is narrow, a row of its own under it, with the state in words
+  const loopBar = document.createElement("div");
+  loopBar.className = "loopBar";
+  const loopState = document.createElement("span");
+  loopState.className = "loopState";
+  loopBar.append(loopState, loop, offer);
   const restart = document.createElement("button");
   restart.className = "icon";
   restart.append(strokeIcon(...RESTART_ICON));
@@ -168,7 +181,7 @@ function header(api: AgentApi, terminal: Terminal): Header {
   hide.setAttribute("aria-label", "Hide Agent Panel");
   hide.title = "Hide Agent Panel";
   hide.addEventListener("click", () => api.hide());
-  root.append(title, loop, offer, restart, move, hide);
+  root.append(title, loopBar, restart, move, hide);
 
   // At the bottom, dragging the bar resizes the panel (on the right, its
   // left edge: see sash)
@@ -184,11 +197,14 @@ function header(api: AgentApi, terminal: Terminal): Header {
     copy.setAttribute("aria-label", `Copy ${loopCommand ?? ""}`);
     loop.hidden = state === "off";
     loop.dataset["state"] = state;
+    loopState.textContent = LOOP_STATES[state];
     loop.title =
       state === "waiting" ? "Claude is waiting for the notes you send from Folio. Click to stop." : "Claude is working on your notes. Click to stop the loop.";
   };
   const setPlace = (position: PanelPosition, rightFits: boolean) => {
     document.documentElement.dataset["position"] = position;
+    if (position === "right") root.after(loopBar);
+    else title.after(loopBar);
     moveTo = position === "right" ? "bottom" : "right";
     move.replaceChildren(positionIcon(moveTo));
     hide.replaceChildren(strokeIcon(...HIDE_ICON[position]));

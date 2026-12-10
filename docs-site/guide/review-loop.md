@@ -114,7 +114,9 @@ then takes notes only from that folder's documents.
 - **Bottom or right.** Choose **View → Agent Panel Position**, or click the
   button left of **Hide** to move the panel to the other side. On the
   right, it runs from the top of the window to the status bar; drag its
-  left edge to resize it. If the window is too narrow for the panel beside
+  left edge to resize it. The review loop then has a row of its own under
+  the header, which says in words whether Claude is waiting or working. If
+  the window is too narrow for the panel beside
   your documents, it shows at the bottom until you make the window wider.
 - **The review loop.** The header shows `/folio:review-loop` with a
   **Copy** button beside it: paste it in the panel and press Enter, and Claude waits
