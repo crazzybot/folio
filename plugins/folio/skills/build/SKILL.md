@@ -51,6 +51,11 @@ any part like that on its passage as a `question` before building it.
    documents are ready to read in Folio while you build. A small change
    revises its passages first, the same way. Notes the user sends
    meanwhile come in when you wait for the review (step 7).
+
+   When you start a new project, or the folder has no Markdown yet, write
+   its first document (the `README.md` or the first spec) before anything
+   else, scaffold included: Folio lists a folder only once it holds a
+   document, so until then the user sees nothing happening.
 4. **Build, and keep the documents in step.** Build on the decisions
    you wrote. Each new decision goes in the document as it's made. When
    a decision you wrote, or the description the user gave, doesn't work

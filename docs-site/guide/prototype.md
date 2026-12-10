@@ -24,9 +24,11 @@ not the code.
 - A folder for the project. It can be empty.
 
 Open the folder in Folio. While it has no documents, Folio says **No
-documents yet**: click **Start with Claude Code**. Folio opens the agent
-panel and copies `/folio:draft Create a new project:`. Paste it in the
-panel, finish the sentence and press Enter. You can also open the panel
+documents yet**. Under **Start with Claude Code**, click
+`/folio:draft Create a new project:`: Folio copies it and opens the agent
+panel. Paste it in the panel, finish the sentence and press Enter. (The
+other command, `/folio:build`, builds the project and writes the specs as
+it goes; this guide drafts first.) You can also open the panel
 yourself with **View → Toggle Agent Panel** (`⌘J` / `Ctrl+J`). Claude Code
 starts in the folder.
 
