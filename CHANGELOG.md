@@ -8,6 +8,8 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+## [0.18.0] — 2026-12-10
+
 ### Added
 
 - Folio reads spec-kit and OpenSpec folders. A spec-kit feature or an
@@ -912,6 +914,7 @@ the `folio-data` volume.
 First release: signed and notarized macOS builds (Apple Silicon and Intel),
 Windows and Linux builds, and in-app updates.
 
+[0.18.0]: https://github.com/crazzybot/folio/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/crazzybot/folio/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/crazzybot/folio/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/crazzybot/folio/compare/v0.15.0...v0.15.1
