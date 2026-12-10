@@ -39,6 +39,9 @@ turns them into the next release's section.
   Sample…**, copy a small sample project to a folder you choose, with
   notes a coding agent answered and questions it left for you, and open
   it.
+- Empty places say how to start: the **Marks** list and the disabled
+  marks button say to select text to leave a note, and the **Claude Code**
+  button says what the agent panel is for.
 
 ## [0.17.0] — 2026-12-08
 

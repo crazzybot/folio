@@ -1,6 +1,6 @@
 # The first run
 
-Status: in-progress: phases 1 and 2 of 4; phase 3 deferred.
+Status: implemented: phases 1, 2 and 4; phase 3 deferred.
 
 Folio opened with the system's folder dialog and nothing else. Cancel it,
 and the window said **No documents yet**, which is about a folder that
@@ -91,6 +91,26 @@ What's shipped and copied (`packages/core/src/sample.ts`):
 The notes sent in the seeded round are waiting, as in the demo: run
 `/folio:review` in the sample with Claude Code, and it answers them for
 real.
+
+## 4. Empty places that teach
+
+Where there's nothing yet, the place says how to start, in one line.
+Most of them already did; this phase fills the gaps.
+
+| Place | What it says |
+|---|---|
+| The **Marks** list, nothing marked anywhere | **No bookmarks or highlights yet.** Select text to highlight it, or press ⌘D to bookmark the document (as before) |
+| The **Marks** list, nothing in this document | **No marks in this document.** Select text to highlight it or leave a note |
+| The document's marks button, disabled | Its tooltip: **No marks in this document: select text to highlight it or leave a note** |
+| **Send**, disabled | Its tooltip: highlight a passage, or add a note on the document, first (as before) |
+| **Claude Code** in the status bar, before the panel opens | Its tooltip: **Open the agent panel: Claude Code, which answers the notes you send** |
+
+The agent panel starts Claude Code as soon as it opens, so its "before
+the first session" is the button that opens it. Inside, the setup strip
+already says what's left before a review loop (background-wait.md,
+"First run"), so the tooltip is all it gets: no intro line in the panel.
+The labels the demo recording uses (`aria-label`) don't
+change: only tooltips and the hint lines do.
 
 ## Not doing
 

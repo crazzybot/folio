@@ -1321,7 +1321,12 @@ function AppInner(): React.ReactElement {
     : marksWaiting > 0
       ? `Marks in this document: ${marksWaiting} ${marksWaiting === 1 ? "needs" : "need"} you`
       : "Marks in this document";
-  const marksTitle = documentHasMarks && MARKS_SHORTCUT !== null ? `${marksLabel} (${MARKS_SHORTCUT})` : marksLabel;
+  // Disabled with no marks, so its tooltip says how to make the first one (first-run.md §4)
+  const marksTitle = !documentHasMarks
+    ? `${marksLabel}: select text to highlight it or leave a note`
+    : MARKS_SHORTCUT !== null
+      ? `${marksLabel} (${MARKS_SHORTCUT})`
+      : marksLabel;
 
   const documentToolbar = (
     <>
@@ -2063,7 +2068,11 @@ function AppInner(): React.ReactElement {
             onClick={toggleAgentPanel}
             aria-pressed={agentPanelShown}
             aria-label={`Agent Panel (${IS_MAC_DESKTOP ? "⌘J" : "Ctrl+J"})`}
-            title={agentPanelShown ? "Hide the agent panel" : focus !== null ? `Open the agent panel in ${focus}` : "Open the agent panel"}
+            title={
+              agentPanelShown
+                ? "Hide the agent panel"
+                : `Open the agent panel${focus !== null ? ` in ${focus}` : ""}: Claude Code, which answers the notes you send`
+            }
           >
             {/* A terminal prompt */}
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true">

@@ -555,7 +555,10 @@ export default function MarksPanel({
             ) : openOnly && query === "" && current === null ? (
               <p>No document open.</p>
             ) : openOnly && query === "" && !byDoc.has(current?.id ?? "") ? (
-              <p>No marks in this document.</p>
+              <>
+                <p>No marks in this document.</p>
+                <p className={styles.hint}>Select text to highlight it or leave a note.</p>
+              </>
             ) : query === "" ? (
               <p>No marks match the filters.</p>
             ) : (
