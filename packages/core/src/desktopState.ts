@@ -61,6 +61,36 @@ export interface Repository {
   changes: Change[];
 }
 
+/** Tasks in a document: ticked and all. */
+export interface RoundTasks {
+  done: number;
+  total: number;
+}
+
+/** A document in the round: not committed yet (docs/design/round-summary.md). */
+export interface RoundDocument {
+  /** Its workspace location. */
+  location: string;
+  /** Added since the last commit (untracked counts), or modified. */
+  status: "A" | "M";
+  /** Its tasks now; null when it has none. */
+  tasks: RoundTasks | null;
+  /** Its tasks at the last commit; null when it had none, or didn't exist. */
+  tasksBefore: RoundTasks | null;
+}
+
+/** What's not committed yet in a repository: the round that a commit ends. */
+export interface WorkRound {
+  /** The branch; null when HEAD is detached. */
+  branch: string | null;
+  /** The last commit, which the round started after; null before the first. */
+  since: { subject: string; date: string } | null;
+  /** The workspace's Markdown documents not committed, by location. */
+  documents: RoundDocument[];
+  /** The other files not committed, in the whole repository, as counts only. */
+  code: { files: number; added: number; removed: number };
+}
+
 export interface GitState {
   repositories: Repository[];
 }

@@ -66,6 +66,8 @@ import { editorName, openInEditor } from "./editor";
 import { openLinkedFile } from "./files";
 import { branchesOf, GitTracker, lastCommit } from "./git";
 import type { GitState, LastCommit, Repository } from "./git";
+import { readRound } from "./round";
+import type { WorkRound } from "./round";
 import { chooseBase, chosenBase } from "./gitBases";
 import { classifyPath, folderInWorkspace, freeName, locationInWorkspace, pathsFromArgv } from "./openPaths";
 import { messageAbout } from "../../packages/core/src/agents";
@@ -782,6 +784,23 @@ function registerIpcHandlers(): void {
     if (win === null || workspace === null || typeof x !== "number" || typeof y !== "number") return;
     Menu.buildFromTemplate(workspaceMenu(workspace)).popup({ window: win, x: Math.round(x), y: Math.round(y) });
   });
+  // This round (round-summary.md): what's not committed in the repository at `location`
+  ipcMain.handle("git:round", async (event, location: unknown): Promise<WorkRound | null> => {
+    assertTrustedSender(event);
+    const repository = (await git.current())?.repositories.find((repo) => repo.location === location);
+    const { workspace } = settings;
+    if (repository === undefined || workspace === null) return null;
+    return readRound(repository.root, await fs.realpath(workspace).catch(() => workspace));
+  });
+  // The round's hand-off: the repository's folder in the editor, or the file manager without one
+  ipcMain.handle("git:open-in-editor", async (event, location: unknown): Promise<void> => {
+    assertTrustedSender(event);
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const repository = (await git.current())?.repositories.find((repo) => repo.location === location);
+    if (win === null || repository === undefined) return;
+    if (editorName(settings.editor) === null) await shell.openPath(repository.root);
+    else await openFileInEditor(win, repository.root);
+  });
   // A document's hover card: the last commit that touched it
   ipcMain.handle("git:last-commit", async (event, docId: unknown): Promise<LastCommit | null> => {
     assertTrustedSender(event);
@@ -1032,6 +1051,8 @@ function branchMenu(win: BrowserWindow, repository: Repository, branches: readon
   const { branch, worktrees } = repository;
   const items: MenuItemConstructorOptions[] = [
     { label: path.basename(repository.mainCheckout ?? repository.root), enabled: false },
+    // The page shows it: it reads the round itself (round-summary.md)
+    { label: "This Round…", click: () => win.webContents.send("round:show", repository.location) },
     compareWithItem(repository, branches),
   ];
   if (worktrees.length > 1) {

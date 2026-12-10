@@ -87,6 +87,8 @@ interface MarkdownViewerProps {
   rememberPositionRef?: React.MutableRefObject<(() => void) | null>;
   /** Where the reader left a document, and the heading of the section they were in (the Recent menu). */
   onLeave?: (docId: string, position: ReadingPosition, section: string | null) => void;
+  /** This Round… in the header's task menu, once every task is done; undefined outside a git repository (round-summary.md). */
+  onShowRound?: (() => void) | undefined;
   /** Called when the user clicks an in-document '#...' link. */
   onAnchorClick?: (anchorId: string) => void;
   /** All workspace documents — used to resolve links between documents. */
@@ -639,6 +641,7 @@ export default function MarkdownViewer({
   restorePosition = null,
   rememberPositionRef,
   onLeave,
+  onShowRound,
   onAnchorClick,
   documents = [],
   attachments = NO_ATTACHMENTS,
@@ -1573,6 +1576,7 @@ export default function MarkdownViewer({
                 summarySlot={summarySlot}
                 listTasks={listTasks}
                 onOpenTask={openTask}
+                onShowRound={onShowRound}
               />
               <article className={`${styles.article} folio-document`} aria-label="Rendered markdown" ref={articleRef}>
                 <LinkContext.Provider value={linkHandlers}>

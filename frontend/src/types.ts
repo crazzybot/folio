@@ -139,6 +139,9 @@ export type {
   GitState,
   LastCommit as GitLastCommit,
   Repository as GitRepository,
+  RoundDocument,
+  RoundTasks,
+  WorkRound,
   Worktree as GitWorktree,
 } from "../../packages/core/src/desktopState";
 
