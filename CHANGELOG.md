@@ -30,6 +30,11 @@ turns them into the next release's section.
   copies it and opens the agent panel, for you to finish the request.
   With version 0.8.6 of Folio's plugin, both write a new project's first
   document before anything else, so it shows in Folio right away.
+- The first launch shows **Welcome to Folio** instead of the folder
+  dialog, with **Open a Folder…** and **Start a New Project…**. **File →
+  New Project…** asks for the project's name and where it goes, makes its
+  empty folder and opens it with the agent panel and **Start with Claude
+  Code**.
 
 ## [0.17.0] — 2026-12-08
 

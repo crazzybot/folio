@@ -16,6 +16,7 @@ import type { NoteEditorAnchor } from "./components/DocumentNoteEditor";
 import DocumentNoteIcon from "./components/DocumentNoteIcon";
 import MarkdownViewer from "./components/MarkdownViewer";
 import EmptyWorkspace from "./components/EmptyWorkspace";
+import Welcome from "./components/Welcome";
 import type { MarkHandlers, SearchFocus } from "./components/MarkdownViewer";
 import type { MarkFocus } from "./components/MarksLayer";
 import MarksPanel from "./components/MarksPanel";
@@ -1774,7 +1775,13 @@ function AppInner(): React.ReactElement {
             toolbar={documentToolbar}
             barRef={barRef}
             emptyState={
-              !listLoading && listError === null && documents.length === 0 ? (
+              // No folder open (the desktop app's first run): the ways in
+              window.markdownApi !== undefined && window.markdownApi.workspacePath === null ? (
+                <Welcome
+                  onOpenFolder={() => void window.markdownApi?.settings.chooseWorkspace()}
+                  onNewProject={() => void window.markdownApi?.settings.newProject()}
+                />
+              ) : !listLoading && listError === null && documents.length === 0 ? (
                 <EmptyWorkspace onShowAgent={window.markdownApi !== undefined ? showAgentPanel : undefined} />
               ) : undefined
             }

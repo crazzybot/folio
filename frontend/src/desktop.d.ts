@@ -66,6 +66,8 @@ interface MarkdownDesktopApi {
       patch: Partial<Pick<DesktopSettings, "skipDirs" | "maxDepth" | "frameworks" | "editor" | "reviewIntroOn" | "reviewIntro">>,
     ): Promise<DesktopSettings>;
     chooseWorkspace(): Promise<void>;
+    /** Names a new project and makes its empty folder, then opens it with the agent panel shown. */
+    newProject(): Promise<void>;
     openFile(): Promise<void>;
     editCustomCss(): Promise<void>;
     onChange(callback: (settings: DesktopSettings) => void): () => void;

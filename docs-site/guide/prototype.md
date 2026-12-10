@@ -21,7 +21,8 @@ not the code.
 - The desktop app, with Claude Code installed and logged in.
 - Folio's plugin in Claude Code (see
   [Connect the agent](./review-loop#connect-the-agent)).
-- A folder for the project. It can be empty.
+- A folder for the project. It can be empty: **File → New Project…** asks
+  for the project's name and place, and makes the folder.
 
 Open the folder in Folio. While it has no documents, Folio says **No
 documents yet**. Under **Start with Claude Code**, click
