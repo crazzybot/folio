@@ -24,6 +24,12 @@ turns them into the next release's section.
   it with the project's command, or the framework's
   (`/speckit.implement`). Folio doesn't write a status. Needs Folio
   MCP server 0.10.0: an older one doesn't see the approval.
+- A folder with no documents says **No documents yet** instead of a blank
+  page. Under **Start with Claude Code**, click `/folio:draft` (specs
+  first) or `/folio:build` (build, with the specs as it goes): Folio
+  copies it and opens the agent panel, for you to finish the request.
+  With version 0.8.6 of Folio's plugin, both write a new project's first
+  document before anything else, so it shows in Folio right away.
 
 ## [0.17.0] — 2026-12-08
 

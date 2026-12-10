@@ -23,8 +23,14 @@ not the code.
   [Connect the agent](./review-loop#connect-the-agent)).
 - A folder for the project. It can be empty.
 
-Open the folder in Folio, then open the agent panel with **View → Toggle
-Agent Panel** (`⌘J` / `Ctrl+J`). Claude Code starts in the folder.
+Open the folder in Folio. While it has no documents, Folio says **No
+documents yet**. Under **Start with Claude Code**, click
+`/folio:draft Create a new project:`: Folio copies it and opens the agent
+panel. Paste it in the panel, finish the sentence and press Enter. (The
+other command, `/folio:build`, builds the project and writes the specs as
+it goes; this guide drafts first.) You can also open the panel
+yourself with **View → Toggle Agent Panel** (`⌘J` / `Ctrl+J`). Claude Code
+starts in the folder.
 
 ## 1. Draft
 
@@ -82,7 +88,9 @@ in the panel: answer there.
 ## 5. Try it, and revise the spec
 
 Ask for what you want in the panel, such as "run the game". The agent does
-it, then goes back to waiting for your notes.
+it, then goes back to waiting for your notes. To run a command yourself,
+type it after `!` in the panel, such as `! npm start`: Claude Code runs
+it in the folder and shows its output.
 
 What you'd change goes on the spec, as a note on the passage it's about:
 "the pieces fall too slowly" on the passage that sets the speed. Send it.
