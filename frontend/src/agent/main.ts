@@ -33,7 +33,8 @@ function applyTheme(terminal: Terminal | null): void {
 
 interface Header {
   root: HTMLElement;
-  title: HTMLElement;
+  /** What runs, and in which folder: a menu of the folders up to the workspace when `narrowed`. */
+  setInfo(name: string, folder: string, narrowed: boolean): void;
   /** Show the review loop's state, or the button to start it. */
   setLoop(state: LoopState, command: string | null): void;
   /** Where the panel shows: the move button offers the other side. */
@@ -88,6 +89,7 @@ function strokeIcon(...paths: string[]): SVGSVGElement {
 const COPY_ICON = ["M4.5 4.5V2.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-2", "M2.5 5.5h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"];
 const COPIED_ICON = ["M2.5 7.5l3 3 6-7"];
 const RESTART_ICON = ["M11.5 7a4.5 4.5 0 1 1-1.3-3.2", "M11 1.5v2.8H8.2"];
+const MENU_ICON = ["M4 5.5 7 8.5l3-3"];
 /** Hides toward the window's edge it's docked at. */
 const HIDE_ICON: Record<PanelPosition, string[]> = { bottom: ["M3.5 5.5 7 9l3.5-3.5"], right: ["M5.5 3.5 9 7l-3.5 3.5"] };
 
@@ -96,7 +98,20 @@ function header(api: AgentApi, terminal: Terminal): Header {
   root.className = "bar";
   const title = document.createElement("span");
   title.className = "title";
-  title.textContent = "Agent";
+  const name = document.createElement("span");
+  name.className = "name";
+  name.textContent = "Agent";
+  // The session's folder. In a folder of the workspace (Open Agent Here) it's
+  // a menu, to start the session in the workspace again: notes from
+  // documents outside the folder don't reach it
+  const folder = document.createElement("button");
+  folder.className = "folder";
+  folder.hidden = true;
+  folder.addEventListener("click", () => {
+    const box = folder.getBoundingClientRect();
+    api.folderMenu(box.left, box.bottom);
+  });
+  title.append(name, folder);
   // The review loop: Claude waits for the notes sent from Folio. One button,
   // as the header has little room on the right: its dot says waiting or
   // working, and it ends the loop as End Review Loop does (the panel has the
@@ -159,7 +174,7 @@ function header(api: AgentApi, terminal: Terminal): Header {
   // left edge: see sash)
   root.addEventListener("pointerdown", (event) => {
     if (document.documentElement.dataset["position"] === "right") return;
-    if (event.target !== root && event.target !== title) return;
+    if (event.target !== root && event.target !== title && event.target !== name) return;
     drag(root, event, (_width, height) => api.setHeight(height));
   });
 
@@ -184,7 +199,17 @@ function header(api: AgentApi, terminal: Terminal): Header {
     move.title = move.disabled ? "Widen the window to put the panel on the right" : label;
   };
   setPlace("bottom", true);
-  return { root, title, setLoop, setPlace };
+  const setInfo = (agent: string, where: string, narrowed: boolean) => {
+    name.textContent = narrowed ? `${agent} · ` : `${agent} · ${where}`;
+    folder.hidden = !narrowed;
+    const label = document.createElement("span");
+    label.className = "folderName";
+    label.textContent = where;
+    folder.replaceChildren(label, strokeIcon(...MENU_ICON));
+    folder.setAttribute("aria-label", `Agent Folder: ${where}`);
+    folder.title = `${agent} works in ${where}, and takes notes only from its documents there. Click to start it in the workspace or another folder.`;
+  };
+  return { root, setInfo, setLoop, setPlace };
 }
 
 interface SetupStrip {
@@ -366,8 +391,8 @@ function start(api: AgentApi): void {
   });
   let loopCommand: string | null = null;
   let loopState: LoopState = "off";
-  api.onInfo(({ title, folder, reviewLoop }) => {
-    bar.title.textContent = `${title} · ${folder}`;
+  api.onInfo(({ title, folder, narrowed, reviewLoop }) => {
+    bar.setInfo(title, folder, narrowed);
     loopCommand = reviewLoop;
     bar.setLoop(loopState, loopCommand);
   });

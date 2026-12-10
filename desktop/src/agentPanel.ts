@@ -25,8 +25,10 @@
  * The page can show and hide the panel and pick a folder in the workspace to
  * start in; it can't type into the session or read it.
  *
- * The session starts in the workspace, or in a folder of it (the folder's
- * context menu, or the focused folder when the status bar's button opens it).
+ * The session starts in the workspace. A folder's Open Agent Here starts it
+ * in that folder instead; the folder in the panel's header is then a menu
+ * of the folders up to the workspace, to start it in one of them. Focusing
+ * a folder only filters the documents: it doesn't move the agent.
  */
 
 import { clipboard, ipcMain, WebContentsView } from "electron";
@@ -120,12 +122,13 @@ export function setupDone(setup: AgentSetup): boolean {
 }
 
 /** What would end the session, for the question asked before it does (confirmEnd). */
-export type SessionEnd = "restart" | "move" | "workspace" | "close" | "quit" | "update";
+export type SessionEnd = "restart" | "move" | "widen" | "workspace" | "close" | "quit" | "update";
 
 // What each does, to start the question's detail, and its button
 const SESSION_ENDS: Record<SessionEnd, [doing: string, button: string]> = {
   restart: ["Restarting", "Restart Session"],
   move: ["Starting the agent in another folder", "Open Agent Here"],
+  widen: ["Starting the agent in the workspace", "Open Agent in Workspace"],
   workspace: ["Opening another folder", "Open Folder"],
   close: ["Closing the window", "Close Window"],
   quit: ["Quitting Folio", "Quit"],
@@ -143,6 +146,14 @@ const SETUP_COPIES = {
 
 export function isSetupCopy(value: unknown): value is SetupCopy {
   return typeof value === "string" && Object.hasOwn(SETUP_COPIES, value);
+}
+
+/** A folder the session can start in, for the header's menu. */
+export interface FolderChoice {
+  /** The workspace's name, or a folder's path in it ("specs/api"). */
+  label: string;
+  /** Where the session is now. */
+  current: boolean;
 }
 
 /** A review loop running now (AgentTracker's sessions). */
@@ -183,6 +194,11 @@ export interface AgentPanelOptions {
   endLoop: (pid: number) => void;
   /** Ask the user a warning's question: true when they press `button`, false for Cancel. */
   ask: (message: string, detail: string, button: string) => Promise<boolean>;
+  /**
+   * Show the header's folder menu at `at` (the window's coordinates): the
+   * index of the folder picked, or null.
+   */
+  chooseFolder: (choices: readonly FolderChoice[], at: { x: number; y: number }) => Promise<number | null>;
   /** Reads Claude Code's files for the setup strip; readClaudeFiles unless a test replaces it. */
   claudeFiles?: (folder: string) => Promise<ClaudeFiles>;
 }
@@ -204,6 +220,8 @@ export class AgentPanel {
   private width = DEFAULT_WIDTH;
   private position: PanelPosition;
   private reserved: PanelLayout = { height: 0, width: 0, gap: 0 };
+  /** Where the view is in the window, for the header's menu. */
+  private bounds = { x: 0, y: 0 };
   /** The place last sent to the page. */
   private place: PanelPlace | null = null;
   private loop: LoopState = "off";
@@ -310,11 +328,49 @@ export class AgentPanel {
   }
 
   /** Open Agent Here: show the panel with a session in `folder`, ending one elsewhere. */
-  async openIn(folder: string): Promise<void> {
-    if (this.pty !== null && this.sessionFolder !== folder && !(await this.confirmEnd("move"))) return;
+  async openIn(folder: string, why: SessionEnd = "move"): Promise<void> {
+    if (this.pty !== null && this.sessionFolder !== folder && !(await this.confirmEnd(why))) return;
     this.requestedFolder = folder;
     this.show(folder);
     if (this.pty !== null && this.sessionFolder !== folder) this.restart();
+  }
+
+  /** Open Agent in Workspace: a session in a folder of it starts again in the workspace. */
+  async openInWorkspace(): Promise<void> {
+    const workspace = this.options.workspace();
+    if (workspace !== null) await this.openIn(workspace, "widen");
+  }
+
+  /**
+   * The folders the session can move to from the header: the workspace and
+   * each folder down to the session's, which is current. Empty when the
+   * session is in the workspace, or outside it.
+   */
+  folderChoices(): { folder: string; choice: FolderChoice }[] {
+    const workspace = this.options.workspace();
+    const session = this.sessionFolder ?? this.folder();
+    if (workspace === null || !session.startsWith(workspace + path.sep)) return [];
+    const parts = path.relative(workspace, session).split(path.sep);
+    return [
+      { folder: workspace, choice: { label: `${path.basename(workspace)} (workspace)`, current: false } },
+      ...parts.map((_, i) => ({
+        folder: path.join(workspace, ...parts.slice(0, i + 1)),
+        choice: { label: parts.slice(0, i + 1).join("/"), current: i === parts.length - 1 },
+      })),
+    ];
+  }
+
+  /** The header's folder menu, under the point `at` of the panel's page: start the session in the folder picked. */
+  async folderMenu(at: { x: number; y: number }): Promise<void> {
+    const folders = this.folderChoices();
+    if (folders.length === 0) return;
+    const picked = await this.options.chooseFolder(
+      folders.map((f) => f.choice),
+      { x: Math.round(this.bounds.x + at.x), y: Math.round(this.bounds.y + at.y) },
+    );
+    const target = picked === null ? undefined : folders[picked];
+    if (target === undefined || target.choice.current) return;
+    await this.openIn(target.folder, picked === 0 ? "widen" : "move");
   }
 
   /** A new workspace: a session outside it ends, and starts again in it if the panel is open. */
@@ -557,6 +613,8 @@ export class AgentPanel {
     this.send("agent:info", {
       title: claude ? "Claude Code" : this.options.command,
       folder: path.basename(this.sessionFolder ?? this.folder()),
+      // In a folder of the workspace: the folder is a menu to move it (folderMenu)
+      narrowed: this.folderChoices().length > 0,
       // The command the header offers to copy; none for other agents
       reviewLoop: claude ? REVIEW_LOOP_COMMAND : null,
     });
@@ -609,11 +667,13 @@ export class AgentPanel {
     let reserved: PanelLayout;
     if (position === "right") {
       const panel = this.visible ? Math.min(this.width, width - MIN_DOCUMENTS_WIDTH) : 0;
-      this.view?.setBounds({ x: width - panel, y: 0, width: panel, height: Math.max(0, height - gap) });
+      this.bounds = { x: width - panel, y: 0 };
+      this.view?.setBounds({ ...this.bounds, width: panel, height: Math.max(0, height - gap) });
       reserved = { height: 0, width: panel, gap: this.bottomGap };
     } else {
       const panel = this.visible ? Math.max(0, Math.min(this.height, height - gap - MIN_DOCUMENTS_HEIGHT)) : 0;
-      this.view?.setBounds({ x: 0, y: height - gap - panel, width, height: panel });
+      this.bounds = { x: 0, y: height - gap - panel };
+      this.view?.setBounds({ ...this.bounds, width, height: panel });
       reserved = { height: panel, width: 0, gap: this.bottomGap };
     }
     const was = this.reserved;
@@ -660,6 +720,9 @@ export function registerAgentIpc(find: (sender: WebContents) => AgentPanel | nul
     if (isSetupCopy(what)) panel.copySetup(what);
   });
   on("agent:hide", (panel) => panel.hide());
+  on("agent:folder-menu", (panel, x, y) => {
+    if (typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y)) void panel.folderMenu({ x, y });
+  });
   on("agent:height", (panel, height) => {
     if (isSize(height)) panel.setHeight(height);
   });

@@ -80,8 +80,16 @@ for that session only.
 In the desktop app, Claude Code can run in a panel below or beside your
 documents, so you don't need a separate terminal. Open it with **View → Toggle Agent
 Panel** (`⌘J` / `Ctrl+J`) or the **Claude Code** button at the right end of the status bar. The
-session starts in the workspace, or in the focused folder. To start it in
-another folder, choose **Open Agent Here** in the folder's context menu.
+session starts in the workspace, also when a folder is focused. To start it
+in a folder, choose **Open Agent Here** in the folder's context menu: for
+example, a repository in the workspace with its own `CLAUDE.md`. The agent
+then takes notes only from that folder's documents.
+
+- **Back to the workspace.** While the session is in a folder, the folder's
+  name in the panel's header is a menu: pick the workspace, or a folder
+  between the two, to start the session there. A note editor on a document
+  outside the agent's folder has no **Send**; it says where the agent takes
+  notes from, with **Open Agent in Workspace**.
 
 - **Setup.** Until Folio's plugin is installed, a list of steps shows
   under the panel's header: **Claude Code**, **Folio plugin**, and **No
@@ -98,6 +106,7 @@ another folder, choose **Open Agent Here** in the folder's context menu.
   **Restart** (the circular arrow) ends the session and starts a new one.
   While Claude is working on notes you sent, Folio asks before anything
   ends the session: **Restart**, **Open Agent Here** in another folder,
+  **Open Agent in Workspace**,
   opening another folder, closing the window or quitting. What Claude
   started on the notes would be lost; **Cancel** keeps it working.
   Point at a button to see its name. Drag the panel's top bar to resize it. Folio keeps its size the

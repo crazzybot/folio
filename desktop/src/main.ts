@@ -708,20 +708,17 @@ function registerIpcHandlers(): void {
   });
 
   // The status bar's agent button: show or hide the panel, a new session in
-  // the focused folder (a workspace location). The page can't reach the
-  // session itself (agentPanel.ts)
-  ipcMain.handle("agent-panel:toggle", async (event, location: unknown): Promise<void> => {
+  // the workspace whatever folder is focused (Open Agent Here narrows it).
+  // The page can't reach the session itself (agentPanel.ts)
+  ipcMain.handle("agent-panel:toggle", (event): void => {
     assertTrustedSender(event);
-    if (agentPanel === null) return;
-    if (agentPanel.isVisible) {
-      agentPanel.hide();
-      return;
-    }
-    const folder =
-      settings.workspace !== null && typeof location === "string" && location !== ""
-        ? await folderInWorkspace(settings.workspace, location)
-        : null;
-    agentPanel.show(folder);
+    agentPanel?.toggle();
+  });
+  // A note editor's Open Agent in Workspace: its document is outside the
+  // folder the panel's session works in
+  ipcMain.handle("agent-panel:open-workspace", async (event): Promise<void> => {
+    assertTrustedSender(event);
+    await agentPanel?.openInWorkspace();
   });
   ipcMain.handle("agent-panel:visible", (event): boolean => {
     assertTrustedSender(event);
@@ -827,7 +824,8 @@ function pointOf(at: unknown): { x: number; y: number } | undefined {
 
 function popupChoice<T>(
   win: BrowserWindow,
-  items: readonly ({ label: string; choice: T; enabled?: boolean } | MenuItemConstructorOptions | null)[],
+  // `checked`: one of a set of radio items, as the agent panel's folders
+  items: readonly ({ label: string; choice: T; enabled?: boolean; checked?: boolean } | MenuItemConstructorOptions | null)[],
   at?: { x: number; y: number },
 ): Promise<T | null> {
   return new Promise((resolve) => {
@@ -838,7 +836,12 @@ function popupChoice<T>(
           : // An item that acts on its own (a submenu) rather than resolving a choice
             !("choice" in item)
             ? item
-            : { label: item.label, enabled: item.enabled ?? true, click: () => resolve(item.choice) },
+            : {
+                label: item.label,
+                enabled: item.enabled ?? true,
+                ...(item.checked === undefined ? {} : { type: "radio" as const, checked: item.checked }),
+                click: () => resolve(item.choice),
+              },
       ),
     ).popup({
       window: win,
@@ -1900,6 +1903,7 @@ function createAgentPanel(win: BrowserWindow): AgentPanel {
     backgroundColor: windowBackgroundColor,
     loops: () => agents.current(),
     endLoop: (pid) => void agents.endLoop(pid),
+    chooseFolder: (choices, at) => popupChoice(win, choices.map((c, i) => ({ label: c.label, choice: i, checked: c.current })), at),
     ask: async (message, detail, button) => {
       const { response } = await dialog.showMessageBox(win, {
         type: "warning",

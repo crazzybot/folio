@@ -14,6 +14,8 @@ export interface AgentApi {
   /** Put the setup strip's text on the clipboard: the plugin's commands, or the permission rule. */
   copySetup(what: "marketplace" | "install" | "rule"): void;
   hide(): void;
+  /** Show the header's folder menu at the page's point (x, y): the session can start in another folder. */
+  folderMenu(x: number, y: number): void;
   /** The panel's new height while its top edge is dragged. */
   setHeight(height: number): void;
   /** The panel's new width while its left edge is dragged (on the right). */
@@ -23,8 +25,12 @@ export interface AgentApi {
   onData(callback: (data: string) => void): () => void;
   /** The session ended; `missing` when the shell didn't find the agent's program (not installed). */
   onExit(callback: (exit: AgentExit) => void): () => void;
-  /** What runs where, for the panel's header; `reviewLoop` is the command that starts it (Claude Code), else null. */
-  onInfo(callback: (info: { title: string; folder: string; reviewLoop: string | null }) => void): () => void;
+  /**
+   * What runs where, for the panel's header; `narrowed` when the session is
+   * in a folder of the workspace (the folder is a menu); `reviewLoop` is the
+   * command that starts it (Claude Code), else null.
+   */
+  onInfo(callback: (info: { title: string; folder: string; narrowed: boolean; reviewLoop: string | null }) => void): () => void;
   /** The session's review loop: off, waiting for notes, or working on them. */
   onLoop(callback: (state: LoopState) => void): () => void;
   /** What's left to set up for a review loop in Claude Code (agentPanel.ts); never sent for other agents. */

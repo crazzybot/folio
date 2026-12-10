@@ -59,6 +59,7 @@ import MermaidDiagram from "./MermaidDiagram";
 import DiagramViewer from "./DiagramViewer";
 import ExpandButton from "./ExpandButton";
 import type { Located } from "../marksView";
+import type { ElsewhereHint } from "./AgentElsewhere";
 import styles from "./MarkdownViewer.module.css";
 // After the module CSS: document styles override the base rules by order
 import "../documentStyles.css";
@@ -182,6 +183,8 @@ export interface MarkHandlers {
   rounds?: readonly Round[] | undefined;
   /** The agents in a review loop on the document, by name ("Claude Code"); null when none is. */
   sendTo?: string | null;
+  /** Agents in a loop on other folders only: the note editors say so. */
+  elsewhere?: ElsewhereHint | null;
   /** Save a highlight's note (undefined: unchanged) and send it to `sendTo` on its own. */
   saveAndSend?: (id: string, note: string | null | undefined) => void;
   /** Save the user's reply to a highlight's note (replyId null: a new one) and send the note to `sendTo` on its own. */
@@ -1604,6 +1607,7 @@ export default function MarkdownViewer({
                 onSetLoop={markHandlers.setLoop}
                 rounds={markHandlers.rounds}
                 sendTo={markHandlers.sendTo ?? null}
+                elsewhere={markHandlers.elsewhere ?? null}
                 onSaveAndSend={markHandlers.saveAndSend}
                 onReplyAndSend={markHandlers.replyAndSend}
                 onReply={markHandlers.reply}

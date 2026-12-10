@@ -56,11 +56,21 @@ body {
 }
 
 .title {
+  display: flex;
+  align-items: center;
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* In a narrow header (the panel on the right, with the loop's command) the
+   agent's name gives way before the folder, whose menu stays in reach */
+.title .name {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bar button {
@@ -134,6 +144,30 @@ body {
 .bar button:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+/* The session's folder in the title: a menu when it's a folder of the workspace */
+.bar .folder {
+  display: inline-flex;
+  align-items: center;
+  /* Its full name unless it's long: then it shortens too */
+  flex: none;
+  max-width: 75%;
+  gap: 2px;
+  margin-left: calc(-1 * var(--space-1));
+  padding: 2px var(--space-1);
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+
+.folderName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bar .folder svg {
+  flex: none;
 }
 
 /* Copy, Restart, the move button and Hide: icons, with their names in tooltips */
