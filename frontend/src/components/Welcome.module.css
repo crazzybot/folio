@@ -69,3 +69,7 @@
 .description {
   font-size: var(--text-sm);
 }
+
+.link {
+  color: var(--color-link);
+}

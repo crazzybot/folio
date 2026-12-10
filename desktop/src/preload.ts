@@ -59,6 +59,7 @@ contextBridge.exposeInMainWorld("markdownApi", {
     set: (patch: Record<string, unknown>) => ipcRenderer.invoke("settings:set", patch),
     chooseWorkspace: () => ipcRenderer.invoke("settings:choose-workspace"),
     newProject: () => ipcRenderer.invoke("settings:new-project"),
+    openSample: () => ipcRenderer.invoke("settings:open-sample"),
     openFile: () => ipcRenderer.invoke("settings:open-file"),
     editCustomCss: () => ipcRenderer.invoke("settings:edit-custom-css"),
     /** Subscribe to settings changes from any source; returns an unsubscribe function. */

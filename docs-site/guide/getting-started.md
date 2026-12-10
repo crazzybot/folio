@@ -49,6 +49,13 @@ in the documents, so the next session knows what you decided.
 
 <!-- TODO: screenshot of a freshly opened workspace, with the parts labelled -->
 
+To see a review in progress first, click **Try It on a Sample…** on the
+welcome page (or **Help → Try It on a Sample…**) and choose where the
+sample goes, `~/Documents` by default. Folio copies a small project there,
+with notes a coding agent answered and questions it left for you, and
+opens it. It's your copy: try notes, replies and **Send** on it, or open
+it with Claude Code.
+
 To work with an agent, open the agent panel with **View → Toggle Agent
 Panel** (`⌘J` / `Ctrl+J`): Claude Code starts in the folder. The panel
 lists the steps to install Folio's plugin, with a **Copy** button for each

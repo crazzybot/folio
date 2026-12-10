@@ -67,7 +67,7 @@ import { openLinkedFile } from "./files";
 import { branchesOf, GitTracker, lastCommit } from "./git";
 import type { GitState, LastCommit, Repository } from "./git";
 import { chooseBase, chosenBase } from "./gitBases";
-import { classifyPath, folderInWorkspace, locationInWorkspace, pathsFromArgv } from "./openPaths";
+import { classifyPath, folderInWorkspace, freeName, locationInWorkspace, pathsFromArgv } from "./openPaths";
 import { messageAbout } from "../../packages/core/src/agents";
 import { filesOnOtherBranches } from "../../packages/core/src/git";
 import { defaultDataDir, listMarks, MarkError, MarksStore, newRoundId, realPath } from "../../packages/core/src/marks";
@@ -75,6 +75,8 @@ import type { Bookmark, DocumentMarks, DocumentNote, Highlight, MissingMarks } f
 import { hashFile, ReadsStore } from "../../packages/core/src/reads";
 import type { DocumentRead } from "../../packages/core/src/reads";
 import type { MessageAbout } from "../../packages/core/src/reviewNotes";
+import { installSample } from "../../packages/core/src/sample";
+import type { SampleSource } from "../../packages/core/src/sample";
 import { findDocument, scanAttachments, scanWorkspace, stableId } from "../../packages/core/src/scanner";
 import { searchWorkspace } from "./search";
 import type { SearchResult } from "./search";
@@ -578,6 +580,7 @@ function registerIpcHandlers(): void {
   for (const [channel, action] of [
     ["settings:choose-workspace", chooseWorkspace],
     ["settings:new-project", chooseNewProject],
+    ["settings:open-sample", chooseSample],
     ["settings:open-file", openSettingsFile],
     ["settings:edit-custom-css", editCustomCss],
   ] as const) {
@@ -1197,7 +1200,7 @@ async function chooseNewProject(win: BrowserWindow): Promise<void> {
     message: "Name the new project and choose where its folder goes",
     nameFieldLabel: "Project name:",
     buttonLabel: "Create",
-    defaultPath: path.join(parent, "new-project"),
+    defaultPath: freeName(parent, "new-project"),
     properties: ["createDirectory", "showOverwriteConfirmation"],
   });
   const folder = result.filePath;
@@ -1218,6 +1221,53 @@ async function chooseNewProject(win: BrowserWindow): Promise<void> {
   }
   await openWorkspace(win, folder);
   if (settings.workspace === folder && agentPanel !== null && !agentPanel.isVisible) agentPanel.show(null);
+}
+
+/**
+ * The sample project's files and the demo's bundle with its seed marks:
+ * packaged under the app's resources (electron-builder's extraResources),
+ * and in the repository during development (`npm run demo:bundle` makes
+ * the bundle).
+ */
+function sampleSource(): SampleSource {
+  const root = app.isPackaged ? path.join(process.resourcesPath, "sample") : path.join(app.getAppPath(), "..", "demo");
+  return app.isPackaged
+    ? { files: path.join(root, "relay"), bundle: path.join(root, "bundle.json"), readme: path.join(root, "README.md") }
+    : { files: path.join(root, "relay"), bundle: path.join(root, "build", "bundle.json"), readme: path.join(root, "sample", "README.md") };
+}
+
+/**
+ * The welcome page's Try It on a Sample… and Help → Try It on a Sample…:
+ * choose where the sample goes (first-run.md §2), then Folio copies it into
+ * a new folder there, with the notes a coding agent left on it, and opens
+ * it. As with New Project…, the folder must not exist yet.
+ */
+async function chooseSample(win: BrowserWindow): Promise<void> {
+  const result = await dialog.showSaveDialog(win, {
+    title: "Try It on a Sample",
+    message: "Choose where the sample project goes",
+    nameFieldLabel: "Folder name:",
+    buttonLabel: "Create",
+    defaultPath: freeName(app.getPath("documents"), "Folio Sample"),
+    properties: ["createDirectory", "showOverwriteConfirmation"],
+  });
+  const folder = result.filePath;
+  if (result.canceled || folder === undefined || folder === "") return;
+  try {
+    await installSample(sampleSource(), folder, marks, reads);
+  } catch (error) {
+    // EEXIST comes only from making the folder: it's made before anything is copied
+    const exists = (error as NodeJS.ErrnoException).code === "EEXIST";
+    await dialog.showMessageBox(win, {
+      type: "warning",
+      message: exists ? `“${path.basename(folder)}” already exists` : "Couldn't create the sample project",
+      detail: exists
+        ? "Choose another name, or open the folder with File → Open Folder…."
+        : `${folder}\n\n${error instanceof Error ? error.message : String(error)}`,
+    });
+    return;
+  }
+  await openWorkspace(win, folder);
 }
 
 function clearRecent(): void {
@@ -1751,6 +1801,7 @@ function buildMenu(): Menu {
               { type: "separator" },
             ] satisfies MenuItemConstructorOptions[]),
         { label: "Folio Documentation", click: () => openExternal(DOCS_URL) },
+        { label: "Try It on a Sample…", click: withWindow(chooseSample) },
         { type: "separator" },
         { label: "Third-Party Licenses", click: showThirdPartyLicenses },
       ],

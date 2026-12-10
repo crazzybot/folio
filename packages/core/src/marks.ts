@@ -683,6 +683,25 @@ export class MarksStore {
     return found;
   }
 
+  /**
+   * Give `file` the marks in `value` (a record's bookmarks, highlights and
+   * rounds), replacing any it had: the sample project's seed marks
+   * (sample.ts), written once into a folder Folio has just made. They ship
+   * with the app and were checked when it was built (demo-bundle.mjs), so
+   * only their shape is checked here.
+   */
+  seed(file: string, value: unknown): Promise<void> {
+    if (!isRecord(value) || (value.rounds !== undefined && !Array.isArray(value.rounds))) {
+      throw new MarkError(400, "Seed marks need highlights, and bookmarks and rounds as lists");
+    }
+    const { bookmarks = [], highlights, rounds } = value;
+    const id = recordId(file);
+    return this.serially(async () => {
+      const record = { ...emptyRecord(), bookmarks, highlights, ...(rounds === undefined ? {} : { rounds }) };
+      await this.write(id, await refreshed(record, file));
+    });
+  }
+
   addHighlight(file: string, body: unknown): Promise<Highlight> {
     const highlight = newHighlight(body);
     const id = recordId(file);

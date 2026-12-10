@@ -27,6 +27,12 @@ holds two sample documents (`welcome.md` and `samples/code-demo.md`).
 `npm run dev:demo` in `frontend/`. It's the quickest way to work on the
 frontend in a browser.
 
+**The sample project** (**Try It on a Sample…**) is the demo's:
+`demo/relay`, with its own README (`demo/sample/README.md`), and the
+bundle's seed marks. `npm run build` and `npm run dev` in `desktop/` make
+the bundle, and packaging ships all three as `sample/` in the app's
+resources. Edit the demo, and the sample changes with it.
+
 **Another agent in the agent panel:** `FOLIO_AGENT_COMMAND` replaces the
 panel's `claude` command, for trying out other agents or flags
 (`FOLIO_AGENT_COMMAND="claude --continue" npm start`). A command that isn't

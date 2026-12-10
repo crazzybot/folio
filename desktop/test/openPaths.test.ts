@@ -1,6 +1,6 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { classifyPath, folderInWorkspace, locationInWorkspace, pathsFromArgv } from "../src/openPaths";
+import { classifyPath, folderInWorkspace, freeName, locationInWorkspace, pathsFromArgv } from "../src/openPaths";
 import { WORKSPACE } from "./fixtures";
 
 describe("pathsFromArgv", () => {
@@ -47,5 +47,12 @@ describe("folderInWorkspace", () => {
     ["a symlink out", "docs/outside-link.md"],
   ])("is null for %s", async (_name, location) => {
     expect(await folderInWorkspace(WORKSPACE, location)).toBeNull();
+  });
+});
+
+describe("freeName", () => {
+  it("suggests the name, or the first numbered one that's free", () => {
+    expect(freeName(WORKSPACE, "new-project")).toBe(path.join(WORKSPACE, "new-project"));
+    expect(freeName(WORKSPACE, "docs")).toBe(path.join(WORKSPACE, "docs 2"));
   });
 });

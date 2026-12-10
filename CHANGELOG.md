@@ -34,7 +34,14 @@ turns them into the next release's section.
   dialog, with **Open a Folder…** and **Start a New Project…**. **File →
   New Project…** asks for the project's name and where it goes, makes its
   empty folder and opens it with the agent panel and **Start with Claude
-  Code**.
+  Code**. **New to Folio? Read Getting started** opens the user guide.
+- **Try It on a Sample…** on the welcome page, and **Help → Try It on a
+  Sample…**, copy a small sample project to a folder you choose, with
+  notes a coding agent answered and questions it left for you, and open
+  it.
+- Empty places say how to start: the **Marks** list and the disabled
+  marks button say to select text to leave a note, and the **Claude Code**
+  button says what the agent panel is for.
 
 ## [0.17.0] — 2026-12-08
 
