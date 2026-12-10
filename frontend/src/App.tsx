@@ -15,6 +15,7 @@ import DocumentNoteEditor from "./components/DocumentNoteEditor";
 import type { NoteEditorAnchor } from "./components/DocumentNoteEditor";
 import DocumentNoteIcon from "./components/DocumentNoteIcon";
 import MarkdownViewer from "./components/MarkdownViewer";
+import EmptyWorkspace from "./components/EmptyWorkspace";
 import type { MarkHandlers, SearchFocus } from "./components/MarkdownViewer";
 import type { MarkFocus } from "./components/MarksLayer";
 import MarksPanel from "./components/MarksPanel";
@@ -1246,6 +1247,11 @@ function AppInner(): React.ReactElement {
   const [agentPanelShown, setAgentPanelShown] = useState(false);
   const footerRef = useRef<HTMLElement>(null);
   const toggleAgentPanel = useCallback(() => void window.markdownApi?.agentPanel.toggle(focus), [focus]);
+  // The empty workspace's Start with Claude Code: shows the panel, never hides it
+  const showAgentPanel = useCallback(async () => {
+    const api = window.markdownApi?.agentPanel;
+    if (api !== undefined && !(await api.isVisible())) await api.toggle(null);
+  }, []);
   useEffect(() => {
     const api = window.markdownApi?.agentPanel;
     if (api === undefined) return;
@@ -1767,6 +1773,11 @@ function AppInner(): React.ReactElement {
             smartValues={smartValues}
             toolbar={documentToolbar}
             barRef={barRef}
+            emptyState={
+              !listLoading && listError === null && documents.length === 0 ? (
+                <EmptyWorkspace onShowAgent={window.markdownApi !== undefined ? showAgentPanel : undefined} />
+              ) : undefined
+            }
             content={contentValue}
             contentId={contentId}
             loading={contentLoading}

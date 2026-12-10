@@ -1,0 +1,56 @@
+/* A workspace with no documents: centred in the document area, like the
+   viewer's other states */
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-8);
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: var(--text-ui);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-content);
+  font-weight: 600;
+  color: var(--color-text-strong);
+}
+
+.text,
+.hint {
+  margin: 0;
+  max-width: 36em;
+}
+
+.hint {
+  font-size: var(--text-sm);
+}
+
+.hint code {
+  font-family: var(--font-mono);
+  color: var(--color-inline-code-text);
+  background: var(--color-inline-code-bg);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.start {
+  margin-top: var(--space-2);
+  padding: 4px 12px;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.start:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

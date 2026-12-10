@@ -116,6 +116,9 @@ another folder, choose **Open Agent Here** in the folder's context menu.
   something else, type it in the panel: the wait goes on meanwhile. The command needs
   Folio's plugin (above). On Windows, the header needs version 0.4.2 or
   later of Folio's MCP server.
+- **Run a command.** Type it after `!`, such as `! npm start` or
+  `! git status`: Claude Code runs it in the session's folder and shows
+  its output. The panel has no shell of its own.
 - **Claude Code not found.** If Claude Code isn't installed, or your shell
   can't find `claude`, the panel says so and links to its install guide.
   Press any key to try again once it's installed.

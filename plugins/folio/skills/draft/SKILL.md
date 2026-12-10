@@ -27,6 +27,11 @@ the specs as it goes.
    write your best proposal in the text, so there's a passage to ask
    about. When you revise a spec that's `implemented`, set it back to
    `draft`: what it describes isn't built any more.
+
+   When you start a new project, or the folder has no Markdown yet, write
+   its first document (the `README.md` or the first spec) before anything
+   else, scaffold included: Folio lists a folder only once it holds a
+   document, so until then the user sees nothing happening.
 2. Put every open point on its passage with `folio_add_notes`, one call
    per document:
    - `decision` when it's a choice: 2 to 4 short `options`, the one you

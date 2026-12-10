@@ -68,6 +68,8 @@ interface MarkdownViewerProps {
   toolbar?: React.ReactNode;
   /** The document bar, where the buttons measure the room they leave (`[data-bar-room]`). */
   barRef?: React.RefObject<HTMLDivElement | null>;
+  /** Shown instead of "Select a document" when there's nothing to select: a workspace with no documents. */
+  emptyState?: React.ReactNode;
   content: string | null;
   /** Id of the document `content` belongs to; lags `selectedId` while the next one loads. */
   contentId?: string | null;
@@ -623,6 +625,7 @@ function findAnchorTarget(anchorId: string): HTMLElement | null {
 export default function MarkdownViewer({
   toolbar,
   barRef,
+  emptyState,
   content,
   contentId = null,
   loading: documentLoading,
@@ -1515,7 +1518,8 @@ export default function MarkdownViewer({
             )}
 
             {/* ── Empty / no selection ── */}
-            {!loading && error === null && content === null && (
+            {!loading && error === null && content === null && emptyState}
+            {!loading && error === null && content === null && emptyState === undefined && (
               <div className={styles.centeredState}>
                 <svg
                   className={styles.emptyIcon}
