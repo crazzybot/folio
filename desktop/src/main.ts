@@ -577,6 +577,7 @@ function registerIpcHandlers(): void {
   });
   for (const [channel, action] of [
     ["settings:choose-workspace", chooseWorkspace],
+    ["settings:new-project", chooseNewProject],
     ["settings:open-file", openSettingsFile],
     ["settings:edit-custom-css", editCustomCss],
   ] as const) {
@@ -1182,6 +1183,43 @@ async function chooseWorkspace(win: BrowserWindow): Promise<void> {
   await openWorkspace(win, folder);
 }
 
+/**
+ * File → New Project… and the welcome page's Start a New Project…: name the
+ * project and choose where it goes, then Folio makes the empty folder and
+ * opens it with the agent panel shown (first-run.md §1). It makes a new
+ * folder only, never one that exists, so no document is ever touched; the
+ * folder's empty state then offers Start with Claude Code.
+ */
+async function chooseNewProject(win: BrowserWindow): Promise<void> {
+  const parent = settings.workspace === null ? app.getPath("documents") : path.dirname(settings.workspace);
+  const result = await dialog.showSaveDialog(win, {
+    title: "New Project",
+    message: "Name the new project and choose where its folder goes",
+    nameFieldLabel: "Project name:",
+    buttonLabel: "Create",
+    defaultPath: path.join(parent, "new-project"),
+    properties: ["createDirectory", "showOverwriteConfirmation"],
+  });
+  const folder = result.filePath;
+  if (result.canceled || folder === undefined || folder === "") return;
+  try {
+    // Not recursive: an existing file or folder of that name is an error
+    await fs.mkdir(folder);
+  } catch (error) {
+    const exists = (error as NodeJS.ErrnoException).code === "EEXIST";
+    await dialog.showMessageBox(win, {
+      type: "warning",
+      message: exists ? `“${path.basename(folder)}” already exists` : "Couldn't create the project folder",
+      detail: exists
+        ? "Choose another name, or open the folder with File → Open Folder…."
+        : `${folder}\n\n${error instanceof Error ? error.message : String(error)}`,
+    });
+    return;
+  }
+  await openWorkspace(win, folder);
+  if (settings.workspace === folder && agentPanel !== null && !agentPanel.isVisible) agentPanel.show(null);
+}
+
 function clearRecent(): void {
   recentWorkspaces = clearRecentWorkspaces(settings.workspace);
   Menu.setApplicationMenu(buildMenu());
@@ -1516,6 +1554,7 @@ function buildMenu(): Menu {
     {
       label: "File",
       submenu: [
+        { label: "New Project…", click: withWindow(chooseNewProject) },
         { label: "Open Folder…", accelerator: "CmdOrCtrl+O", click: withWindow(chooseWorkspace) },
         { label: "Open Recent", submenu: recentMenu() },
         ...(isMac ? [] : [settingsItem]),
@@ -1926,12 +1965,12 @@ function createWindow(): BrowserWindow {
     void agentPanelMayEnd(process.platform === "darwin" ? "close" : "quit").then((close) => close && win.close());
   });
 
-  // A file or folder asked for at launch replaces the first-run folder prompt
+  // A file or folder asked for at launch opens; with none and no folder
+  // open, the page shows its welcome (first-run.md §1)
   win.webContents.once("did-finish-load", () => {
     windowReady = true;
     const paths = takePendingPaths();
     if (paths.length > 0) requestOpen(paths);
-    else if (settings.workspace === null) void chooseWorkspace(win);
   });
 
   win.on("closed", () => {

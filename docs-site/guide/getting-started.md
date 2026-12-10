@@ -37,9 +37,13 @@ in the documents, so the next session knows what you decided.
 
 ### 1. Open a folder
 
-1. Choose **File → Open Folder…** (`⌘O` / `Ctrl+O`).
+1. Choose **File → Open Folder…** (`⌘O` / `Ctrl+O`). The first time
+   Folio opens, click **Open a Folder…** on the **Welcome to Folio** page.
 2. Pick the folder that holds your documents: a project's `docs/` folder,
-   or the whole repository. For a new project, an empty folder is fine.
+   or the whole repository. For a new project, choose **File → New
+   Project…** (or **Start a New Project…** on the welcome page), type its
+   name and choose where it goes, then click **Create**. Folio makes the
+   empty folder, opens it and shows the agent panel.
 3. Folio lists every Markdown file in it, sub-folders included, and opens
    its `README.md` if it has one (else the first document in the list).
 
