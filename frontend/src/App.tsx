@@ -738,6 +738,12 @@ function AppInner(): React.ReactElement {
   // Opened from the branch menu's This Round…, for that repository
   const [roundLocation, setRoundLocation] = useState<string | null>(null);
   useEffect(() => window.markdownApi?.git.onShowRound(setRoundLocation), []);
+  // And from the header's task menu once every task is done: the open document's repository
+  const documentRepoLocation = shownLocation === null ? null : (repositoryOf(git, shownLocation)?.location ?? null);
+  const showDocumentRound = useMemo(
+    () => (documentRepoLocation === null ? undefined : () => setRoundLocation(documentRepoLocation)),
+    [documentRepoLocation],
+  );
   const round = useRound(roundLocation, git);
   const roundRepo = roundLocation === null ? undefined : git?.repositories.find((repo) => repo.location === roundLocation);
   const roundAgent = roundLocation === null ? null : committer(agents, roundLocation);
@@ -1838,6 +1844,7 @@ function AppInner(): React.ReactElement {
             restorePosition={restorePosition}
             rememberPositionRef={rememberPosition}
             onLeave={handleLeave}
+            onShowRound={showDocumentRound}
             onAnchorClick={handleAnchorClick}
             documents={documents}
             attachments={attachments}

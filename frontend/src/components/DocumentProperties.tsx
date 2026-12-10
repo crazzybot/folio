@@ -37,6 +37,8 @@ interface DocumentPropertiesProps {
   listTasks?: (() => TaskItem[]) | undefined;
   /** Scroll to a task chosen in that menu. */
   onOpenTask?: ((index: number) => void) | undefined;
+  /** This Round… in the task menu, once every task is done (round-summary.md). */
+  onShowRound?: (() => void) | undefined;
   className?: string | undefined;
 }
 
@@ -58,6 +60,7 @@ export default function DocumentProperties({
   frontMatter,
   listTasks,
   onOpenTask,
+  onShowRound,
   className,
 }: DocumentPropertiesProps): React.ReactElement | null {
   const panelId = useId();
@@ -129,7 +132,7 @@ export default function DocumentProperties({
           )}
         </span>
       )}
-      {meta.tasks !== undefined && <TaskProgress tasks={meta.tasks} listTasks={listTasks} onOpenTask={onOpenTask} className={styles.tasks} />}
+      {meta.tasks !== undefined && <TaskProgress tasks={meta.tasks} listTasks={listTasks} onOpenTask={onOpenTask} onShowRound={onShowRound} className={styles.tasks} />}
       {described.map((part) => (
         <span key={part} className={styles.detail}>
           {part}

@@ -60,12 +60,15 @@ function TaskBox({ done }: { done: boolean }): React.ReactElement {
  * tasks to list, it's a menu button: the menu lists them, ticked or not,
  * under their headings, and choosing one goes to it. Focus starts on the
  * first open task, the one an agent working down the plan is on. With
- * every task done, the count is in the done colour.
+ * every task done, the count is in the done colour, and the menu ends
+ * with This Round…: the moment the round is likely finished
+ * (round-summary.md).
  */
 export default function TaskProgress({
   tasks,
   listTasks,
   onOpenTask,
+  onShowRound,
   className,
 }: {
   tasks: TaskCount;
@@ -73,6 +76,8 @@ export default function TaskProgress({
   listTasks?: (() => TaskItem[]) | undefined;
   /** Scroll to the task at this index (TaskItem.index). */
   onOpenTask?: ((index: number) => void) | undefined;
+  /** Open the summary of what isn't committed yet; offered once every task is done. */
+  onShowRound?: (() => void) | undefined;
   className?: string | undefined;
 }): React.ReactElement {
   const complete = tasks.done >= tasks.total;
@@ -156,6 +161,23 @@ export default function TaskProgress({
               <span className={styles.taskText}>{task.text || "(empty task)"}</span>
             </button>,
           ])}
+          {complete && onShowRound !== undefined && (
+            <>
+              <div className={menuStyles.separator} role="separator" />
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className={menuStyles.item}
+                onClick={() => {
+                  close(false);
+                  onShowRound();
+                }}
+              >
+                This Round…
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

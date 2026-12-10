@@ -1,6 +1,6 @@
 # This round: what's in it, and committing it
 
-Status: in-progress: phase 1 of 2.
+Status: implemented.
 
 After `/folio:implement` ticks the last task, the user wants to know
 whether the round is finished and what's in it before it's committed.
@@ -66,6 +66,10 @@ runs only git commands that read. The agent makes the commit.
 - `desktop/src/round.ts`: reads the round of a repository (`git diff
   --numstat HEAD`, `git ls-files --others`, `git show HEAD:<file>` for the
   tasks at the last commit), read-only like the rest of `git.ts`.
+- `frontend/src/components/TaskProgress.tsx`: **This Round…** at the end
+  of the task menu once every task is done, for the open document's
+  repository (`onShowRound`, from `App.tsx` through `MarkdownViewer`
+  and `DocumentHeader`).
 - IPC: `git:round` (a repository's location), and `round:show`, sent to
   the page by the branch menu's **This Round…**. `git:open-in-editor`
   opens the repository's folder.

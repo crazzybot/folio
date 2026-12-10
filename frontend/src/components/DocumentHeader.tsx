@@ -44,6 +44,8 @@ interface DocumentHeaderProps {
   listTasks?: (() => TaskItem[]) | undefined;
   /** Scroll to a task chosen in that menu. */
   onOpenTask?: ((index: number) => void) | undefined;
+  /** This Round… in the task menu, once every task is done (round-summary.md). */
+  onShowRound?: (() => void) | undefined;
 }
 
 /** A resolved note is done with: the header doesn't show it (DocumentProperties). */
@@ -119,6 +121,7 @@ export default function DocumentHeader({
   summarySlot,
   listTasks,
   onOpenTask,
+  onShowRound,
 }: DocumentHeaderProps): React.ReactElement {
   // One choice for the header and the details under the document bar
   const frontMatterPrefs = useFrontMatterPrefs();
@@ -207,6 +210,7 @@ export default function DocumentHeader({
                 onEditNote={onEditNote}
                 frontMatter={frontMatterProps}
                 listTasks={listTasks}
+                onShowRound={onShowRound}
                 onOpenTask={onOpenTask}
               />
             )}
@@ -239,7 +243,7 @@ export default function DocumentHeader({
                     {statusNew(status, openNote) && <span className={styles.new}>New</span>}
                   </button>
                 )}
-                {doc?.meta?.tasks !== undefined && <TaskProgress tasks={doc.meta.tasks} listTasks={listTasks} onOpenTask={onOpenTask} />}
+                {doc?.meta?.tasks !== undefined && <TaskProgress tasks={doc.meta.tasks} listTasks={listTasks} onOpenTask={onOpenTask} onShowRound={onShowRound} />}
                 {openNote !== undefined && (
                   <button
                     type="button"
@@ -291,6 +295,13 @@ export default function DocumentHeader({
                       onEditNote={onEditNote}
                       frontMatter={frontMatterProps}
                       listTasks={listTasks}
+                      onShowRound={
+                        onShowRound &&
+                        (() => {
+                          setOpen(false);
+                          onShowRound();
+                        })
+                      }
                       onOpenTask={(index) => {
                         setOpen(false);
                         onOpenTask?.(index);
@@ -329,6 +340,7 @@ export default function DocumentHeader({
             onEditNote={onEditNote}
             frontMatter={frontMatterProps}
             listTasks={listTasks}
+            onShowRound={onShowRound}
             onOpenTask={onOpenTask}
           />
         )}
