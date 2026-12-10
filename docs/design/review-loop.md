@@ -121,7 +121,8 @@ While a session waits or works, its server keeps
   window on macOS leaves the app running on the same workspace, so loops go
   on. A crash writes nothing; those sessions wait until the user stops them.
 - **Ending the agent panel's session while it works.** Restarting the
-  panel's session, **Open Agent Here** in another folder, opening a
+  panel's session, **Open Agent Here** in another folder (or **Open Agent
+  in Workspace**, [agent-panel-folder.md](agent-panel-folder.md)), opening a
   workspace the session isn't in, closing the window and quitting (or
   **Restart Now** to update) all end the panel's session. While its loop
   is `working` (it has picked notes up and not waited again), each first

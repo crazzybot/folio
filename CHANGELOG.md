@@ -42,6 +42,21 @@ turns them into the next release's section.
 - Empty places say how to start: the **Marks** list and the disabled
   marks button say to select text to leave a note, and the **Claude Code**
   button says what the agent panel is for.
+- While the agent panel's session runs in a folder (**Open Agent Here**),
+  the folder's name in the panel's header is a menu: pick the workspace to
+  start the session there again. A note on a document outside the agent's
+  folder has no **Send**: it now says where the agent takes notes from,
+  with **Open Agent in Workspace**.
+- With the agent panel on the right, the review loop has a row of its own
+  under the panel's header, saying whether Claude is waiting for your
+  notes or working on them.
+
+### Changed
+
+- The **Claude Code** button and **View → Toggle Agent Panel** start the
+  agent in the workspace, also when a folder is focused. Focusing a folder
+  only filters the documents; **Open Agent Here** starts the agent in a
+  folder.
 
 ## [0.17.0] — 2026-12-08
 

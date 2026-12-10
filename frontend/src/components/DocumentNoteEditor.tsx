@@ -7,6 +7,8 @@ import { canReply, newReplies } from "../threads";
 import type { DocumentNote, NoteState } from "../types";
 import { useDragOffset } from "../useDragOffset";
 import { visibleWidth } from "../viewport";
+import AgentElsewhere from "./AgentElsewhere";
+import type { ElsewhereHint } from "./AgentElsewhere";
 import LockIcon from "./LockIcon";
 import NoteStateIcon from "./NoteStateIcon";
 import NoteThread from "./NoteThread";
@@ -39,6 +41,8 @@ interface DocumentNoteEditorProps {
   onSave: (changes: NoteChanges) => void;
   /** The agents in a review loop on the document ("Claude Code"): Send is offered. */
   sendTo?: string | null;
+  /** Agents in a loop on other folders only: said where Send would be. */
+  elsewhere?: ElsewhereHint | null;
   /** Save what changed (null: nothing) and send the note to `sendTo` on its own. */
   onSaveAndSend?: (changes: NoteChanges | null) => void;
   /** Save the user's reply (replyId null: a new one) and send the note to `sendTo` on its own. */
@@ -72,6 +76,7 @@ export default function DocumentNoteEditor({
   workspaceStatuses,
   onSave,
   sendTo = null,
+  elsewhere = null,
   onSaveAndSend,
   onReplyAndSend,
   pickedBy = null,
@@ -354,6 +359,7 @@ export default function DocumentNoteEditor({
           )}
         </div>
       )}
+      {!replying && elsewhere !== null && note?.private !== true && <AgentElsewhere hint={elsewhere} />}
 
       {/* The last row, as a highlight's: where the note is in the review loop, and the lock */}
       <div className={styles.loopRow}>

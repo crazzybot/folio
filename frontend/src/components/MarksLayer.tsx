@@ -16,6 +16,8 @@ import { mostUrgent, passagesOf, samePassages, threadToOpen } from "../passageTh
 import { HIGHLIGHT_COLORS } from "../types";
 import { useDragOffset } from "../useDragOffset";
 import type { Bookmark, BookmarkHeading, Highlight, HighlightColor, NoteState, Round, TextAnchor } from "../types";
+import AgentElsewhere from "./AgentElsewhere";
+import type { ElsewhereHint } from "./AgentElsewhere";
 import LockIcon from "./LockIcon";
 import NoteStateIcon from "./NoteStateIcon";
 import NoteThread from "./NoteThread";
@@ -225,6 +227,8 @@ interface MarksLayerProps {
   rounds?: readonly Round[] | undefined;
   /** The agents in a review loop on the document ("Claude Code"): the note editor offers Send. */
   sendTo?: string | null;
+  /** Agents in a loop on other folders only: the note editor says so where Send would be. */
+  elsewhere?: ElsewhereHint | null;
   /** Save a highlight's note (undefined: unchanged) and send it to `sendTo` on its own. */
   onSaveAndSend?: ((id: string, note: string | null | undefined) => void) | undefined;
   /** Save the user's reply (replyId null: a new one) and send the note to `sendTo` on its own. */
@@ -280,6 +284,7 @@ export default function MarksLayer({
   onSetLoop,
   rounds,
   sendTo = null,
+  elsewhere = null,
   onSaveAndSend,
   onReplyAndSend,
   onReply,
@@ -1719,6 +1724,7 @@ export default function MarksLayer({
                   </button>
                 )}
               </div>
+              {elsewhere !== null && !isPrivate({ note: draft ?? current.note, private: current.private }) && <AgentElsewhere hint={elsewhere} />}
               {/* Kept from the agent while it's written, a new note included: once saved it's never sent */}
               <div className={styles.loopRow}>
                 <span className={styles.loopStatus} />

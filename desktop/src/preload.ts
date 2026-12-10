@@ -223,9 +223,11 @@ contextBridge.exposeInMainWorld("markdownApi", {
     focused = false,
     at: { x: number; y: number } | null = null,
   ) => ipcRenderer.invoke("folder:context-menu", location, hasUnread, repository, agentPids, focused, at),
-  /** The agent panel (agentPanel.ts): only showing and hiding it, never the session. */
+  /** The agent panel (agentPanel.ts): showing and hiding it and where it starts, never the session. */
   agentPanel: {
-    toggle: (focusedFolder: string | null) => ipcRenderer.invoke("agent-panel:toggle", focusedFolder),
+    toggle: () => ipcRenderer.invoke("agent-panel:toggle"),
+    /** Start its session in the workspace, ending one in a folder of it. */
+    openInWorkspace: () => ipcRenderer.invoke("agent-panel:open-workspace"),
     isVisible: () => ipcRenderer.invoke("agent-panel:visible"),
     /** What's left to set up for a review loop in Claude Code (Settings → Coding agents). */
     setup: () => ipcRenderer.invoke("agent-panel:setup"),

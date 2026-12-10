@@ -25,13 +25,15 @@ contextBridge.exposeInMainWorld("agentApi", {
   endLoop: () => ipcRenderer.send("agent:end-loop"),
   copySetup: (what: "marketplace" | "install" | "rule") => ipcRenderer.send("agent:copy-setup", what),
   hide: () => ipcRenderer.send("agent:hide"),
+  folderMenu: (x: number, y: number) => ipcRenderer.send("agent:folder-menu", x, y),
   setHeight: (height: number) => ipcRenderer.send("agent:height", height),
   setWidth: (width: number) => ipcRenderer.send("agent:width", width),
   setPosition: (position: "bottom" | "right") => ipcRenderer.send("agent:position", position),
   onData: (callback: (data: string) => void) => subscribe("agent:data", callback),
   onExit: (callback: (exit: { code: number; missing: { program: string; installUrl: string | null } | null }) => void) =>
     subscribe("agent:exit", callback),
-  onInfo: (callback: (info: { title: string; folder: string; reviewLoop: string | null }) => void) => subscribe("agent:info", callback),
+  onInfo: (callback: (info: { title: string; folder: string; narrowed: boolean; reviewLoop: string | null }) => void) =>
+    subscribe("agent:info", callback),
   onLoop: (callback: (state: "off" | "waiting" | "working") => void) => subscribe("agent:loop", callback),
   onSetup: (callback: (setup: { claude: boolean; plugin: boolean; waitAllowed: boolean; restart: boolean }) => void) =>
     subscribe("agent:setup", callback),

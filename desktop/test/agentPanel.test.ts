@@ -120,6 +120,8 @@ function setup(
     size?: { width: number; height: number };
     /** The user's answer to a question before the session ends. */
     answer?: boolean;
+    /** The folder picked in the header's menu, by index. */
+    pick?: number | null;
   } = {},
 ) {
   let current: string | null = workspace;
@@ -128,6 +130,7 @@ function setup(
   const sizes: { width: number; height: number }[] = [];
   const endedLoops: number[] = [];
   const asked: { message: string; detail: string; button: string }[] = [];
+  const menus: { choices: unknown[]; at: { x: number; y: number } }[] = [];
   const win = fakeWindow(options.windowHeight, options.windowWidth);
   const panel: Panel = new AgentPanel(win as never, {
     url: "app://folio/agent.html",
@@ -148,6 +151,10 @@ function setup(
       asked.push({ message, detail, button });
       return Promise.resolve(options.answer ?? true);
     },
+    chooseFolder: (choices, at) => {
+      menus.push({ choices: [...choices], at });
+      return Promise.resolve(options.pick ?? null);
+    },
   });
   /** The panel's page: what it was sent, and its view's place. */
   const page = () =>
@@ -162,6 +169,7 @@ function setup(
     sizes,
     endedLoops,
     asked,
+    menus,
     page,
     sent,
     setWorkspace: (folder: string | null) => {
@@ -193,7 +201,7 @@ describe("AgentPanel sessions", () => {
     const pty = open(panel);
     expect(pty.cwd).toBe(workspace);
     expect(pty.env["FOLIO_AGENT_SESSION"]).toMatch(/^[0-9a-f-]{36}$/);
-    expect(sent("agent:info")).toEqual([{ title: "Claude Code", folder: "repo", reviewLoop: "/folio:review-loop" }]);
+    expect(sent("agent:info")).toEqual([{ title: "Claude Code", folder: "repo", narrowed: false, reviewLoop: "/folio:review-loop" }]);
   });
 
   it("replays a running session to a reloaded page instead of starting another", () => {
@@ -222,6 +230,48 @@ describe("AgentPanel sessions", () => {
     await panel.openIn(api);
     expect(asked).toEqual([]); // no loop at work
     expect(ptys).toHaveLength(2);
+  });
+
+  it("starts the session in the workspace again with Open Agent in Workspace", async () => {
+    const { panel, sent } = setup();
+    const api = path.join(workspace, "api");
+    await panel.openIn(api);
+    panel.ready(80, 24);
+    expect(sent("agent:info").at(-1)).toMatchObject({ folder: "api", narrowed: true });
+    await panel.openInWorkspace();
+    expect(ptys.at(-2)?.killed).toBe(true);
+    expect(ptys.at(-1)?.cwd).toBe(workspace);
+    expect(sent("agent:info").at(-1)).toMatchObject({ folder: "repo", narrowed: false });
+    await panel.openInWorkspace();
+    expect(ptys).toHaveLength(2);
+  });
+
+  it("offers the folders up to the workspace in the header's menu, and moves to the one picked", async () => {
+    const { panel, menus } = setup({ pick: 1 });
+    expect(panel.folderChoices()).toEqual([]);
+    open(panel);
+    expect(panel.folderChoices()).toEqual([]); // in the workspace: nothing to pick
+    await panel.openIn(path.join(workspace, "specs", "api"));
+    expect(panel.folderChoices().map((f) => f.choice)).toEqual([
+      { label: "repo (workspace)", current: false },
+      { label: "specs", current: false },
+      { label: "specs/api", current: true },
+    ]);
+    await panel.folderMenu({ x: 10, y: 20 });
+    expect(menus[0]?.at).toEqual({ x: 10, y: 900 - 320 + 20 }); // the page's point, in the window
+    expect(ptys.at(-1)?.cwd).toBe(path.join(workspace, "specs"));
+  });
+
+  it("does nothing when the menu closes without a pick, or the current folder is picked", async () => {
+    const closed = setup();
+    await closed.panel.openIn(path.join(workspace, "api"));
+    closed.panel.ready(80, 24);
+    await closed.panel.folderMenu({ x: 0, y: 0 });
+    const current = setup({ pick: 1 });
+    await current.panel.openIn(path.join(workspace, "api"));
+    current.panel.ready(80, 24);
+    await current.panel.folderMenu({ x: 0, y: 0 });
+    expect(ptys.map((p) => p.killed)).toEqual([false, false]);
   });
 
   it("keeps a running session where it is when the panel is shown for another folder", () => {
@@ -388,6 +438,18 @@ describe("AgentPanel ending a session at work", () => {
     await panel.openIn(path.join(workspace, "api"));
     expect(pty.killed).toBe(false);
     expect(asked.map((q) => q.button)).toEqual(["Open Agent Here"]);
+  });
+
+  it("names Open Agent in Workspace when it would end the session", async () => {
+    const narrowed = await working({ answer: true, pick: 0 });
+    // The working session is in the workspace: move it to a folder first, then back
+    await narrowed.panel.openIn(path.join(workspace, "api"));
+    narrowed.panel.ready(80, 24);
+    const inFolder = ptys.at(-1);
+    await narrowed.panel.updateLoop([{ pid: 3, state: "working", panelSession: inFolder?.env["FOLIO_AGENT_SESSION"] }]);
+    await narrowed.panel.folderMenu({ x: 0, y: 0 });
+    expect(narrowed.asked.map((q) => q.button)).toEqual(["Open Agent Here", "Open Agent in Workspace"]);
+    expect(ptys.at(-1)?.cwd).toBe(workspace);
   });
 
   it("asks one question at a time", async () => {

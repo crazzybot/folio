@@ -69,7 +69,7 @@ import { sectionChanges } from "../../packages/core/src/sections";
 import { statusChange } from "../../packages/core/src/metadata";
 import { slugify } from "./slug";
 import { BranchIcon, WorktreeIcon } from "./components/GitIcons";
-import { agentNames, agentsFor, useAgents } from "./agents";
+import { agentNames, agentsElsewhere, agentsFor, useAgents } from "./agents";
 import LivePill from "./components/LivePill";
 import { branchSentence, changesById, folderName, isOnBase, repositoryOf, statusBranchText, useGitState } from "./git";
 import SettingsPanel from "./components/SettingsPanel";
@@ -80,6 +80,7 @@ import { aboutChoices, agentProgress, countsByDoc, defaultSelection, isCounted, 
 import { newReplies, newsByDoc, repliedNotes, repliesParts, repliesSummary } from "./threads";
 import type { AboutChoice, Picked, SendItem, StateFilter } from "./sending";
 import type { Located } from "./marksView";
+import type { ElsewhereHint } from "./components/AgentElsewhere";
 import styles from "./App.module.css";
 import type { BookmarkHeading, DocumentMeta, HighlightColor, ReadVersion, SendMessage, TextAnchor } from "./types";
 import { getItem, setItem } from "./storage";
@@ -702,6 +703,14 @@ function AppInner(): React.ReactElement {
     const live = shownLocation === null ? [] : agentsFor(agents, shownLocation);
     return live.length === 0 ? null : agentNames(live);
   }, [agents, shownLocation]);
+  // Agents in a loop, none on the shown document: its note editors say where
+  // they are instead of offering Send, and offer to start the panel's in the workspace
+  const elsewhere = useMemo((): ElsewhereHint | null => {
+    const away = shownLocation === null ? null : agentsElsewhere(agents, shownLocation);
+    if (away === null) return null;
+    const panel = window.markdownApi?.agentPanel;
+    return { ...away, openInWorkspace: away.inPanel && panel !== undefined ? () => void panel.openInWorkspace() : null };
+  }, [agents, shownLocation]);
   const { send: recordSend } = marks;
   const sendNow = useCallback(
     (docId: string, saved: Promise<void>, target: { highlightId: string } | "document") => {
@@ -774,6 +783,7 @@ function AppInner(): React.ReactElement {
       toggleHeadingBookmark: (heading) => void toggleBookmark(contentId, heading),
       rounds: shownRounds,
       sendTo,
+      elsewhere,
       saveAndSend: (id, note) =>
         sendNow(contentId, note === undefined ? Promise.resolve() : setNote(contentId, id, note), { highlightId: id }),
       replyAndSend: (id, r) =>
@@ -785,7 +795,7 @@ function AppInner(): React.ReactElement {
           { highlightId: id },
         ),
     };
-  }, [contentId, addMark, recolor, setNote, removeMark, setLoop, setSection, takePassage, reply, editReply, deleteReply, markSeen, toggleBookmark, shownRounds, sendTo, sendNow, demoSaved]);
+  }, [contentId, addMark, recolor, setNote, removeMark, setLoop, setSection, takePassage, reply, editReply, deleteReply, markSeen, toggleBookmark, shownRounds, sendTo, elsewhere, sendNow, demoSaved]);
   const shownMarks = contentId === null ? undefined : marks.byDoc.get(contentId);
   const documentBookmarked = shownMarks !== undefined && findBookmark(shownMarks.bookmarks, null) !== undefined;
   // The Marks button: disabled with nothing to list, and the notes waiting on the reader as its count
@@ -1244,14 +1254,15 @@ function AppInner(): React.ReactElement {
   }, [notePlace, setNotePlace]);
 
   // The agent panel (desktop): View → Toggle Agent Panel (⌘J / Ctrl+J) or the
-  // status bar's button. A new session starts in the focused folder
+  // status bar's button. A new session starts in the workspace, whatever
+  // folder is focused: focus filters the list, Open Agent Here moves the agent
   const [agentPanelShown, setAgentPanelShown] = useState(false);
   const footerRef = useRef<HTMLElement>(null);
-  const toggleAgentPanel = useCallback(() => void window.markdownApi?.agentPanel.toggle(focus), [focus]);
+  const toggleAgentPanel = useCallback(() => void window.markdownApi?.agentPanel.toggle(), []);
   // The empty workspace's Start with Claude Code: shows the panel, never hides it
   const showAgentPanel = useCallback(async () => {
     const api = window.markdownApi?.agentPanel;
-    if (api !== undefined && !(await api.isVisible())) await api.toggle(null);
+    if (api !== undefined && !(await api.isVisible())) await api.toggle();
   }, []);
   useEffect(() => {
     const api = window.markdownApi?.agentPanel;
@@ -1374,6 +1385,7 @@ function AppInner(): React.ReactElement {
           workspaceStatuses={workspaceStatuses}
           onSave={(changes) => void marks.saveDocumentNote(contentId, changes)}
           sendTo={sendTo}
+          elsewhere={elsewhere}
           onSaveAndSend={(changes) =>
             sendNow(contentId, changes === null ? Promise.resolve() : marks.saveDocumentNote(contentId, changes), "document")
           }
@@ -2071,7 +2083,7 @@ function AppInner(): React.ReactElement {
             title={
               agentPanelShown
                 ? "Hide the agent panel"
-                : `Open the agent panel${focus !== null ? ` in ${focus}` : ""}: Claude Code, which answers the notes you send`
+                : "Open the agent panel: Claude Code, which answers the notes you send"
             }
           >
             {/* A terminal prompt */}

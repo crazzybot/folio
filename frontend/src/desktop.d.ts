@@ -159,10 +159,12 @@ interface MarkdownDesktopApi {
     /** The user clicked a notification of agents' replies (desktop/src/replyAlerts.ts). */
     onShowReplies(callback: () => void): () => void;
   };
-  /** The agent panel below or beside the page (desktop/src/agentPanel.ts): showing and hiding it only. */
+  /** The agent panel below or beside the page (desktop/src/agentPanel.ts): showing and hiding it, and where it starts. */
   agentPanel: {
-    /** Show or hide it; a new session starts in `focusedFolder` (workspace location), or the workspace. */
-    toggle(focusedFolder: string | null): Promise<void>;
+    /** Show or hide it; a new session starts in the workspace. */
+    toggle(): Promise<void>;
+    /** Show it with its session in the workspace, ending one in a folder of it (asks while it works on notes). */
+    openInWorkspace(): Promise<void>;
     isVisible(): Promise<boolean>;
     /** What's left to set up for a review loop in Claude Code, as the panel's setup strip shows it. */
     setup(): Promise<{ claude: boolean; plugin: boolean; waitAllowed: boolean; restart: boolean }>;

@@ -20,7 +20,7 @@
   /* Its details lie over the find bar (FindBar.module.css, 6) */
   z-index: 7;
   flex-shrink: 0;
-  height: 32px;
+  height: var(--document-bar-height);
   display: flex;
   align-items: center;
   gap: var(--space-1);
