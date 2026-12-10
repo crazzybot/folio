@@ -14,6 +14,7 @@ import type {
   SendDocument,
   SendMessage,
   SentRound,
+  WorkRound,
 } from "./types";
 
 /** The desktop settings the in-app panel shows (desktop/src/main.ts settingsView). */
@@ -149,6 +150,12 @@ interface MarkdownDesktopApi {
     /** The native branch menu of the repository at `location`, at the point (x, y) in the window. */
     showMenu(location: string, x: number, y: number): Promise<void>;
     onChange(callback: (state: GitState | null) => void): () => void;
+    /** What's not committed in the repository at `location` (round-summary.md); null when it's gone. */
+    round(location: string): Promise<WorkRound | null>;
+    /** Open the repository at `location` in the editor, or the file manager without one. */
+    openInEditor(location: string): Promise<void>;
+    /** The branch menu's This Round… for the repository at `location`. */
+    onShowRound(callback: (location: string) => void): () => void;
   };
   /** Agents waiting for review notes on the workspace (desktop/src/agents.ts). */
   agents: {

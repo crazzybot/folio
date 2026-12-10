@@ -71,7 +71,9 @@ import { slugify } from "./slug";
 import { BranchIcon, WorktreeIcon } from "./components/GitIcons";
 import { agentNames, agentsElsewhere, agentsFor, useAgents } from "./agents";
 import LivePill from "./components/LivePill";
-import { branchSentence, changesById, folderName, isOnBase, repositoryOf, statusBranchText, useGitState } from "./git";
+import { branchSentence, changesById, folderName, isOnBase, repositoryOf, statusBranchText, useGitState, useRound } from "./git";
+import { commitRequest, committer, decisionsSince } from "./round";
+import RoundDialog from "./components/RoundDialog";
 import SettingsPanel from "./components/SettingsPanel";
 import SendNotesDialog, { ReviewNotesIcon, copyText } from "./components/SendNotesDialog";
 import { formatReviewNotes, reviewPath } from "./reviewNotes";
@@ -731,6 +733,29 @@ function AppInner(): React.ReactElement {
     },
     [sendTo, recordSend, markSent, setStatusMessage],
   );
+
+  // ── This round (round-summary.md) ─────────────────────────────────────────
+  // Opened from the branch menu's This Round…, for that repository
+  const [roundLocation, setRoundLocation] = useState<string | null>(null);
+  useEffect(() => window.markdownApi?.git.onShowRound(setRoundLocation), []);
+  const round = useRound(roundLocation, git);
+  const roundRepo = roundLocation === null ? undefined : git?.repositories.find((repo) => repo.location === roundLocation);
+  const roundAgent = roundLocation === null ? null : committer(agents, roundLocation);
+  const roundDecisions = useMemo(() => decisionsSince(marks.byDoc.values(), round?.since?.date ?? null), [marks.byDoc, round]);
+  const roundRequest = round && roundRepo ? commitRequest(round, roundRepo.root) : null;
+  const commitRound = useCallback(() => {
+    if (roundRequest === null || roundAgent === null) return;
+    const agent = roundAgent;
+    setRoundLocation(null);
+    void recordSend([], false, agent.client, { text: roundRequest, to: [agent.pid] }).then((sent) => {
+      if (sent !== null) setStatusMessage({ text: `Asked ${agent.client} to commit this round` });
+    });
+  }, [roundRequest, roundAgent, recordSend, setStatusMessage]);
+  const copyRoundRequest = useCallback(() => {
+    if (roundRequest === null) return;
+    setRoundLocation(null);
+    void copyText(roundRequest).then((ok) => setStatusMessage({ text: ok ? "Copied the request to commit this round" : "Couldn't copy the request" }));
+  }, [roundRequest, setStatusMessage]);
   // Approve on a spec-kit feature or OpenSpec change (framework-presets.md §5):
   // the approval goes on its main document's note (its step, and the state
   // it was approved in), and to the agent at once when one listens here. The agent runs the
@@ -1887,6 +1912,23 @@ function AppInner(): React.ReactElement {
         </div>
       )}
 
+      {roundLocation !== null && (
+        <RoundDialog
+          round={round}
+          decisions={roundDecisions}
+          agent={roundAgent}
+          editor={editorName ?? null}
+          onCommit={commitRound}
+          onCopy={copyRoundRequest}
+          onOpenInEditor={() => void window.markdownApi?.git.openInEditor(roundLocation)}
+          onOpenDocument={(location) => {
+            const doc = documents.find((d) => d.location === location);
+            setRoundLocation(null);
+            if (doc !== undefined) go("/doc/" + encodeURIComponent(doc.id));
+          }}
+          onClose={() => setRoundLocation(null)}
+        />
+      )}
       {sending !== null && (
         <SendNotesDialog
           title={sending.title}

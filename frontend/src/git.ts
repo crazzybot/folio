@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState } from "react";
-import type { DocumentMeta, GitChange, GitLastCommit, GitRepository, GitState } from "./types";
+import type { DocumentMeta, GitChange, GitLastCommit, GitRepository, GitState, WorkRound } from "./types";
 
 /** The repository `location` (a document's or folder's) is in: the deepest one holding it. */
 export function repositoryOf(state: GitState | null, location: string): GitRepository | null {
@@ -143,4 +143,31 @@ export function useGitState(): GitState | null {
     };
   }, []);
   return state;
+}
+
+/**
+ * The round of the repository at `location` (round-summary.md), read when
+ * it's asked for and again whenever the git state changes: a commit the
+ * agent makes clears it. Undefined while it's read; null when there's none.
+ */
+export function useRound(location: string | null, state: GitState | null): WorkRound | null | undefined {
+  // Kept with the repository it's of: another one's round isn't shown while this one's is read
+  const [read, setRead] = useState<{ location: string; round: WorkRound | null } | null>(null);
+  useEffect(() => {
+    const api = window.markdownApi;
+    if (location === null || !api) return;
+    let live = true;
+    api.git.round(location).then(
+      (round) => {
+        if (live) setRead({ location, round });
+      },
+      () => {
+        if (live) setRead({ location, round: null });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [location, state]);
+  return read !== null && read.location === location ? read.round : undefined;
 }

@@ -213,7 +213,22 @@ The filter menu lists only the changed documents. When the list shows one
 repository, the filter says what it compares with: **Changed since main**,
 or **Uncommitted changes** on the base branch itself.
 
-Folio only reads git; it never changes anything in the repository.
+### This round
+
+Click the branch and choose **This Round…** to see what isn't committed
+yet, before you commit it: the tasks ticked since the last commit, the
+documents changed, the questions you answered and the documents you
+approved, and the code as counts only ("14 files changed, +420 −95").
+Click a document to open it. **Open in Visual Studio Code** (your editor)
+opens the repository, where you read the code itself.
+
+**Commit this round** asks Claude Code to commit it, when it's in a review
+loop on the workspace: Claude writes the message from the plan and your
+decisions, and commits. Without an agent waiting, **Copy Request** puts
+the same request on the clipboard, to paste into a session.
+
+Folio only reads git; it never changes anything in the repository. The
+agent makes the commit.
 
 ## Focus on a folder
 

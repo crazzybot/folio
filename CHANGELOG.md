@@ -50,6 +50,11 @@ turns them into the next release's section.
 - With the agent panel on the right, the review loop has a row of its own
   under the panel's header, saying whether Claude is waiting for your
   notes or working on them.
+- **This Round…** in the branch menu shows what isn't committed yet: the
+  tasks ticked since the last commit, the documents changed, your
+  decisions, and the code as counts only. **Commit this round** asks the
+  agent in the review loop to commit it, with a message written from the
+  plan and the decisions; without one, **Copy Request**.
 
 ### Changed
 

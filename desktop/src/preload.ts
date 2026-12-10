@@ -166,6 +166,20 @@ contextBridge.exposeInMainWorld("markdownApi", {
     lastCommit: (docId: string) => ipcRenderer.invoke("git:last-commit", docId),
     /** The branch menu of the repository at `location`, at the point (x, y). */
     showMenu: (location: string, x: number, y: number) => ipcRenderer.invoke("git:menu", location, x, y),
+    /** What's not committed in the repository at `location`: the round (round-summary.md). */
+    round: (location: string) => ipcRenderer.invoke("git:round", location),
+    /** Open the repository at `location` in the editor, or the file manager without one. */
+    openInEditor: (location: string) => ipcRenderer.invoke("git:open-in-editor", location),
+    /** The branch menu's This Round… for the repository at `location`; returns an unsubscribe function. */
+    onShowRound: (callback: (location: string) => void) => {
+      const listener = (_event: IpcRendererEvent, location: unknown) => {
+        if (typeof location === "string") callback(location);
+      };
+      ipcRenderer.on("round:show", listener);
+      return () => {
+        ipcRenderer.removeListener("round:show", listener);
+      };
+    },
     /** Subscribe to changes (a checkout, a new worktree); returns an unsubscribe function. */
     onChange: (callback: (state: unknown) => void) => {
       const listener = (_event: IpcRendererEvent, state: unknown) => callback(state);
