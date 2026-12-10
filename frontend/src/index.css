@@ -116,6 +116,8 @@
 
   /* Chrome sizes */
   --header-height:    35px;
+  /* The document bar under the header; the agent panel's loop row on the right matches it */
+  --document-bar-height: 32px;
   --statusbar-height: 28px;
   /* Room for the macOS window buttons when the title bar is inset */
   --traffic-lights-width: 78px;
