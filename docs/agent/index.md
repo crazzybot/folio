@@ -18,6 +18,7 @@ names still exist.
 | Marks: highlights, notes, bookmarks, threads | `packages/core/src/marks.ts`, `frontend/src/useMarks.ts`, `frontend/src/components/MarksLayer.tsx` |
 | Rendering Markdown | `frontend/src/components/MarkdownViewer.tsx`, `frontend/src/links.ts` |
 | Documents, IDs, reads, search | `packages/core/src/scanner.ts`, `packages/core/src/reads.ts`, `desktop/src/search.ts` |
+| The Documents list: folder tree, sort orders | `frontend/src/components/DocumentList.tsx`, `frontend/src/documentTree.ts`, `frontend/src/documentSort.ts` |
 | spec-kit and OpenSpec layouts: units, parts, state | `packages/core/src/presets.ts`, `detectFrameworks` in `packages/core/src/scanner.ts`; in the app, `frontend/src/frameworks.ts` |
 | Files changing on disk | `desktop/src/watcher.ts`, the `notify…` functions in `desktop/src/main.ts` |
 | Git (read-only) | `packages/core/src/git.ts`, `desktop/src/git.ts`; this round: `desktop/src/round.ts`, `frontend/src/round.ts` |

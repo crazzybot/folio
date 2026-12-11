@@ -5,8 +5,9 @@
  *   - a folder whose only content is one subfolder merges with it
  *     ("api / v2 / endpoints"), as VS Code's compact folders do;
  *   - when everything sits inside one folder, its contents are the top level.
- * Folders come first, then documents; each in natural, case-insensitive order
- * ("v2" before "v10", "CHANGELOG" before "notes/…" before "README").
+ * Folders come first, in natural, case-insensitive order ("v2" before
+ * "v10"); then documents, by file name the same way unless the list's sort
+ * (documentSort.ts) says otherwise.
  *
  * A spec-kit feature or an OpenSpec change (frameworks.ts) is a folder whose
  * row is the unit: its documents, at any depth, are listed under it in the
@@ -76,8 +77,12 @@ function unitNodes(folder: Folder, unit: FrameworkUnit): TreeNode[] {
 
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
-/** Tree nodes for `folder`'s contents. */
-function nodesOf(folder: Folder): TreeNode[] {
+type Compare = (a: DocumentMeta, b: DocumentMeta) => number;
+
+const byLocation: Compare = (a, b) => byName.compare(a.location, b.location);
+
+/** Tree nodes for `folder`'s contents, its documents in `compare`'s order. */
+function nodesOf(folder: Folder, compare: Compare): TreeNode[] {
   const folders: FolderNode[] = [];
   const docs: DocumentNode[] = folder.docs.map((doc) => ({ kind: "document", doc }));
 
@@ -94,22 +99,27 @@ function nodesOf(folder: Folder): TreeNode[] {
     const unit = current.unit;
     folders.push(
       unit === undefined
-        ? { kind: "folder", key: current.path, label, children: nodesOf(current) }
+        ? { kind: "folder", key: current.path, label, children: nodesOf(current, compare) }
         : { kind: "folder", key: current.path, label: unit.name, children: unitNodes(current, unit), unit },
     );
   }
 
   folders.sort((a, b) => byName.compare(a.label, b.label));
-  docs.sort((a, b) => byName.compare(a.doc.location, b.doc.location));
+  docs.sort((a, b) => compare(a.doc, b.doc));
   return [...folders, ...docs];
 }
 
-/** The sidebar's tree for `documents`, with `units` (frameworks.ts) by folder. */
+/**
+ * The sidebar's tree for `documents`, with `units` (frameworks.ts) by
+ * folder, and each folder's documents in `compare`'s order (a unit's keep
+ * their preset's).
+ */
 export function buildDocumentTree(
   documents: readonly DocumentMeta[],
   units: ReadonlyMap<string, FrameworkUnit> = new Map(),
+  compare: Compare = byLocation,
 ): TreeNode[] {
-  const nodes = nodesOf(collect(documents, units));
+  const nodes = nodesOf(collect(documents, units), compare);
   // Everything inside one folder: show its contents at the top level (a unit stays a row)
   const [only] = nodes;
   return nodes.length === 1 && only?.kind === "folder" && only.unit === undefined ? only.children : nodes;

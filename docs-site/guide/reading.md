@@ -11,6 +11,13 @@ number before the title. Well-known documents (`README.md`, `AGENTS.md`,
 name, such as `# Changelog`, is shown alone. Hover a document to see its full
 title, location, status, tags and marks.
 
+**Sort documents**, beside the grouping toggle, orders the documents by
+**Title**, **Modified** (the file changed last first), **File name** (the
+default) or **Status** (draft, proposed, accepted and on through the
+lifecycle). Folders stay in name order, and a spec-kit feature or an
+OpenSpec change keeps its files in their usual order. Search results are
+ordered by how well they match. Folio remembers your choice.
+
 In the desktop app, right-click a document to open it in your editor (the
 menu names it, such as **Open in Visual Studio Code**) or **Reveal in
 Finder** (**Show in Folder** on Windows and Linux). A folder's menu has

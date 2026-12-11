@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -38,6 +38,13 @@ describe("scanWorkspace", () => {
 
   it("returns nothing for a missing workspace", async () => {
     expect(await scanWorkspace(path.join(WORKSPACE, "nope"))).toEqual([]);
+  });
+
+  it("gives each document the time its file was modified", async () => {
+    const docs = await scanWorkspace(WORKSPACE, SKIP);
+    const doc = docs[0];
+    if (doc === undefined) throw new Error("no documents");
+    expect(doc.modified).toBe(statSync(path.join(WORKSPACE, doc.location)).mtime.toISOString());
   });
 });
 

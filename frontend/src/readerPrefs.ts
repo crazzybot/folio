@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { parseDocumentSort } from "./documentSort";
+import type { DocumentSort } from "./documentSort";
 import { getItem, setItem } from "./storage";
 
 // The opening line of review notes, in the browser; and, in the desktop app,
@@ -139,6 +141,16 @@ export function useSmartValues(): [boolean, (on: boolean) => void] {
 /** Whether the sidebar groups documents by folder (sidebar header toggle). */
 export function useGroupByFolder(): [boolean, (grouped: boolean) => void] {
   return useStoredFlag("folio.groupByFolder", true);
+}
+
+/** The Documents list's order (sidebar header's Sort menu; document-sort.md): one for the app. */
+export function useDocumentSort(): [DocumentSort, (sort: DocumentSort) => void] {
+  const [sort, setSort] = useState<DocumentSort>(() => parseDocumentSort(getItem("folio.documentSort")));
+  const choose = useCallback((next: DocumentSort) => {
+    setSort(next);
+    setItem("folio.documentSort", next);
+  }, []);
+  return [sort, choose];
 }
 
 /** Whether the sidebar search also searches document text (search box toggle, ⇧⌘F). */
