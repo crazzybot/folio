@@ -9,7 +9,9 @@ import type {
   GitState,
   Highlight,
   MarksListing,
+  MessageRequest,
   NavigationState,
+  OutgoingMessage,
   SearchResult,
   SendDocument,
   SendMessage,
@@ -35,6 +37,15 @@ export interface DesktopSettings {
 }
 
 /** Document API exposed by the Electron preload script (desktop/src/preload.ts). */
+/** The agent panel's tabs (request-answers.md §3). */
+export type AgentPanelTab = "agent" | "messages";
+
+export interface AgentPanelTabState {
+  tab: AgentPanelTab;
+  /** The agent's name, for its tab: "Claude Code". */
+  agent: string;
+}
+
 interface MarkdownDesktopApi {
   /** Node's process.platform of the host, e.g. "darwin". */
   platform: string;
@@ -166,6 +177,20 @@ interface MarkdownDesktopApi {
     /** The user clicked a notification of agents' replies (desktop/src/replyAlerts.ts). */
     onShowReplies(callback: () => void): () => void;
   };
+  /** Messages sent to agents from Folio, and their answers (desktop/src/requests.ts). */
+  requests: {
+    list(): Promise<MessageRequest[]>;
+    /** A message from the Messages panel to sessions `to`; `inReplyTo`: the request it answers. Null when none is live. */
+    send(message: OutgoingMessage): Promise<MessageRequest | null>;
+    /** The user saw these requests' answers. */
+    seen(ids: string[]): Promise<void>;
+    remove(id: string): Promise<void>;
+    /** Clear Messages: the workspace's requests. */
+    clear(): Promise<void>;
+    onChange(callback: (requests: MessageRequest[]) => void): () => void;
+    /** The user clicked a notification of an answer. */
+    onShow(callback: () => void): () => void;
+  };
   /** The agent panel below or beside the page (desktop/src/agentPanel.ts): showing and hiding it, and where it starts. */
   agentPanel: {
     /** Show or hide it; a new session starts in the workspace. */
@@ -176,10 +201,22 @@ interface MarkdownDesktopApi {
     /** What's left to set up for a review loop in Claude Code, as the panel's setup strip shows it. */
     setup(): Promise<{ claude: boolean; plugin: boolean; waitAllowed: boolean; restart: boolean }>;
     onVisibleChange(callback: (visible: boolean) => void): () => void;
+    /** A tab's button: show the panel on it, or hide the panel when that tab already shows. */
+    toggleTab(tab: AgentPanelTab): Promise<void>;
+    /** Show the panel on a tab. Messages starts no session. */
+    show(tab: AgentPanelTab): Promise<void>;
+    hide(): Promise<void>;
+    /** The tab shown (or shown next), and the agent's name for its tab; null without a panel. */
+    tab(): Promise<AgentPanelTabState | null>;
+    onTabChange(callback: (state: AgentPanelTabState) => void): () => void;
+    /** Messages has answers or questions not seen yet: a dot on its tab in the agent's header. */
+    setMessagesNews(news: boolean): void;
+    /** Messages' edge dragged: the panel's width (on the right) or height (at the bottom), in CSS pixels. */
+    setSize(side: "width" | "height", size: number): void;
     /** The status bar's height in CSS pixels: the panel sits above it. */
     setBottomGap(gap: number): void;
-    /** The room the panel takes changed: --agent-panel-width and the others are set. */
-    onLayoutChange(callback: () => void): () => void;
+    /** The room the panel takes changed: --agent-panel-width and the others are set; where it is, or null when hidden. */
+    onLayoutChange(callback: (position: "bottom" | "right" | null) => void): () => void;
   };
   /**
    * The context menu of a folder in the document list (workspace location).

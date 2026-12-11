@@ -25,6 +25,14 @@
  * The page can show and hide the panel and pick a folder in the workspace to
  * start in; it can't type into the session or read it.
  *
+ * The panel has two tabs (request-answers.md §3): the agent's terminal, and
+ * Messages, the requests sent from Folio and their answers as a chat. Both
+ * are a conversation with the agent, so they share the room rather than
+ * each taking some from the documents. Messages is the document page's own
+ * (MessagesPanel.tsx), drawn in the room the panel keeps: on that tab the
+ * view is hidden, and the session runs on behind it. Messages alone never
+ * starts a session; only the agent's tab does.
+ *
  * The session starts in the workspace. A folder's Open Agent Here starts it
  * in that folder instead; the folder in the panel's header is then a menu
  * of the folders up to the workspace, to start it in one of them. Focusing
@@ -69,6 +77,19 @@ export type PanelPosition = "bottom" | "right";
 
 export function isPanelPosition(value: unknown): value is PanelPosition {
   return value === "bottom" || value === "right";
+}
+
+/** The panel's tabs: the agent's terminal, or Messages (drawn by the document page). */
+export type PanelTab = "agent" | "messages";
+
+export function isPanelTab(value: unknown): value is PanelTab {
+  return value === "agent" || value === "messages";
+}
+
+/** The tab shown, and the agent's name for the document page's tab. */
+export interface PanelTabState {
+  tab: PanelTab;
+  agent: string;
 }
 
 /**
@@ -176,6 +197,10 @@ export interface AgentPanelOptions {
   workspace: () => string | null;
   /** Where the user put the panel last (View → Agent Panel Position). */
   position: PanelPosition;
+  /** The tab the user left it on. */
+  tab?: PanelTab;
+  /** The tab changed: for the document page, which draws Messages, and to remember. */
+  onTabChange?: (state: PanelTabState) => void;
   /** The size the user left it at, or null for the defaults. */
   size: PanelSize | null;
   /** The room the panel takes from the document view, whenever it changes. */
@@ -219,6 +244,9 @@ export class AgentPanel {
   private height = DEFAULT_HEIGHT;
   private width = DEFAULT_WIDTH;
   private position: PanelPosition;
+  private tab: PanelTab;
+  /** Messages has answers or questions the user hasn't seen: a dot on its tab. */
+  private messagesNews = false;
   private reserved: PanelLayout = { height: 0, width: 0, gap: 0 };
   /** Where the view is in the window, for the header's menu. */
   private bounds = { x: 0, y: 0 };
@@ -243,6 +271,7 @@ export class AgentPanel {
     private readonly options: AgentPanelOptions,
   ) {
     this.position = options.position;
+    this.tab = options.tab ?? "agent";
     this.width = Math.max(MIN_WIDTH, options.size?.width ?? DEFAULT_WIDTH);
     this.height = Math.max(MIN_HEIGHT, options.size?.height ?? DEFAULT_HEIGHT);
     win.on("resize", () => this.layout());
@@ -263,25 +292,67 @@ export class AgentPanel {
     return this.view !== null && !this.view.webContents.isDestroyed() && sender === this.view.webContents;
   }
 
+  /** The tab shown, or shown when the panel opens again. */
+  get currentTab(): PanelTab {
+    return this.tab;
+  }
+
+  get tabState(): PanelTabState {
+    return { tab: this.tab, agent: this.agentName() };
+  }
+
   toggle(): void {
     if (this.visible) this.hide();
     else this.show();
   }
 
+  /** A tab's button: show the panel on `tab`, or hide it when that tab already shows. */
+  toggleTab(tab: PanelTab): void {
+    if (this.visible && this.tab === tab) this.hide();
+    else this.show(null, tab);
+  }
+
   /**
-   * Show the panel. `folder` is where a new session starts; a running one
-   * stays where it is (Open Agent Here moves it).
+   * Show the panel, on `tab` (the last one shown unless given). `folder` is
+   * where a new session starts; a running one stays where it is (Open Agent
+   * Here moves it). Messages starts no session.
    */
-  show(folder: string | null = null): void {
+  show(folder: string | null = null, tab: PanelTab = this.tab): void {
     if (this.pty === null) this.requestedFolder = folder;
+    const wasVisible = this.visible;
     this.visible = true;
-    const view = this.ensureView();
-    view.setVisible(true);
-    this.layout();
-    view.webContents.focus();
-    view.webContents.send("agent:focus");
-    this.options.onVisible(true);
-    void this.checkSetup();
+    this.setTab(tab);
+    if (tab === "agent") {
+      const view = this.ensureView();
+      view.setVisible(true);
+      this.layout();
+      view.webContents.focus();
+      view.webContents.send("agent:focus");
+      void this.checkSetup();
+    } else {
+      this.view?.setVisible(false);
+      this.pollSetup();
+      this.layout();
+      if (!this.win.isDestroyed()) this.win.webContents.focus();
+    }
+    if (!wasVisible) this.options.onVisible(true);
+  }
+
+  /** The document page's Messages has news, or none: the agent's tab shows a dot on Messages. */
+  setMessagesNews(news: boolean): void {
+    if (news === this.messagesNews) return;
+    this.messagesNews = news;
+    this.send("agent:messages-news", news);
+  }
+
+  private setTab(tab: PanelTab): void {
+    if (tab === this.tab) return;
+    this.tab = tab;
+    this.options.onTabChange?.(this.tabState);
+  }
+
+  private agentName(): string {
+    return isClaudeCommand(this.options.command) ? "Claude Code" : "Agent";
   }
 
   hide(): void {
@@ -331,7 +402,7 @@ export class AgentPanel {
   async openIn(folder: string, why: SessionEnd = "move"): Promise<void> {
     if (this.pty !== null && this.sessionFolder !== folder && !(await this.confirmEnd(why))) return;
     this.requestedFolder = folder;
-    this.show(folder);
+    this.show(folder, "agent");
     if (this.pty !== null && this.sessionFolder !== folder) this.restart();
   }
 
@@ -391,6 +462,7 @@ export class AgentPanel {
   ready(cols: number, rows: number): void {
     this.size = { cols, rows };
     if (this.place !== null) this.send("agent:place", this.place);
+    this.send("agent:messages-news", this.messagesNews);
     if (this.pty === null) {
       this.start();
       return;
@@ -501,7 +573,7 @@ export class AgentPanel {
 
   /** Check again every few seconds while the strip shows. */
   private pollSetup(): void {
-    const poll = this.visible && this.pty !== null && this.setup !== null && !setupDone(this.setup);
+    const poll = this.visible && this.tab === "agent" && this.pty !== null && this.setup !== null && !setupDone(this.setup);
     if (poll && this.setupTimer === null) {
       this.setupTimer = setInterval(() => void this.checkSetup(), SETUP_POLL_MS);
       this.setupTimer.unref();
@@ -534,7 +606,7 @@ export class AgentPanel {
     this.position = position;
     this.layout();
     this.options.onPositionChange(position);
-    if (this.visible) this.view?.webContents.focus();
+    if (this.visible && this.tab === "agent") this.view?.webContents.focus();
   }
 
   /** End the session (SIGHUP, as closing a terminal does). */
@@ -732,4 +804,5 @@ export function registerAgentIpc(find: (sender: WebContents) => AgentPanel | nul
   on("agent:position", (panel, position) => {
     if (isPanelPosition(position)) panel.setPosition(position);
   });
+  on("agent:show-messages", (panel) => panel.show(null, "messages"));
 }

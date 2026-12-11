@@ -25,7 +25,8 @@ Checks: `npm run typecheck && npm test && npm run build`.
 ## Traps
 
 - **It never writes documents.** Only marks, presence, stop and message
-  files in the data folder.
+  files in the data folder, and the agent's half of a request
+  (`requests/<id>.agent.json`, request-answers.md): never the app's half.
 - **The app may be older or newer** than the server a user's agent runs.
   Write only what the released app accepts; read what it writes
   defensively.

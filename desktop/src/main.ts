@@ -56,10 +56,10 @@ import { serveImage } from "./images";
 import { canInstallCommand, installCommand } from "./cli";
 import { ensureCustomCss, readCustomCss, watchCustomCss } from "./customCss";
 import { AgentTracker } from "./agents";
-import { AgentPanel, isPanelPosition, panelSize, registerAgentIpc } from "./agentPanel";
+import { AgentPanel, isPanelPosition, isPanelTab, panelSize, registerAgentIpc } from "./agentPanel";
 import type { AgentSetup, SessionEnd } from "./agentPanel";
 import { readClaudeFiles } from "./agentSetup";
-import type { PanelLayout, PanelPosition, PanelSize } from "./agentPanel";
+import type { PanelLayout, PanelPosition, PanelSize, PanelTab, PanelTabState } from "./agentPanel";
 import { DEFAULT_AGENT_COMMAND } from "./agentLaunch";
 import type { AgentSession } from "./agents";
 import { editorName, openInEditor } from "./editor";
@@ -73,6 +73,7 @@ import { classifyPath, folderInWorkspace, freeName, locationInWorkspace, pathsFr
 import { messageAbout } from "../../packages/core/src/agents";
 import { filesOnOtherBranches } from "../../packages/core/src/git";
 import { defaultDataDir, listMarks, MarkError, MarksStore, newRoundId, realPath } from "../../packages/core/src/marks";
+import { gitOrNull } from "../../packages/core/src/git";
 import type { Bookmark, DocumentMarks, DocumentNote, Highlight, MissingMarks } from "../../packages/core/src/marks";
 import { hashFile, ReadsStore } from "../../packages/core/src/reads";
 import type { DocumentRead } from "../../packages/core/src/reads";
@@ -97,6 +98,8 @@ import type { Settings, Theme } from "./settings";
 import { hasPendingViewState, loadViewState, saveViewState, setViewState, viewStateSnapshot } from "./viewState";
 import { checkForUpdatesNow, initUpdater } from "./updater";
 import { alertText, ReplyAlerts, unseenNotes } from "./replyAlerts";
+import { newsText, RequestTracker } from "./requests";
+import type { MessageRequest } from "./requests";
 import { watchMarks, watchWorkspace } from "./watcher";
 import { DEFAULT_SIZE, loadWindowState, trackWindowState } from "./windowState";
 
@@ -264,6 +267,14 @@ async function markedDocument(docId: unknown): Promise<string> {
   return path.join(settings.workspace, ...result.meta.location.split("/"));
 }
 
+/** The workspace locations of documents `docIds`, for a request's "4 notes on x.md". */
+async function documentLocations(workspace: string, docIds: readonly string[]): Promise<string[]> {
+  if (docIds.length === 0) return [];
+  const wanted = new Set(docIds);
+  const documents = await scanWorkspace(workspace, scanOptions()).catch(() => []);
+  return documents.filter((doc) => wanted.has(doc.id)).map((doc) => doc.location);
+}
+
 /** Throws unless `recordId` is the marks of a file in the workspace that no longer exists. */
 async function assertMissingRecord(recordId: unknown): Promise<void> {
   const records = settings.workspace === null ? [] : [...(await marks.inWorkspace(settings.workspace)).values()];
@@ -279,12 +290,29 @@ interface SentRound {
 }
 
 /** The documents of a send or unsend; each one's fields are checked by the store. */
-/** The message the renderer sent with a round: its text, what it's about and the sessions it's for, or null. */
-function sendMessage(value: unknown): { text: string; to: number[]; about: MessageAbout | null } | null {
+/**
+ * The message the renderer sent with a round: its text, what it's about and
+ * the sessions it's for, or null. `commit`: **Commit this round**, with the
+ * repository's workspace location (request-answers.md §5).
+ */
+function sendMessage(value: unknown): { text: string; to: number[]; about: MessageAbout | null; commit: string | null } | null {
   if (typeof value !== "object" || value === null) return null;
-  const { text, to, about } = value as { text?: unknown; to?: unknown; about?: unknown };
+  const { text, to, about, commit } = value as { text?: unknown; to?: unknown; about?: unknown; commit?: unknown };
   if (typeof text !== "string" || text.trim() === "" || !Array.isArray(to)) return null;
-  return { text: text.trim(), to: to.filter((pid): pid is number => Number.isInteger(pid)), about: messageAbout(about) };
+  return {
+    text: text.trim(),
+    to: to.filter((pid): pid is number => Number.isInteger(pid)),
+    about: messageAbout(about),
+    commit: typeof commit === "string" ? commit : null,
+  };
+}
+
+/** Where the repository at workspace location `location` is now, for a commit request. */
+async function roundOf(location: string): Promise<{ repository: string; branch: string | null; head: string | null } | undefined> {
+  const repo = (await git.current())?.repositories.find((r) => r.location === location);
+  if (repo === undefined) return undefined;
+  const head = (await gitOrNull(repo.root, ["rev-parse", "-q", "--verify", "HEAD"])) || null;
+  return { repository: realPath(repo.root), branch: repo.branch, head };
 }
 
 function sendList(value: unknown): { docId: string; highlightIds: unknown; documentNote: unknown }[] {
@@ -488,9 +516,25 @@ function registerIpcHandlers(): void {
       const done = await marks.send(await markedDocument(doc.docId), { ...doc, ...via, roundId, markSent: markSent !== false });
       sent.push({ docId: doc.docId, ...done });
     }
-    // After the notes: a wait that wakes on the message finds them recorded
+    // After the notes: a wait that wakes on the message finds them recorded.
+    // The message is kept as a request, for its answer (request-answers.md)
     const said = sendMessage(message);
-    if (said !== null && via.via === "send") await agents.message(said.to, said.text, said.about ?? undefined);
+    if (said !== null && via.via === "send") {
+      const workspace = settings.workspace;
+      const documents = sent
+        .filter((d) => d.highlightIds.length > 0 || d.documentNote)
+        .map((d) => d.docId);
+      const count = sent.reduce((sum, d) => sum + d.highlightIds.length + (d.documentNote ? 1 : 0), 0);
+      const locations = workspace === null ? [] : await documentLocations(workspace, documents);
+      await requests.send({
+        kind: said.commit === null ? "message" : "commit",
+        text: said.text,
+        about: said.about ?? undefined,
+        to: liveSessions(said.to),
+        notes: count === 0 ? undefined : { count, documents: locations },
+        round: said.commit === null ? undefined : await roundOf(said.commit),
+      });
+    }
     if (sent.length > 0) notifyMarksChanged();
     return { roundId, documents: sent };
   });
@@ -726,6 +770,38 @@ function registerIpcHandlers(): void {
     assertTrustedSender(event);
     return agentPanel?.isVisible ?? false;
   });
+  // The panel's tabs (request-answers.md §3): the status bar's buttons, a
+  // tab in Messages' header, and what opens Messages on a request
+  ipcMain.handle("agent-panel:toggle-tab", (event, tab: unknown): void => {
+    assertTrustedSender(event);
+    if (isPanelTab(tab)) agentPanel?.toggleTab(tab);
+  });
+  ipcMain.handle("agent-panel:show", (event, tab: unknown): void => {
+    assertTrustedSender(event);
+    if (isPanelTab(tab)) agentPanel?.show(null, tab);
+  });
+  ipcMain.handle("agent-panel:hide", (event): void => {
+    assertTrustedSender(event);
+    agentPanel?.hide();
+  });
+  ipcMain.handle("agent-panel:tab", (event): PanelTabState | null => {
+    assertTrustedSender(event);
+    return agentPanel?.tabState ?? null;
+  });
+  // Messages has answers the user hasn't seen: a dot on its tab in the agent's header
+  ipcMain.on("agent-panel:news", (event, news: unknown) => {
+    if (!isRendererUrl(event.senderFrame?.url ?? "") || event.sender !== mainWindow?.webContents) return;
+    if (typeof news === "boolean") agentPanel?.setMessagesNews(news);
+  });
+  // Messages' edge dragged: the panel's width on the right or height at the bottom, in the page's CSS pixels
+  ipcMain.on("agent-panel:size", (event, side: unknown, size: unknown) => {
+    const win = mainWindow;
+    if (win === null || !isRendererUrl(event.senderFrame?.url ?? "") || event.sender !== win.webContents) return;
+    if (typeof size !== "number" || !Number.isFinite(size) || size <= 0 || size > 10_000) return;
+    const scaled = Math.round(size * win.webContents.getZoomFactor());
+    if (side === "width") agentPanel?.setWidth(scaled);
+    else if (side === "height") agentPanel?.setHeight(scaled);
+  });
   // Settings → Coding agents: the setup strip's steps, ticked the same way
   ipcMain.handle("agent-panel:setup", async (event): Promise<AgentSetup> => {
     assertTrustedSender(event);
@@ -747,6 +823,48 @@ function registerIpcHandlers(): void {
     assertTrustedSender(event);
     const win = BrowserWindow.fromWebContents(event.sender);
     if (win !== null) await openCurrentInEditor(win);
+  });
+
+  // Requests (request-answers.md): the messages sent from this workspace and
+  // their answers; later changes are pushed ("requests:changed")
+  ipcMain.handle("requests:list", (event): MessageRequest[] => {
+    assertTrustedSender(event);
+    return requests.current();
+  });
+  // The Messages panel's box: a message to sessions `to`, or the user's
+  // answer to request `inReplyTo` (with `choice`, the option picked); a new
+  // message says what it's about, an answer keeps its request's
+  ipcMain.handle("requests:send", async (event, value: unknown): Promise<MessageRequest | null> => {
+    assertTrustedSender(event);
+    if (typeof value !== "object" || value === null) throw new Error("Expected a message");
+    const { text, to, inReplyTo, choice, about } = value as { text?: unknown; to?: unknown; inReplyTo?: unknown; choice?: unknown; about?: unknown };
+    if (typeof text !== "string" || text.trim() === "" || text.length > 10_000) throw new Error("Expected the message's text");
+    const answered = typeof inReplyTo === "string" ? requests.current().find((r) => r.id === inReplyTo) : undefined;
+    if (inReplyTo !== undefined && answered === undefined) throw new Error("No such request");
+    const options = answered?.answers[answered.answers.length - 1]?.options ?? [];
+    const picked = Number.isInteger(choice) && (choice as number) >= 0 && (choice as number) < options.length ? (choice as number) : undefined;
+    return requests.send({
+      kind: "message",
+      text: text.trim(),
+      to: liveSessions(to),
+      inReplyTo: answered?.id,
+      choice: picked,
+      about: answered === undefined ? (messageAbout(about) ?? undefined) : answered.about,
+    });
+  });
+  ipcMain.handle("requests:seen", async (event, ids: unknown): Promise<void> => {
+    assertTrustedSender(event);
+    if (!Array.isArray(ids)) throw new Error("Expected request ids");
+    await requests.seen(ids.filter((id): id is string => typeof id === "string"));
+  });
+  ipcMain.handle("requests:remove", async (event, id: unknown): Promise<void> => {
+    assertTrustedSender(event);
+    if (typeof id !== "string") throw new Error("Expected a request id");
+    await requests.remove(id);
+  });
+  ipcMain.handle("requests:clear", async (event): Promise<void> => {
+    assertTrustedSender(event);
+    await requests.clear();
   });
 
   // Agents waiting for notes on the workspace; later changes are pushed (see agents.ts)
@@ -926,6 +1044,7 @@ function restartWatcher(): void {
   });
   void refreshGit();
   agents.setWorkspace(settings.workspace);
+  requests.setWorkspace(settings.workspace);
 }
 
 // ---------------------------------------------------------------------------
@@ -938,7 +1057,36 @@ const agents = new AgentTracker(defaultDataDir(), (sessions) => {
   }
   // The agent panel's own session among them: its header shows the loop
   void agentPanel?.updateLoop(sessions);
+  // A session gone: its requests nobody took read as not taken
+  void requests.refresh();
 });
+
+// ---------------------------------------------------------------------------
+// Requests: messages sent to agents, and their answers (see requests.ts)
+// ---------------------------------------------------------------------------
+
+const requests = new RequestTracker(
+  defaultDataDir(),
+  () => agents.current(),
+  (list: MessageRequest[]) => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) win.webContents.send("requests:changed", list);
+    }
+  },
+  (news) => {
+    // In the background only: in front, the status bar says it
+    if (BrowserWindow.getFocusedWindow() !== null || !Notification.isSupported()) return;
+    const notification = new Notification({ ...newsText(news), silent: false });
+    notification.on("click", () => {
+      const win = mainWindow ?? BrowserWindow.getAllWindows()[0];
+      if (win === undefined) return;
+      if (win.isMinimized()) win.restore();
+      win.focus();
+      win.webContents.send("requests:show");
+    });
+    notification.show();
+  },
+);
 
 /**
  * End Review Loop, for each live session among `pids` (from the page, so
@@ -990,6 +1138,8 @@ const git = new GitTracker((state) => {
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) win.webContents.send("git:changed", state);
   }
+  // After Commit this round: a new HEAD is the request's commit
+  void requests.checkCommits(state).catch(() => {});
 }, chosenBase);
 
 /** Read the workspace's git state again; its documents tell where nested repositories are. */
@@ -1244,7 +1394,7 @@ async function chooseNewProject(win: BrowserWindow): Promise<void> {
     return;
   }
   await openWorkspace(win, folder);
-  if (settings.workspace === folder && agentPanel !== null && !agentPanel.isVisible) agentPanel.show(null);
+  if (settings.workspace === folder && agentPanel !== null && !agentPanel.isVisible) agentPanel.show(null, "agent");
 }
 
 /**
@@ -1851,6 +2001,7 @@ let agentPanelCss: Promise<string | null> = Promise.resolve(null);
 // The view state keys of the panel's position and size (the page's keys share the file)
 const AGENT_PANEL_POSITION_KEY = "folio.agentPanelPosition";
 const AGENT_PANEL_SIZE_KEY = "folio.agentPanelSize";
+const AGENT_PANEL_TAB_KEY = "folio.agentPanelTab";
 
 function reserveAgentPanel(win: BrowserWindow, layout: PanelLayout, reloaded = false): void {
   agentPanelLayout = layout;
@@ -1872,7 +2023,8 @@ function reserveAgentPanel(win: BrowserWindow, layout: PanelLayout, reloaded = f
       );
     }
     if (previous !== null && !reloaded) await win.webContents.removeInsertedCSS(previous);
-    win.webContents.send("agent-panel:layout");
+    // Where it is, for the page to draw Messages in the right room
+    win.webContents.send("agent-panel:layout", layout.width > 0 ? "right" : layout.height > 0 ? "bottom" : null);
     return inserted;
   }).catch(() => null);
 }
@@ -1883,6 +2035,11 @@ function savedAgentPanelSize(): PanelSize | null {
   } catch {
     return null;
   }
+}
+
+function savedAgentPanelTab(): PanelTab {
+  const saved = viewStateSnapshot()[AGENT_PANEL_TAB_KEY];
+  return isPanelTab(saved) ? saved : "agent";
 }
 
 function savedAgentPanelPosition(): PanelPosition {
@@ -1910,6 +2067,11 @@ function createAgentPanel(win: BrowserWindow): AgentPanel {
     workspace: () => settings.workspace,
     position: savedAgentPanelPosition(),
     size: savedAgentPanelSize(),
+    tab: savedAgentPanelTab(),
+    onTabChange: (state) => {
+      setViewState(AGENT_PANEL_TAB_KEY, state.tab);
+      if (!win.isDestroyed()) win.webContents.send("agent-panel:tab", state);
+    },
     onLayout: (layout) => reserveAgentPanel(win, layout),
     // From the panel's button too, so the menu follows
     onPositionChange: (position) => {
@@ -2126,6 +2288,7 @@ void app.whenReady().then(() => {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send("custom-css:changed", css);
   });
   agents.start();
+  requests.start();
   restartWatcher();
   watchMarks(marks.folder, (id) => marks.changedOutside(id), notifyMarksChanged);
   void checkReplies().catch(() => {});

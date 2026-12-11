@@ -111,3 +111,15 @@
     display: none;
   }
 }
+
+/* The request about the document (request-answers.md): one line, at the top */
+.card.request {
+  border-left-color: var(--color-accent);
+}
+
+.text.requestText {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

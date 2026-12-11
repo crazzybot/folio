@@ -69,6 +69,9 @@ does quitting Folio or opening another workspace.
   gives the new text as `passage`, and Folio highlights it in its place.
   A question that's a choice can give 2 to 4 `options`, which you pick
   from with a click, as on a decision.
+  With `messageId`, it answers a message you sent from Folio instead
+  (**Send** or **Commit this round**): you read the answer in Folio's
+  **Messages**.
 - `folio_add_notes`: put the agent's questions on the passages they're
   about, as notes you answer in Folio. A `question` takes an answer in
   words, a `decision` 2 to 4 options you pick from, and a `comment` needs

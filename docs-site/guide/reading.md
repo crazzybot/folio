@@ -228,6 +228,12 @@ loop on the workspace: Claude writes the message from the plan and your
 decisions, and commits. Without an agent waiting, **Copy Request** puts
 the same request on the clipboard, to paste into a session.
 
+Folio watches the repository after **Commit this round**. When the
+commit comes, the request shows "Committed abc123" in
+[Messages](./review-loop.md#messages), even if the agent doesn't answer
+there. Open **This Round…** again and the line above its buttons says
+what happened, such as "Asked Claude Code to commit · Committed abc123".
+
 Folio only reads git; it never changes anything in the repository. The
 agent makes the commit.
 

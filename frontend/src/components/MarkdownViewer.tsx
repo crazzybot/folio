@@ -24,6 +24,7 @@ import rehypeHeadingIds from "../headingIds";
 import rehypeSmartValues from "../smartValues/rehypeSmartValues";
 import MarkdownCode from "./SmartValue";
 import { clearMatches, findMatches, showMatches } from "../searchHighlight";
+import type { HeadCard } from "./NotesColumn";
 import MarksLayer from "./MarksLayer";
 import { findBookmark, headingIdentities, sameHeading } from "../bookmarks";
 import type { MarkFocus } from "./MarksLayer";
@@ -148,6 +149,8 @@ interface MarkdownViewerProps {
    * `onNotesShownInline` tells.
    */
   notesBeside?: boolean;
+  /** The latest request about the document: a card at the top of the notes column (request-answers.md). */
+  requestCard?: HeadCard | null;
   onNotesShownInline?: (inline: boolean) => void;
   /** The shown document's highlights and bookmarks. */
   highlights?: readonly Highlight[];
@@ -659,6 +662,7 @@ export default function MarkdownViewer({
   onSectionChange,
   inlineNotes = false,
   notesBeside = false,
+  requestCard = null,
   onNotesShownInline,
   highlights = NO_HIGHLIGHTS,
   bookmarks = NO_BOOKMARKS,
@@ -1601,6 +1605,7 @@ export default function MarkdownViewer({
                 renderKey={content}
                 inlineNotes={notesInline}
                 notesColumn={notesColumn}
+                requestCard={requestCard}
                 highlights={highlights}
                 bookmarks={bookmarks}
                 focus={markFocus !== null && markFocus.docId === contentId ? markFocus : null}

@@ -13,6 +13,20 @@ turns them into the next release's section.
 - After an update, Folio shows what's new once: the changes in each
   version since the one you had, from the release notes. **Help → What's
   New in Folio** shows the current version's again.
+- **Messages** shows the messages you send an agent from Folio, and its
+  answers, as a chat: the agent answers in Folio, not only in its
+  terminal. After **Commit this round**, Folio shows the commit when it
+  comes. Answer the agent's questions, or write again, from the box at
+  the bottom. It's a tab of the agent panel, beside **Claude Code**:
+  open it from the speech bubble in the status bar. Needs
+  `@crazzybot/folio-mcp` with `messageId` on `folio_reply`.
+
+### Changed
+
+- A message on its own is written in **Messages**, with **About**: the
+  document you're reading, one of its folders, or the whole workspace.
+  The Send dialog's **Message** box shows only with notes ticked, and
+  the header's **Send** is disabled on a document with no notes.
 
 ## [0.18.0] — 2026-12-10
 

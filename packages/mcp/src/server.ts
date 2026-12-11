@@ -196,19 +196,28 @@ export function createServer(folio: Folio, options: ServerOptions = {}): McpServ
             sent.about === undefined
               ? ""
               : `It's about ${sent.about.kind === "document" ? "the document" : "the documents in"} ${sent.about.path}: read ${sent.about.kind === "document" ? "it" : "them"} first if you don't have ${sent.about.kind === "document" ? "it" : "them"} in mind. `;
+          // A message the app keeps as a request: answered in Folio, where the user reads it (request-answers.md)
+          const answerIt =
+            sent.requests === undefined
+              ? ""
+              : `When you've done what ${sent.requests.length === 1 ? "the message" : "each message"} asks, or can't, answer it with folio_reply and ` +
+                `${sent.requests.map((id) => `messageId: "${id}"`).join(" or ")} (from its line), in a sentence or two: ` +
+                "addressed: true when it's done; a question, with options when it's a choice, when you need the user to decide. " +
+                "A message that asks you to stop the loop needs no answer. ";
           if (sent.notes === 0) {
             // A message alone, from the Send dialog: nothing to reply to
             return text(
               `${sent.text}\n\n---\n` +
                 "This is a message from the user, sent from Folio, with no notes: do what it asks, as if they had typed it here. " +
                 about +
+                answerIt +
                 "If it asks you to stop the review loop, stop and tell them in one line. " +
                 `Otherwise, once it's done, call folio_wait_for_review with since: "${sent.since}" for the next round.`,
             );
           }
           return text(
             `${sent.text}\n\n---\n` +
-              (sent.message === undefined ? "" : "The message at the top is from the user: it frames these notes, so do what it asks with them. " + about) +
+              (sent.message === undefined ? "" : "The message at the top is from the user: it frames these notes, so do what it asks with them. " + about + answerIt) +
               "Answer each note with folio_reply: noteId as given after \"note\" on its location line; " +
               "for a document's overall note or status change, its path instead. " +
               "Set addressed when you changed the document to address it, recording the user's answer to your question included; leave it out to ask a question or explain why not. " +
@@ -260,19 +269,25 @@ export function createServer(folio: Folio, options: ServerOptions = {}): McpServ
   server.registerTool(
     "folio_reply",
     {
-      title: "Reply to a note",
+      title: "Reply to a note or message",
       description:
-        "Answer one of the user's review notes in Folio, where they read it next to the passage. " +
+        "Answer one of the user's review notes in Folio, where they read it next to the passage, or a message the user sent you from Folio (messageId). " +
         "Say what you changed and set addressed: true, or explain why you didn't change it, or ask a question (addressed left out: the note waits for the user's answer). " +
         "When your reply asks the user something, set kind: question, so Folio marks the note as a question waiting on them; when the question is a choice, give 2 to 4 options instead: the user picks one with a click, or answers in words. " +
         "If your edit replaced the quoted text, give the text that now stands in its place as passage, copied exactly from the file as it is now: Folio highlights it and keeps the note on it. " +
         "Recording the user's answer to your question in the document is a change too: set addressed. " +
-        "Say what you changed, never that the note is resolved: the user resolves or reopens addressed notes; you can't resolve, edit or delete them. Keep replies short: a sentence or two.",
+        "Say what you changed, never that the note is resolved: the user resolves or reopens addressed notes; you can't resolve, edit or delete them. Keep replies short: a sentence or two. " +
+        "For a message (its line reads \"Message from the user (message 1a2b3c4d)\"), give messageId instead of noteId once you've done what it asks or can't: " +
+        "what you did, with addressed: true when it's done (\"Committed abc123 on feat/x\"), or a question, with options when it's a choice.",
       inputSchema: z.object({
         noteId: z.string().optional().describe("The note's id from folio_get_review_notes (8 hex digits)"),
         path: z.string().optional().describe("Instead of noteId: the document whose overall note (or status change) you're answering"),
+        messageId: z
+          .string()
+          .optional()
+          .describe("Instead of noteId: the user's message from Folio you're answering, as its line gives it (8 hex digits)"),
         text: z.string().min(1).max(10_000).describe("Your reply, in Markdown"),
-        addressed: z.boolean().optional().describe("true when you changed the document to address the note"),
+        addressed: z.boolean().optional().describe("true when you changed the document to address the note, or did what the message asked"),
         passage: z
           .string()
           .min(1)

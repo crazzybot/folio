@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { messagesFor, postMessage, requestStop, requestStopSync, stopRequested } from "../../core/src/agents";
 import { MarksStore, newRoundId, realPath } from "../../core/src/marks";
 import type { Highlight } from "../../core/src/marks";
+import { readRequests, writeRequest } from "../../core/src/requests";
 import { agentName, Folio, FolioError } from "../src/folio";
 
 const ADR = `# Event store
@@ -551,5 +552,85 @@ describe("waitForSend", () => {
     const server = new Folio({ root, dataDir, settings: () => settings, watch: false, session: SESSION });
     const fetched = await server.waitForReview({ since, timeoutMs: 1_000 }, "Claude Code");
     expect(typeof fetched === "object" && fetched?.message).toBe("Stop the loop.");
+  });
+});
+
+describe("messages kept as requests", () => {
+  const ID = "1a2b3c4d-0000-4000-8000-000000000001";
+  /** What the app does when Send gives a message to this session (request-answers.md). */
+  async function request(id = ID, text = "Implement it"): Promise<void> {
+    await writeRequest(dataDir, {
+      id,
+      at: new Date().toISOString(),
+      kind: "message",
+      text,
+      workspace: realPath(root),
+      to: [{ pid: process.pid, client: "Claude Code" }],
+    });
+    await postMessage(dataDir, process.pid, text, undefined, { id });
+  }
+  const take = async () => {
+    const sent = await folio.waitForReview({ since: new Date(Date.now() - 1000).toISOString(), timeoutMs: 5_000 }, "Claude Code");
+    if (typeof sent === "string" || sent === null) throw new Error("No message");
+    return sent;
+  };
+
+  it("gives a kept message its id, and records that this session took it", async () => {
+    await request();
+    const sent = await take();
+    expect(sent.text).toBe("Message from the user (message 1a2b3c4d): Implement it");
+    expect(sent.requests).toEqual(["1a2b3c4d"]);
+    const [kept] = await readRequests(dataDir, null);
+    expect(kept?.agent).toMatchObject({ takenBy: "Claude Code", answers: [] });
+  });
+
+  it("gives no id to a message the app keeps no request for", async () => {
+    await postMessage(dataDir, process.pid, "From an older app");
+    const sent = await take();
+    expect(sent.text).toBe("Message from the user: From an older app");
+    expect(sent.requests).toBeUndefined();
+  });
+
+  it("names the request a message answers", async () => {
+    await writeRequest(dataDir, {
+      id: "9f8e7d6c-0000-4000-8000-000000000002",
+      at: new Date().toISOString(),
+      kind: "message",
+      text: "Commit anyway",
+      workspace: realPath(root),
+      to: [{ pid: process.pid, client: "Claude Code" }],
+      inReplyTo: ID,
+    });
+    await postMessage(dataDir, process.pid, "Commit anyway", undefined, { id: "9f8e7d6c-0000-4000-8000-000000000002", inReplyTo: ID });
+    const sent = await take();
+    expect(sent.text).toBe("Message from the user (message 9f8e7d6c), answering message 1a2b3c4d: Commit anyway");
+  });
+
+  it("keeps the agent's answer beside the request", async () => {
+    await request();
+    expect(await folio.reply({ messageId: "1a2b3c4d", text: "Committed abc123 on feat/x.", addressed: true }, "Claude Code")).toBe(
+      "Answered message 1a2b3c4d, marked done.",
+    );
+    expect(await folio.reply({ messageId: "1a2b3c4d", text: "The tests fail. Commit anyway?", options: ["Commit", "Don't"] }, "Claude Code")).toContain(
+      "the user answers in Folio",
+    );
+    const [kept] = await readRequests(dataDir, null);
+    expect(kept?.agent?.done).toBe(true);
+    expect(kept?.agent?.answers.map((a) => [a.text, a.options])).toEqual([
+      ["Committed abc123 on feat/x.", undefined],
+      ["The tests fail. Commit anyway?", ["Commit", "Don't"]],
+    ]);
+    // Nothing goes in the marks
+    expect(await records()).toEqual([]);
+  });
+
+  it("refuses an unknown message, a bad id, and a passage", async () => {
+    await expect(folio.reply({ messageId: "deadbeef", text: "Done" }, "Claude Code")).rejects.toThrow(/No message deadbeef kept in Folio/);
+    await expect(folio.reply({ messageId: "nope", text: "Done" }, "Claude Code")).rejects.toThrow(FolioError);
+    await request();
+    await expect(folio.reply({ messageId: "1a2b3c4d", text: "Done", passage: "x" }, "Claude Code")).rejects.toThrow(/passage/);
+    await expect(folio.reply({ messageId: "1a2b3c4d", text: "Done", options: ["A", "B"], addressed: true }, "Claude Code")).rejects.toThrow(
+      /leave addressed out/,
+    );
   });
 });

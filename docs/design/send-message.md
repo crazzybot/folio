@@ -1,6 +1,8 @@
 # A message in the Send dialog
 
-Status: implemented. Builds on [sending-notes.md](sending-notes.md) §3 and
+Status: implemented; a message on its own, and its **About** chip, have
+since moved to **Messages** ([request-answers.md](request-answers.md)
+§4): the dialog's box goes with notes only. Builds on [sending-notes.md](sending-notes.md) §3 and
 [review-loop.md](review-loop.md).
 
 With the agent waiting on Folio, the user still goes back to the terminal
@@ -27,12 +29,15 @@ is picked.
 
 - **The box.** Under the list, above the footer, in both tabs: two lines,
   growing with the text. Markdown, as a note is.
-- **Sending.** **Send** and **Copy** work with a note picked or a message
-  typed. The footer says "2 notes + message", or "Message only". **Copy**
-  puts the message at the top of the copied text, as **Send** does.
-- **Opening it with no notes.** The header's **Send** is disabled while
-  the document has nothing to send, unless an agent is Live on it: then
-  it opens the dialog for a message alone, with the box focused.
+- **Sending.** **Send** and **Copy** work with a note picked. The footer
+  says "2 notes + message". **Copy** puts the message at the top of the
+  copied text, as **Send** does.
+- **With notes only.** The box, labelled **Message with these notes**,
+  shows while a note is ticked: it frames the notes, in the same round.
+  A message on its own, with what it's about, is written in **Messages**
+  (request-answers.md §4), and the header's **Send** is disabled while
+  the document has nothing to send. (It used to open the dialog for a
+  message alone; the chat, which shows the answer, replaced that.)
 - **Don't send these notes again** applies to notes only: hidden when
   the list has no notes, disabled while none is ticked.
 - **The draft.** The dialog keeps the text until it's sent, also when
@@ -100,6 +105,10 @@ the agent doesn't. Other messages are about the whole workspace ("stop
 the loop", "go on to phase 2"), and naming a document there would mislead.
 
 ### The chip
+
+Moved to **Messages** (request-answers.md §4), where a message on its
+own is written; the dialog's message frames the notes, which say which
+documents they're about. As it was in the dialog:
 
 ```
 │ Message                                   About: marks-dropdown.md ▾ │

@@ -211,6 +211,31 @@ contextBridge.exposeInMainWorld("markdownApi", {
       };
     },
   },
+  /** Messages sent to agents from Folio, and their answers (see requests.ts). */
+  requests: {
+    list: () => ipcRenderer.invoke("requests:list"),
+    /** A message from the Messages panel; `inReplyTo`: the request it answers. */
+    send: (message: { text: string; to: number[]; inReplyTo?: string; choice?: number; about?: { kind: "document" | "folder"; path: string } }) => ipcRenderer.invoke("requests:send", message),
+    seen: (ids: string[]) => ipcRenderer.invoke("requests:seen", ids),
+    remove: (id: string) => ipcRenderer.invoke("requests:remove", id),
+    clear: () => ipcRenderer.invoke("requests:clear"),
+    /** Subscribe to requests sent, taken and answered; returns an unsubscribe function. */
+    onChange: (callback: (requests: unknown) => void) => {
+      const listener = (_event: IpcRendererEvent, requests: unknown) => callback(requests);
+      ipcRenderer.on("requests:changed", listener);
+      return () => {
+        ipcRenderer.removeListener("requests:changed", listener);
+      };
+    },
+    /** Subscribe to clicks on an answer's notification; returns an unsubscribe function. */
+    onShow: (callback: () => void) => {
+      const listener = () => callback();
+      ipcRenderer.on("requests:show", listener);
+      return () => {
+        ipcRenderer.removeListener("requests:show", listener);
+      };
+    },
+  },
   /** Which version of each document was last read (see reads.ts). */
   reads: {
     list: () => ipcRenderer.invoke("reads:list"),
@@ -252,11 +277,27 @@ contextBridge.exposeInMainWorld("markdownApi", {
         ipcRenderer.removeListener("agent-panel:visible", listener);
       };
     },
+    /** Its tabs: the agent's terminal or Messages, which this page draws in the panel's room. */
+    toggleTab: (tab: "agent" | "messages") => ipcRenderer.invoke("agent-panel:toggle-tab", tab),
+    show: (tab: "agent" | "messages") => ipcRenderer.invoke("agent-panel:show", tab),
+    hide: () => ipcRenderer.invoke("agent-panel:hide"),
+    tab: () => ipcRenderer.invoke("agent-panel:tab"),
+    onTabChange: (callback: (state: { tab: "agent" | "messages"; agent: string }) => void) => {
+      const listener = (_event: IpcRendererEvent, state: { tab: "agent" | "messages"; agent: string }) => callback(state);
+      ipcRenderer.on("agent-panel:tab", listener);
+      return () => {
+        ipcRenderer.removeListener("agent-panel:tab", listener);
+      };
+    },
+    /** Messages has answers or questions not seen yet: a dot on its tab in the agent's header. */
+    setMessagesNews: (news: boolean) => ipcRenderer.send("agent-panel:news", news),
+    /** Messages' edge dragged: the panel's width or height in CSS pixels. */
+    setSize: (side: "width" | "height", size: number) => ipcRenderer.send("agent-panel:size", side, size),
     /** The status bar's height, which the panel sits above. */
     setBottomGap: (gap: number) => ipcRenderer.send("agent-panel:gap", gap),
-    /** The room the panel takes changed (--agent-panel-width and the others are set). */
-    onLayoutChange: (callback: () => void) => {
-      const listener = () => callback();
+    /** The room the panel takes changed (--agent-panel-width and the others are set), and where it is. */
+    onLayoutChange: (callback: (position: "bottom" | "right" | null) => void) => {
+      const listener = (_event: IpcRendererEvent, position: "bottom" | "right" | null) => callback(position ?? null);
       ipcRenderer.on("agent-panel:layout", listener);
       return () => {
         ipcRenderer.removeListener("agent-panel:layout", listener);

@@ -39,6 +39,8 @@ interface Header {
   setLoop(state: LoopState, command: string | null): void;
   /** Where the panel shows: the move button offers the other side. */
   setPlace(position: PanelPosition, rightFits: boolean): void;
+  /** Messages has news: a dot on its tab. */
+  setMessagesNews(news: boolean): void;
 }
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -118,6 +120,23 @@ function header(api: AgentApi, terminal: Terminal): Header {
     api.folderMenu(box.left, box.bottom);
   });
   title.append(name, folder);
+  // The panel's other tab (request-answers.md §3): Messages, the requests
+  // sent from Folio and their answers. The document page draws it in this
+  // view's place, so the session runs on behind it
+  const tabs = document.createElement("div");
+  tabs.className = "tabs";
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Agent Panel");
+  title.setAttribute("role", "tab");
+  title.setAttribute("aria-selected", "true");
+  const messages = document.createElement("button");
+  messages.className = "tab";
+  messages.setAttribute("role", "tab");
+  messages.setAttribute("aria-selected", "false");
+  messages.textContent = "Messages";
+  messages.title = "Messages: what you asked the agent from Folio, and its answers";
+  messages.addEventListener("click", () => api.showMessages());
+  tabs.append(title, messages);
   // The review loop: Claude waits for the notes sent from Folio. One button,
   // as the header has little room on the right: its dot says waiting or
   // working, and it ends the loop as End Review Loop does (the panel has the
@@ -181,13 +200,13 @@ function header(api: AgentApi, terminal: Terminal): Header {
   hide.setAttribute("aria-label", "Hide Agent Panel");
   hide.title = "Hide Agent Panel";
   hide.addEventListener("click", () => api.hide());
-  root.append(title, loopBar, restart, move, hide);
+  root.append(tabs, loopBar, restart, move, hide);
 
   // At the bottom, dragging the bar resizes the panel (on the right, its
   // left edge: see sash)
   root.addEventListener("pointerdown", (event) => {
     if (document.documentElement.dataset["position"] === "right") return;
-    if (event.target !== root && event.target !== title && event.target !== name) return;
+    if (event.target !== root && event.target !== tabs && event.target !== title && event.target !== name) return;
     drag(root, event, (_width, height) => api.setHeight(height));
   });
 
@@ -204,7 +223,7 @@ function header(api: AgentApi, terminal: Terminal): Header {
   const setPlace = (position: PanelPosition, rightFits: boolean) => {
     document.documentElement.dataset["position"] = position;
     if (position === "right") root.after(loopBar);
-    else title.after(loopBar);
+    else tabs.after(loopBar);
     moveTo = position === "right" ? "bottom" : "right";
     move.replaceChildren(positionIcon(moveTo));
     hide.replaceChildren(strokeIcon(...HIDE_ICON[position]));
@@ -225,7 +244,11 @@ function header(api: AgentApi, terminal: Terminal): Header {
     folder.setAttribute("aria-label", `Agent Folder: ${where}`);
     folder.title = `${agent} works in ${where}, and takes notes only from its documents there. Click to start it in the workspace or another folder.`;
   };
-  return { root, setInfo, setLoop, setPlace };
+  const setMessagesNews = (news: boolean) => {
+    messages.classList.toggle("news", news);
+    messages.setAttribute("aria-label", news ? "Messages (new answers)" : "Messages");
+  };
+  return { root, setInfo, setLoop, setPlace, setMessagesNews };
 }
 
 interface SetupStrip {
@@ -419,6 +442,7 @@ function start(api: AgentApi): void {
   api.onSetup((setup) => strip.update(setup));
   api.onFocus(() => terminal.focus());
   api.onPlace(({ position, rightFits }) => bar.setPlace(position, rightFits));
+  api.onMessagesNews((news) => bar.setMessagesNews(news));
 
   new ResizeObserver(() => fit.fit()).observe(host);
   lightQuery.addEventListener("change", () => applyTheme(terminal));

@@ -74,6 +74,11 @@ import LivePill from "./components/LivePill";
 import { branchSentence, changesById, folderName, isOnBase, repositoryOf, statusBranchText, useGitState, useRound } from "./git";
 import { commitRequest, committer, decisionsSince } from "./round";
 import RoundDialog from "./components/RoundDialog";
+import MessagesPanel from "./components/MessagesPanel";
+import { commitRequestText, documentRequest, lastCommitRequest, newsLine, recipientsText, stateText, useRequests } from "./requests";
+import type { OutgoingMessage } from "./types";
+import type { AgentPanelTabState } from "./desktop";
+import { panelPlace } from "./viewport";
 import WhatsNewDialog from "./components/WhatsNewDialog";
 import { APP_VERSION, LAST_SEEN_KEY, currentReleases, releasesAtStartup } from "./whatsNew";
 import type { Release } from "../../packages/core/src/changelog";
@@ -81,7 +86,7 @@ import SettingsPanel from "./components/SettingsPanel";
 import SendNotesDialog, { ReviewNotesIcon, copyText } from "./components/SendNotesDialog";
 import { formatReviewNotes, reviewPath } from "./reviewNotes";
 import type { MessageAbout, UserMessage } from "./reviewNotes";
-import { aboutChoices, agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, othersSentence, othersTitles, othersToSend, picked, pickedUpBy, sendDocuments, sendGroups, unsentCount } from "./sending";
+import { agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, othersSentence, othersTitles, othersToSend, picked, pickedUpBy, sendDocuments, sendGroups, unsentCount } from "./sending";
 import { newReplies, newsByDoc, repliedNotes, repliesParts, repliesSummary } from "./threads";
 import type { AboutChoice, Picked, SendItem, StateFilter } from "./sending";
 import type { Located } from "./marksView";
@@ -258,6 +263,46 @@ function AppInner(): React.ReactElement {
   // folder icons, and the documents changed on the branch
   const git = useGitState();
   const agents = useAgents();
+  // Messages sent to agents and their answers (request-answers.md): a tab of
+  // the agent panel, drawn here in the room the panel keeps (agentPanel.ts)
+  const requests = useRequests();
+  const [agentTab, setAgentTab] = useState<AgentPanelTabState>({ tab: "agent", agent: "Claude Code" });
+  // Read once at first, as the panel's room may be set before the page listens
+  const [agentPlace, setAgentPlace] = useState<"bottom" | "right" | null>(panelPlace);
+  const [messagesFocus, setMessagesFocus] = useState<string | null>(null);
+  const openMessages = useCallback((focusId: string | null = null) => {
+    setMessagesFocus(focusId);
+    void window.markdownApi?.agentPanel.show("messages");
+  }, []);
+  useEffect(() => {
+    const api = window.markdownApi?.agentPanel;
+    if (api === undefined) return;
+    let cancelled = false;
+    void api.tab().then((state) => {
+      if (!cancelled && state !== null) setAgentTab(state);
+    });
+    const offTab = api.onTabChange(setAgentTab);
+    const offLayout = api.onLayoutChange(setAgentPlace);
+    return () => {
+      cancelled = true;
+      offTab();
+      offLayout();
+    };
+  }, []);
+  useEffect(() => window.markdownApi?.requests.onShow(() => openMessages()), [openMessages]);
+  const sendFromMessages = useCallback(async (message: OutgoingMessage): Promise<boolean> => {
+    const api = window.markdownApi;
+    if (!api) return false;
+    try {
+      return (await api.requests.send(message)) !== null;
+    } catch {
+      return false;
+    }
+  }, []);
+  const seeRequests = useCallback((ids: string[]) => void window.markdownApi?.requests.seen(ids).catch(() => {}), []);
+  const requestNews = newsLine(requests);
+  // A dot on the Messages tab in the agent's header while there's news
+  useEffect(() => window.markdownApi?.agentPanel.setMessagesNews(requestNews !== null), [requestNews]);
   // The open folder, named in the status bar (a new workspace reloads the page)
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null);
   useEffect(() => {
@@ -704,6 +749,22 @@ function AppInner(): React.ReactElement {
   // The agents in a review loop on the shown document: its note editors
   // offer Send, which gives them one note without the Send dialog
   const shownLocation = documents.find((doc) => doc.id === contentId)?.location ?? null;
+  // The latest request about the shown document: a card at the top of its notes column
+  const shownRequest =
+    shownLocation === null
+      ? null
+      : documentRequest(requests, reviewPath(shownLocation, window.markdownApi?.workspacePath, window.markdownApi?.platform));
+  const shownRequestCard = useMemo(
+    () =>
+      shownRequest === null
+        ? null
+        : {
+            // The state first: the line is cut at the column's width
+            text: `${recipientsText(shownRequest)}: ${stateText(shownRequest)} · You asked: ${shownRequest.text.split("\n")[0] ?? ""}`,
+            onOpen: () => openMessages(shownRequest.id),
+          },
+    [shownRequest, openMessages],
+  );
   const sendTo = useMemo(() => {
     const live = shownLocation === null ? [] : agentsFor(agents, shownLocation);
     return live.length === 0 ? null : agentNames(live);
@@ -772,14 +833,19 @@ function AppInner(): React.ReactElement {
   const roundAgent = roundLocation === null ? null : committer(agents, roundLocation);
   const roundDecisions = useMemo(() => decisionsSince(marks.byDoc.values(), round?.since?.date ?? null), [marks.byDoc, round]);
   const roundRequest = round && roundRepo ? commitRequest(round, roundRepo.root) : null;
+  const roundRoot = roundRepo?.root ?? null;
+  const roundLastRequest = useMemo(() => (roundRoot === null ? null : lastCommitRequest(requests, roundRoot)), [requests, roundRoot]);
   const commitRound = useCallback(() => {
     if (roundRequest === null || roundAgent === null) return;
     const agent = roundAgent;
     setRoundLocation(null);
-    void recordSend([], false, agent.client, { text: roundRequest, to: [agent.pid] }).then((sent) => {
+    // Kept as a commit request: Folio watches git for the commit that follows (request-answers.md §5)
+    const commit = roundLocation ?? "";
+    const text = round && roundRepo ? commitRequest(round, roundRepo.root, { answered: true }) : roundRequest;
+    void recordSend([], false, agent.client, { text, to: [agent.pid], commit }).then((sent) => {
       if (sent !== null) setStatusMessage({ text: `Asked ${agent.client} to commit this round` });
     });
-  }, [roundRequest, roundAgent, recordSend, setStatusMessage]);
+  }, [roundRequest, roundAgent, roundLocation, round, roundRepo, recordSend, setStatusMessage]);
   const copyRoundRequest = useCallback(() => {
     if (roundRequest === null) return;
     setRoundLocation(null);
@@ -1070,23 +1136,13 @@ function AppInner(): React.ReactElement {
     [reviewIntroText, unitList],
   );
 
-  // The agents Send reaches, and what the message can be about: their root bounds the folder offered
+  // The agents Send reaches
   const sendingAgents = useMemo(
     () => (sending === null ? [] : agents.filter((a) => sending.docs.some((d) => agentsFor([a], d.doc.location).length > 0))),
     [agents, sending],
   );
-  const sendingAbout = useMemo(
-    () =>
-      aboutChoices({
-        docs: sending?.docs.map((d) => d.doc) ?? [],
-        forDocument: sending?.forDocument === true,
-        focus,
-        root: sendingAgents[0]?.location ?? "",
-      }),
-    [sending, focus, sendingAgents],
-  );
 
-  /** A chip's choice as the agent is given it: the path the notes use, a folder's with its separator. */
+  /** An **About** choice in Messages as the agent is given it: the path the notes use, a folder's with its separator. */
   const messageAboutOf = useCallback((choice: AboutChoice): MessageAbout | undefined => {
     if (choice.kind === "workspace") return undefined;
     const platform = window.markdownApi?.platform;
@@ -1155,17 +1211,11 @@ function AppInner(): React.ReactElement {
     return scope === null ? 0 : unsentCount(groupsFor([scope]));
   }, [openScope, groupsFor]);
 
-  // With an agent Live on the document, the dialog opens with nothing to
-  // send, for a message alone (send-message.md)
-  const canOpenSend = useMemo(
-    () => canCopyReview || (contentId !== null && sendTo !== null),
-    [canCopyReview, contentId, sendTo],
-  );
-
+  // Only with notes: a message on its own is written in Messages (request-answers.md)
   const openSendDialog = useCallback(() => {
     const scope = openScope();
-    if (scope !== null && canOpenSend) setSending({ title: scope.doc.filename, docs: [scope], forDocument: true });
-  }, [openScope, canOpenSend]);
+    if (scope !== null && canCopyReview) setSending({ title: scope.doc.filename, docs: [scope], forDocument: true });
+  }, [openScope, canCopyReview]);
 
   // From the Marks view: what it shows, with the documents' sources (the open one is loaded already)
   const showReviewNotes = useCallback(
@@ -1311,12 +1361,13 @@ function AppInner(): React.ReactElement {
   // status bar's button. A new session starts in the workspace, whatever
   // folder is focused: focus filters the list, Open Agent Here moves the agent
   const [agentPanelShown, setAgentPanelShown] = useState(false);
+  const messagesOpen = agentPanelShown && agentTab.tab === "messages";
+  const agentShown = agentPanelShown && agentTab.tab === "agent";
   const footerRef = useRef<HTMLElement>(null);
   const toggleAgentPanel = useCallback(() => void window.markdownApi?.agentPanel.toggle(), []);
-  // The empty workspace's Start with Claude Code: shows the panel, never hides it
+  // The empty workspace's Start with Claude Code: shows the agent's tab, never hides it
   const showAgentPanel = useCallback(async () => {
-    const api = window.markdownApi?.agentPanel;
-    if (api !== undefined && !(await api.isVisible())) await api.toggle();
+    await window.markdownApi?.agentPanel.show("agent");
   }, []);
   useEffect(() => {
     const api = window.markdownApi?.agentPanel;
@@ -1621,9 +1672,9 @@ function AppInner(): React.ReactElement {
       <button
         className={`${styles.sendBtn} ${unsent > 0 ? styles.sendBtnReady : ""} ${folded.has("send-label") ? styles.sendBtnCompact : ""}`}
         onClick={openSendDialog}
-        disabled={!canOpenSend}
+        disabled={!canCopyReview}
         aria-label={
-          !canOpenSend
+          !canCopyReview
             ? "Send review notes"
             : unsent > 0
               ? `Send review notes: ${unsent} not sent yet`
@@ -1632,9 +1683,7 @@ function AppInner(): React.ReactElement {
         title={
           canCopyReview
             ? `Send review notes: ${REVIEW_SHORTCUT} copies the unsent ones`
-            : canOpenSend
-              ? "Send review notes: no notes yet, but you can send the agent a message"
-              : "Send review notes: highlight a passage, or add a note on the document, first"
+            : "Send review notes: highlight a passage, or add a note on the document, first"
         }
         type="button"
       >
@@ -1648,6 +1697,31 @@ function AppInner(): React.ReactElement {
       </button>
     </>
   );
+
+  // Messages, in the agent panel's room on its side (shown on the Messages tab)
+  const messagesPanel = window.markdownApi ? (
+    <MessagesPanel
+      requests={requests}
+      sessions={agents}
+      onSend={sendFromMessages}
+      onSeen={seeRequests}
+      onRemove={(id) => void window.markdownApi?.requests.remove(id)}
+      onClear={() => void window.markdownApi?.requests.clear()}
+      onClose={() => void window.markdownApi?.agentPanel.hide()}
+      agent={agentTab.agent}
+      onShowAgent={() => void window.markdownApi?.agentPanel.show("agent")}
+      position={agentPlace ?? "right"}
+      onResize={(side, size) => window.markdownApi?.agentPanel.setSize(side, size)}
+      onOpenPath={(where) => {
+        const api = window.markdownApi;
+        const doc = documents.find((d) => reviewPath(d.location, api?.workspacePath, api?.platform) === where);
+        if (doc !== undefined) go("/doc/" + encodeURIComponent(doc.id));
+      }}
+      focus={messagesFocus}
+      doc={selectedDoc}
+      messageAbout={messageAboutOf}
+    />
+  ) : null;
 
   return (
     <div
@@ -1917,6 +1991,7 @@ function AppInner(): React.ReactElement {
             onSectionChange={setReadingSection}
             inlineNotes={notePlace.id === "inline"}
             notesBeside={notePlace.id === "beside"}
+            requestCard={shownRequestCard}
             onNotesShownInline={setNotesShownInline}
             {...(shownMarks === undefined ? {} : { highlights: shownMarks.highlights, bookmarks: shownMarks.bookmarks })}
             {...(markHandlers === undefined ? {} : { markHandlers })}
@@ -1924,7 +1999,11 @@ function AppInner(): React.ReactElement {
             onLocatedChange={setLocated}
           />
         </main>
-        {window.markdownApi && <div className={styles.agentSideSlot} aria-hidden="true" />}
+        {window.markdownApi && (
+          <div className={styles.agentSideSlot} aria-hidden={!(messagesOpen && agentPlace === "right")}>
+            {messagesOpen && agentPlace === "right" && messagesPanel}
+          </div>
+        )}
       </div>
 
       {/* Behind an open drawer: a tap outside it closes it */}
@@ -1957,6 +2036,15 @@ function AppInner(): React.ReactElement {
             if (doc !== undefined) go("/doc/" + encodeURIComponent(doc.id));
           }}
           onClose={() => setRoundLocation(null)}
+          lastRequest={roundLastRequest === null ? null : commitRequestText(roundLastRequest)}
+          onOpenRequest={
+            roundLastRequest === null
+              ? undefined
+              : () => {
+                  setRoundLocation(null);
+                  openMessages(roundLastRequest.id);
+                }
+          }
         />
       )}
       {whatsNew !== null && <WhatsNewDialog releases={whatsNew} onClose={() => setWhatsNew(null)} />}
@@ -1966,8 +2054,6 @@ function AppInner(): React.ReactElement {
           agents={sendingAgents}
           groups={sendingGroups}
           format={formatPicks}
-          about={sendingAbout}
-          messageAbout={messageAboutOf}
           markSent={markSent}
           onMarkSentChange={setMarkSent}
           onSent={recordSent}
@@ -2021,7 +2107,11 @@ function AppInner(): React.ReactElement {
         />
       )}
 
-      {window.markdownApi && <div className={styles.agentSlot} aria-hidden="true" />}
+      {window.markdownApi && (
+        <div className={styles.agentSlot} aria-hidden={!(messagesOpen && agentPlace === "bottom")}>
+          {messagesOpen && agentPlace === "bottom" && messagesPanel}
+        </div>
+      )}
       <footer className={styles.statusBar} ref={footerRef}>
         <button
           type="button"
@@ -2134,6 +2224,13 @@ function AppInner(): React.ReactElement {
             </button>
           </span>
         )}
+        {requestNews !== null && !messagesOpen && (
+          <span className={styles.statusItem} aria-live="polite">
+            <button type="button" className={styles.statusAction} onClick={() => openMessages()} title="Open Messages">
+              {requestNews}
+            </button>
+          </span>
+        )}
         {marks.error !== null && (
           <span className={`${styles.statusItem} ${styles.statusError}`} role="alert">
             {marks.error}
@@ -2149,12 +2246,30 @@ function AppInner(): React.ReactElement {
         {window.markdownApi && (
           <button
             type="button"
+            className={styles.statusBtn}
+            onClick={() => {
+              if (!messagesOpen) setMessagesFocus(null);
+              void window.markdownApi?.agentPanel.toggleTab("messages");
+            }}
+            aria-pressed={messagesOpen}
+            aria-label="Messages"
+            title={messagesOpen ? "Hide Messages" : "Messages: what you asked the agent from Folio, and its answers"}
+          >
+            {/* A speech bubble */}
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true">
+              <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
+        {window.markdownApi && (
+          <button
+            type="button"
             className={`${styles.statusBtn} ${styles.agentBtn}`}
-            onClick={toggleAgentPanel}
-            aria-pressed={agentPanelShown}
+            onClick={() => void window.markdownApi?.agentPanel.toggleTab("agent")}
+            aria-pressed={agentShown}
             aria-label={`Agent Panel (${IS_MAC_DESKTOP ? "⌘J" : "Ctrl+J"})`}
             title={
-              agentPanelShown
+              agentShown
                 ? "Hide the agent panel"
                 : "Open the agent panel: Claude Code, which answers the notes you send"
             }

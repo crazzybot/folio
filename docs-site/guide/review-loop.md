@@ -85,6 +85,12 @@ in a folder, choose **Open Agent Here** in the folder's context menu: for
 example, a repository in the workspace with its own `CLAUDE.md`. The agent
 then takes notes only from that folder's documents.
 
+- **Two tabs.** The panel's header has the agent, named with its folder
+  ("Claude Code · folio"), and **Messages**: the messages you sent the
+  agent from Folio, and its answers ([Messages](#messages)). Click one to
+  switch. The session keeps running while **Messages** shows. `⌘J` /
+  `Ctrl+J` opens the tab you used last.
+
 - **Back to the workspace.** While the session is in a folder, the folder's
   name in the panel's header is a menu: pick the workspace, or a folder
   between the two, to start the session there. A note editor on a document
@@ -163,19 +169,12 @@ Review Loop** (below).
 - **Send.** With an agent Live, the **Send review notes** dialog names it,
   and **Send** hands the ticked notes straight to it; there's nothing to
   paste. **Copy** is still there, for pasting elsewhere.
-- **Message.** The **Message** box in the dialog says something to the
-  agent with your notes, or on its own: "all questions are answered, go on
-  to the implementation", or "stop the loop". It goes first, before the
-  notes. **Send** works with a message alone, also on a document with no
-  notes while an agent is Live on it; **Copy** puts it at the top of the
-  copied text. Enter starts a new line; `⌘↩` / `Ctrl+Enter` sends.
-  What you type stays in the box until you send it, also if you close the
-  dialog.
-- **About.** Beside **Message**, **About** says what the message is about,
-  so "implement it" reaches the agent with the document it means. Opened
-  from a document's **Send**, it's that document; from the **Marks** view,
-  the focused folder or the whole workspace. Pick another in its list: the
-  document, its folder, or **whole workspace**.
+- **Message.** While notes are ticked, the **Message with these notes**
+  box says what to do with them: "only fix the wording". It goes first,
+  before the notes; **Copy** puts it at the top of the copied text.
+  Enter starts a new line; `⌘↩` / `Ctrl+Enter` sends. What you type
+  stays in the box until you send it, also if you close the dialog. To
+  send a message on its own, use **Messages** (below).
 - **Notes in other documents.** Opened from a document's **Send**, the
   dialog lists that document's notes only. When other documents have notes
   you haven't sent, such as answers to the agent's questions, a bar at the
@@ -205,12 +204,57 @@ Review Loop** (below).
   You can also stop it in the agent itself. Quitting Folio ends the loop
   too, and so does opening a workspace that doesn't hold the agent's folder.
 
+### Messages
+
+The agent answers the messages you send it in Folio, so you don't need
+to read its terminal to see whether it did what you asked (desktop).
+**Messages** shows every message you sent from this folder as a chat,
+with the agent's answers under it. It's a tab of the agent panel, beside
+**Claude Code**: switch between them at the top of the panel. To open
+it, click the speech bubble in the status bar, the line that says an
+agent answered, or the notification. **Messages** doesn't start an
+agent session, so you can use it with an agent in your own terminal.
+
+- **The other tab.** The agent keeps running while **Messages** shows.
+  When it answers while you're on **Claude Code**, the **Messages** tab
+  gets a dot.
+
+- **What's in it.** A message from **Send** (with "4 notes on spec.md"
+  when notes went with it), and **Commit this round** from **This
+  Round…**. The newest is at the bottom.
+- **Where each one is.** **Sent**: the agent hasn't read it yet.
+  **Taken by Claude Code**: it's working on it. **Done**: it did what
+  you asked. **Not taken**: the loop ended before the agent read it.
+- **Committed.** After **Commit this round**, Folio watches the
+  repository, and the message shows the commit ("Committed abc123:
+  feat: …") when it comes, whether or not the agent answers.
+- **Questions.** When the agent asks something ("The tests fail. Commit
+  anyway?"), pick one of its options, or click **Answer…** and type. Your
+  answer goes under the question, and to the same agent. Under any
+  other answer, **Reply…** does the same, to follow it up in its thread.
+- **Write again.** The box at the bottom sends another message, to the
+  agent your last message went to. With more than one agent Live, choose
+  which one under the box. With none, the box is off. Only the new
+  message is sent: the agent already has the rest in its session.
+  `⌘↩` / `Ctrl+Enter` sends.
+- **About.** Under the box, **About** says what the message is about, so
+  "implement it" reaches the agent with the document it means. It starts
+  on the document you're reading; pick one of its folders or **whole
+  workspace** instead.
+- **On the document.** A message about a document also shows as a card
+  at the top of its notes column, such as "Claude Code: Done · You
+  asked: Implement it". Click it to open the message in **Messages**.
+- **Clearing.** Messages are kept for 30 days. Point at one and click
+  **×** to remove it, or use **Clear Messages** at the top to remove them
+  all. A message the agent hasn't read yet still reaches it.
+
 ### Know when the agent replied
 
 While you're in another app, a system notification says when an agent
 answers your notes, such as "Claude Code replied to 4 notes", or writes
 its own, such as "Claude Code asked 2 questions and left a comment"
-(desktop). Click it to
+(desktop). An answer to a message says "Claude Code answered your
+message", and opens **Messages**. Click a notification about notes to
 come back to Folio with the first of those notes open; if it's outside the
 focused folder, Folio shows all documents again. The Dock icon shows
 how many notes have replies or questions you haven't read yet.

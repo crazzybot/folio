@@ -22,6 +22,10 @@ export interface AgentApi {
   setWidth(width: number): void;
   /** Dock the panel at the bottom or on the right. */
   setPosition(position: PanelPosition): void;
+  /** The header's Messages tab: the panel shows Messages (the document page draws it) in the terminal's place. */
+  showMessages(): void;
+  /** Messages has answers or questions not seen yet: a dot on its tab. */
+  onMessagesNews(callback: (news: boolean) => void): () => void;
   onData(callback: (data: string) => void): () => void;
   /** The session ended; `missing` when the shell didn't find the agent's program (not installed). */
   onExit(callback: (exit: AgentExit) => void): () => void;

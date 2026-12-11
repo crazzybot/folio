@@ -92,6 +92,8 @@ describe("the texts", () => {
     expect(hasChanges(round)).toBe(true);
     expect(hasChanges({ ...round, code: { files: 0, added: 0, removed: 0 } })).toBe(false);
     expect(commitRequest(round, "/code/app")).toMatch(/^Commit this round on the branch feat\/x in \/code\/app: /);
+    expect(commitRequest(round, "/code/app")).toMatch(/Then say in one line what you committed\.$/);
+    expect(commitRequest(round, "/code/app", { answered: true })).toMatch(/Then answer this message with folio_reply: what you committed, in one line\.$/);
   });
 });
 

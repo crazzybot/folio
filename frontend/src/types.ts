@@ -108,6 +108,8 @@ export interface SendMessage {
   to: number[];
   /** What it's about: a document or folder, by the path the agent is given; absent, the whole workspace. */
   about?: MessageAbout;
+  /** Commit this round: the repository's workspace location (request-answers.md §5). */
+  commit?: string;
 }
 
 export interface SentRound {
@@ -144,6 +146,20 @@ export type {
   WorkRound,
   Worktree as GitWorktree,
 } from "../../packages/core/src/desktopState";
+
+// Messages sent to agents from Folio and their answers (request-answers.md)
+export type { MessageRequest, RequestState } from "../../packages/core/src/requestTypes";
+
+/** A message from the Messages panel: to sessions `to`, or the user's answer to request `inReplyTo`. */
+export interface OutgoingMessage {
+  text: string;
+  to: number[];
+  inReplyTo?: string;
+  /** The option of the agent's question it picks. */
+  choice?: number;
+  /** What a new message is about (an answer keeps its request's). */
+  about?: MessageAbout;
+}
 
 export interface MarksListing {
   documents: DocumentMarks[];
