@@ -1824,6 +1824,7 @@ function buildMenu(): Menu {
               { label: "Check for Updates…", click: () => void checkForUpdatesNow() },
               { type: "separator" },
             ] satisfies MenuItemConstructorOptions[]),
+        { label: "What's New in Folio", click: withWindow((win) => win.webContents.send("find:command", "whats-new")) },
         { label: "Folio Documentation", click: () => openExternal(DOCS_URL) },
         { label: "Try It on a Sample…", click: withWindow(chooseSample) },
         { type: "separator" },

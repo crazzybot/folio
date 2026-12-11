@@ -21,6 +21,10 @@ Folio checks for updates at launch. To check by hand, use **Folio → Check
 for Updates…** on macOS, or **Help → Check for Updates…** on Windows and
 Linux.
 
+After an update, Folio shows **What's new** once: the changes in each
+version since the one you had. **Help → What's New in Folio** shows it
+again.
+
 ## The flow
 
 A coding agent writes your specs, plans and decisions; you review them in

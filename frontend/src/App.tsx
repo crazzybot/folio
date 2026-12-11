@@ -74,6 +74,9 @@ import LivePill from "./components/LivePill";
 import { branchSentence, changesById, folderName, isOnBase, repositoryOf, statusBranchText, useGitState, useRound } from "./git";
 import { commitRequest, committer, decisionsSince } from "./round";
 import RoundDialog from "./components/RoundDialog";
+import WhatsNewDialog from "./components/WhatsNewDialog";
+import { APP_VERSION, LAST_SEEN_KEY, currentReleases, releasesAtStartup } from "./whatsNew";
+import type { Release } from "../../packages/core/src/changelog";
 import SettingsPanel from "./components/SettingsPanel";
 import SendNotesDialog, { ReviewNotesIcon, copyText } from "./components/SendNotesDialog";
 import { formatReviewNotes, reviewPath } from "./reviewNotes";
@@ -737,6 +740,26 @@ function AppInner(): React.ReactElement {
   // ── This round (round-summary.md) ─────────────────────────────────────────
   // Opened from the branch menu's This Round…, for that repository
   const [roundLocation, setRoundLocation] = useState<string | null>(null);
+
+  // What's new in this release (whats-new.md): once after an upgrade, and
+  // from Help → What's New in Folio. Desktop only: the demo has no upgrades
+  const [whatsNew, setWhatsNew] = useState<Release[] | null>(() => {
+    const api = window.markdownApi;
+    if (api === undefined) return null;
+    const shown = releasesAtStartup(getItem(LAST_SEEN_KEY), api.workspacePath === null);
+    return shown.length === 0 ? null : shown;
+  });
+  // Recorded when it opens (or is skipped), so a quit before Close doesn't show it again
+  useEffect(() => {
+    if (window.markdownApi !== undefined) setItem(LAST_SEEN_KEY, APP_VERSION);
+  }, []);
+  useEffect(
+    () =>
+      window.markdownApi?.onFindCommand((command) => {
+        if (command === "whats-new") setWhatsNew(currentReleases());
+      }),
+    [],
+  );
   useEffect(() => window.markdownApi?.git.onShowRound(setRoundLocation), []);
   // And from the header's task menu once every task is done: the open document's repository
   const documentRepoLocation = shownLocation === null ? null : (repositoryOf(git, shownLocation)?.location ?? null);
@@ -1936,6 +1959,7 @@ function AppInner(): React.ReactElement {
           onClose={() => setRoundLocation(null)}
         />
       )}
+      {whatsNew !== null && <WhatsNewDialog releases={whatsNew} onClose={() => setWhatsNew(null)} />}
       {sending !== null && (
         <SendNotesDialog
           title={sending.title}
