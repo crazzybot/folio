@@ -101,13 +101,15 @@ export function hasChanges(round: WorkRound): boolean {
 /**
  * The request **Commit this round** sends the agent, or copies: commit what's
  * not committed, with a message written from the plan and the decisions.
+ * Sent (`answered`), the agent answers it in Folio (request-answers.md §2);
+ * copied, the text leaves Folio and the answer stays in the terminal.
  */
-export function commitRequest(round: WorkRound, root: string): string {
+export function commitRequest(round: WorkRound, root: string, { answered = false }: { answered?: boolean } = {}): string {
   const where = round.branch === null ? `in ${root}` : `on the branch ${round.branch} in ${root}`;
   return (
     `Commit this round ${where}: everything that isn't committed yet. ` +
     `Write the commit message from the plan and the decisions made in this round, following the project's conventions. ` +
-    `Then say in one line what you committed.`
+    (answered ? `Then answer this message with folio_reply: what you committed, in one line.` : `Then say in one line what you committed.`)
   );
 }
 

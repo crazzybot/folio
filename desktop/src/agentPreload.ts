@@ -29,6 +29,8 @@ contextBridge.exposeInMainWorld("agentApi", {
   setHeight: (height: number) => ipcRenderer.send("agent:height", height),
   setWidth: (width: number) => ipcRenderer.send("agent:width", width),
   setPosition: (position: "bottom" | "right") => ipcRenderer.send("agent:position", position),
+  showMessages: () => ipcRenderer.send("agent:show-messages"),
+  onMessagesNews: (callback: (news: boolean) => void) => subscribe("agent:messages-news", callback),
   onData: (callback: (data: string) => void) => subscribe("agent:data", callback),
   onExit: (callback: (exit: { code: number; missing: { program: string; installUrl: string | null } | null }) => void) =>
     subscribe("agent:exit", callback),

@@ -55,13 +55,52 @@ body {
   transition: background var(--transition-fast) 150ms;
 }
 
+/* The panel's tabs, as the sidebar's: the agent (its title, with the
+   folder) and Messages, which the document page draws in this view's place */
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex: 1;
+  min-width: 0;
+}
+
 .title {
   display: flex;
   align-items: center;
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--color-accent);
+  color: var(--color-text-strong);
+}
+
+.bar button.tab {
+  flex: none;
+  padding: 2px 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  color: var(--color-text-subtle);
+  text-transform: uppercase;
+  letter-spacing: inherit;
+}
+
+.bar button.tab:hover {
+  color: var(--color-text);
+}
+
+/* Answers or questions not seen yet */
+.bar button.tab.news::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  vertical-align: middle;
 }
 
 /* In a narrow header (the panel on the right, with the loop's command) the

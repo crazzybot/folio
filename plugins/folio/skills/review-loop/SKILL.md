@@ -33,6 +33,12 @@ pick them up as they arrive.
    reply to. When it names what it's about ("Message from the user, about
    docs/spec.md: …"), it's about that document or folder: read it first
    if you don't have it in mind. Do what it asks; when it asks you to stop the loop, stop.
+   A message with an id ("Message from the user (message 1a2b3c4d): …")
+   is answered in Folio: once you've done what it asks, or can't, call
+   `folio_reply` with that `messageId`, in a sentence or two, with
+   `addressed: true` when it's done, or as a question (with `options`
+   for a choice) when the user has to decide. When it's **Commit this
+   round**, the answer says what you committed, in one line.
    Otherwise, after a message alone, wait again as in step 1, with the
    `since` it came with.
 

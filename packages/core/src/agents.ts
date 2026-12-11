@@ -111,6 +111,8 @@ export interface AgentMessage {
   text: string;
   /** What it's about: a document or a folder; absent, the session's whole root. */
   about?: MessageAbout;
+  /** The request it answers (request-answers.md): the user's answer to the agent's question. */
+  inReplyTo?: string;
 }
 
 const MESSAGE = /^(\d+)\.message-([\w-]+)\.json$/;
@@ -119,9 +121,19 @@ function messageFile(dataDir: string, pid: number, id: string): string {
   return path.join(agentsFolder(dataDir), `${pid}.message-${id}.json`);
 }
 
-/** Leave a message for session `pid`, whole (its wait never reads half a file). */
-export async function postMessage(dataDir: string, pid: number, text: string, about?: MessageAbout): Promise<AgentMessage> {
-  const message: AgentMessage = { id: randomUUID(), at: new Date().toISOString(), text, ...(about === undefined ? {} : { about }) };
+/**
+ * Leave a message for session `pid`, whole (its wait never reads half a file).
+ * `id` and `at`: the request's, when it goes to several sessions, so each
+ * takes the same request (request-answers.md).
+ */
+export async function postMessage(
+  dataDir: string,
+  pid: number,
+  text: string,
+  about?: MessageAbout,
+  { id = randomUUID(), at = new Date().toISOString(), inReplyTo }: { id?: string; at?: string; inReplyTo?: string | undefined } = {},
+): Promise<AgentMessage> {
+  const message: AgentMessage = { id, at, text, ...(about === undefined ? {} : { about }), ...(inReplyTo === undefined ? {} : { inReplyTo }) };
   const file = messageFile(dataDir, pid, message.id);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(`${file}.tmp`, JSON.stringify(message) + "\n", "utf8");
@@ -146,7 +158,14 @@ export async function messagesFor(dataDir: string, pid: number, { take = false }
       const value = JSON.parse(await fs.readFile(file, "utf8")) as Partial<AgentMessage> & { about?: unknown };
       if (typeof value.id === "string" && typeof value.at === "string" && typeof value.text === "string") {
         const about = messageAbout(value.about);
-        found.push({ id: value.id, at: value.at, text: value.text, ...(about === null ? {} : { about }) });
+        const inReplyTo = typeof value.inReplyTo === "string" ? value.inReplyTo : undefined;
+        found.push({
+          id: value.id,
+          at: value.at,
+          text: value.text,
+          ...(about === null ? {} : { about }),
+          ...(inReplyTo === undefined ? {} : { inReplyTo }),
+        });
       }
       if (take) await fs.rm(file, { force: true });
     } catch {
@@ -154,6 +173,15 @@ export async function messagesFor(dataDir: string, pid: number, { take = false }
     }
   }
   return found.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+}
+
+/** Whether message `id` still waits in a mailbox, for any session. */
+export async function messageWaiting(dataDir: string, id: string): Promise<boolean> {
+  try {
+    return (await fs.readdir(agentsFolder(dataDir))).some((name) => MESSAGE.exec(name)?.[2] === id);
+  } catch {
+    return false;
+  }
 }
 
 /** A message file's `about`, checked: null when it's absent or not one. */

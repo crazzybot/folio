@@ -13,6 +13,12 @@ function panelVar(name: string): number {
   return Number.isFinite(value) ? value : 0;
 }
 
+/** Where the agent panel is docked now, from the room the page keeps for it; null while it's hidden. */
+export function panelPlace(): "bottom" | "right" | null {
+  if (panelVar("--agent-panel-width") > 0) return "right";
+  return panelVar("--agent-panel-height") > 0 ? "bottom" : null;
+}
+
 /** The height, from the window's top, that isn't under the agent panel. */
 export function visibleHeight(): number {
   return window.innerHeight - panelVar("--agent-panel-inset");

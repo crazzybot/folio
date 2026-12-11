@@ -19,6 +19,10 @@ interface RoundDialogProps {
   /** Open a document of the round, by its workspace location. */
   onOpenDocument: (location: string) => void;
   onClose: () => void;
+  /** The last Commit this round's state: "Asked Claude Code to commit · Committed abc123" (request-answers.md). */
+  lastRequest?: string | null;
+  /** Open that request in Messages. */
+  onOpenRequest?: (() => void) | undefined;
 }
 
 /**
@@ -36,6 +40,8 @@ export default function RoundDialog({
   onOpenInEditor,
   onOpenDocument,
   onClose,
+  lastRequest = null,
+  onOpenRequest,
 }: RoundDialogProps): React.ReactElement {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -143,6 +149,17 @@ export default function RoundDialog({
           )}
         </div>
 
+        {lastRequest !== null && (
+          <p className={styles.lastRequest}>
+            {onOpenRequest === undefined ? (
+              lastRequest
+            ) : (
+              <button type="button" className={styles.requestLink} onClick={onOpenRequest} title="Open it in Messages">
+                {lastRequest}
+              </button>
+            )}
+          </p>
+        )}
         <footer className={styles.footer}>
           {agent === null && <span className={styles.hint}>No agent is in a review loop here: copy the request to give it one.</span>}
           {agent !== null && (

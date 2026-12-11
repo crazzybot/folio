@@ -122,6 +122,7 @@ function setup(
     answer?: boolean;
     /** The folder picked in the header's menu, by index. */
     pick?: number | null;
+    tab?: "agent" | "messages";
   } = {},
 ) {
   let current: string | null = workspace;
@@ -131,6 +132,8 @@ function setup(
   const endedLoops: number[] = [];
   const asked: { message: string; detail: string; button: string }[] = [];
   const menus: { choices: unknown[]; at: { x: number; y: number } }[] = [];
+  const tabs: string[] = [];
+  const shown: boolean[] = [];
   const win = fakeWindow(options.windowHeight, options.windowWidth);
   const panel: Panel = new AgentPanel(win as never, {
     url: "app://folio/agent.html",
@@ -138,11 +141,13 @@ function setup(
     command: options.command ?? "claude",
     workspace: () => current,
     position: options.position ?? "bottom",
+    ...(options.tab === undefined ? {} : { tab: options.tab }),
+    onTabChange: ({ tab }) => tabs.push(tab),
     onLayout: ({ height, width, gap }) => layouts.push([height, width, gap]),
     size: options.size ?? null,
     onPositionChange: (position) => positions.push(position),
     onSizeChange: (size) => sizes.push(size),
-    onVisible: () => undefined,
+    onVisible: (visible) => shown.push(visible),
     openExternal: () => undefined,
     backgroundColor: () => "#000",
     loops: () => [],
@@ -170,6 +175,8 @@ function setup(
     endedLoops,
     asked,
     menus,
+    tabs,
+    shown,
     page,
     sent,
     setWorkspace: (folder: string | null) => {
@@ -299,6 +306,60 @@ describe("AgentPanel sessions", () => {
     const notFound = process.platform === "win32" ? 9009 : 127;
     pty.exit(notFound);
     expect(sent("agent:exit")).toEqual([{ code: notFound, missing: { program: "claude", installUrl: expect.stringContaining("https://") } }]);
+  });
+});
+
+describe("AgentPanel tabs", () => {
+  it("shows Messages in the panel's room without its view or a session", () => {
+    const { panel, page, layouts, shown } = setup({ tab: "messages" });
+    panel.show();
+    expect(page()).toBeNull();
+    expect(ptys).toHaveLength(0);
+    expect(layouts.at(-1)).toEqual([320, 0, 0]);
+    expect(shown).toEqual([true]);
+  });
+
+  it("hides the terminal on Messages and keeps the session running behind it", () => {
+    const { panel, page, tabs, shown } = setup();
+    const pty = open(panel);
+    panel.show(null, "messages");
+    expect(page()?.visible).toBe(false);
+    expect(pty.killed).toBe(false);
+    expect(tabs).toEqual(["messages"]);
+    panel.show(null, "agent");
+    expect(page()?.visible).toBe(true);
+    expect(ptys).toHaveLength(1);
+    // Switching tabs isn't showing the panel again
+    expect(shown).toEqual([true]);
+  });
+
+  it("hides the panel from a tab's button only when that tab shows", () => {
+    const { panel } = setup();
+    panel.toggleTab("messages");
+    expect(panel.isVisible).toBe(true);
+    panel.toggleTab("agent");
+    expect(panel.isVisible).toBe(true);
+    expect(panel.currentTab).toBe("agent");
+    panel.toggleTab("agent");
+    expect(panel.isVisible).toBe(false);
+  });
+
+  it("opens again on the tab it was left on, and on the agent for Open Agent Here", async () => {
+    const { panel } = setup();
+    panel.show(null, "messages");
+    panel.hide();
+    panel.toggle();
+    expect(panel.currentTab).toBe("messages");
+    await panel.openIn(path.join(workspace, "specs"));
+    expect(panel.currentTab).toBe("agent");
+  });
+
+  it("tells the agent's page when Messages has news, and again when it reloads", () => {
+    const { panel, sent } = setup();
+    open(panel);
+    panel.setMessagesNews(true);
+    panel.ready(80, 24);
+    expect(sent("agent:messages-news")).toEqual([false, true, true]);
   });
 });
 

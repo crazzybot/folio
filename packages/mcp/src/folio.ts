@@ -7,6 +7,7 @@
  * them with its own tools. Only marks in the data folder change.
  */
 
+import { randomBytes } from "node:crypto";
 import { rmSync, watch } from "node:fs";
 import type { FSWatcher } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -14,6 +15,7 @@ import path from "node:path";
 import { agentsFolder, dropMessages, messagesFor, presenceFile, stopFile, stopRequested, writePresence } from "../../core/src/agents";
 import type { StopReason } from "../../core/src/agents";
 import { filesOnOtherBranches } from "../../core/src/git";
+import { answerRequest, findRequest, markTaken, shortRequestId } from "../../core/src/requests";
 import { listMarks, MarkError, MarksStore, newRoundId, realPath } from "../../core/src/marks";
 import type { AgentNoteRequest, DocumentMarks, DocumentNote, Highlight, NoteState, Round } from "../../core/src/marks";
 import { frameworkUnits, unitWithMain } from "../../core/src/presets";
@@ -108,10 +110,14 @@ export interface SentNotes {
   message?: string;
   /** What the latest message is about, when it names a document or folder. */
   about?: MessageAbout;
+  /** The short ids of the messages the agent answers with folio_reply (request-answers.md): only those the app keeps. */
+  requests?: string[];
 }
 
 export interface ReplyRequest {
   noteId?: string | undefined;
+  /** Instead of noteId: the user's message from Folio being answered (request-answers.md). */
+  messageId?: string | undefined;
   path?: string | undefined;
   text: string;
   addressed?: boolean | undefined;
@@ -358,7 +364,7 @@ export class Folio {
         // A send writes one record per document, and the message beside
         // them: let the app finish it, so they all come together
         await this.marksChange(SETTLE_MS, request.signal);
-        const sent = await this.sentAfter(after);
+        const sent = await this.sentAfter(after, client);
         if (sent !== null) {
           // Until the agent calls again, it's working on these
           await this.announce({ state: "working", since: sent.since }, client);
@@ -460,7 +466,7 @@ export class Folio {
    * same second as `after` counts, unless this session already had it. The
    * rounds are marked picked up, so the app shows their notes being worked on.
    */
-  private async sentAfter(after: number): Promise<SentNotes | null> {
+  private async sentAfter(after: number, client: string): Promise<SentNotes | null> {
     const picked: ReviewDocument[] = [];
     let latest = after;
     for (const { doc, marks, rounds } of await this.roundsAfter(after)) {
@@ -484,9 +490,23 @@ export class Folio {
     const messages = (await messagesFor(this.dataDir, this.session, { take: true })).filter((m) => m.text.trim() !== "");
     const message = messages.map((m) => m.text.trim()).join("\n\n");
     if (picked.length === 0 && message === "") return null;
-    const formatted = formatReviewNotes(picked, reviewIntroSetting(this.settings()), { noteIds: true, message: messages });
+    // A message the app keeps as a request gets its id, to be answered by;
+    // the request records that this session took it
+    const requests: string[] = [];
+    const said = [];
+    for (const m of messages) {
+      const kept = await this.taken(m.id, client);
+      if (kept) requests.push(shortRequestId(m.id));
+      said.push({
+        ...m,
+        ...(kept ? { id: shortRequestId(m.id) } : { id: undefined }),
+        ...(m.inReplyTo === undefined ? {} : { inReplyTo: shortRequestId(m.inReplyTo) }),
+      });
+    }
+    const formatted = formatReviewNotes(picked, reviewIntroSetting(this.settings()), { noteIds: true, message: said });
     const about = messages[messages.length - 1]?.about;
     return {
+      ...(requests.length === 0 ? {} : { requests }),
       text: formatted.text,
       notes: formatted.notes.length + formatted.documentNotes,
       documents: picked.length,
@@ -494,6 +514,16 @@ export class Folio {
       ...(message === "" ? {} : { message }),
       ...(about === undefined ? {} : { about }),
     };
+  }
+
+  /** Record that this session took message `id`; false when the app keeps no request for it (an older app). */
+  private async taken(id: string, client: string): Promise<boolean> {
+    try {
+      return await markTaken(this.dataDir, id, client);
+    } catch {
+      // A malformed id, or an unwritable data folder: the message still reaches the agent
+      return false;
+    }
   }
 
   /**
@@ -561,6 +591,7 @@ export class Folio {
     if (kind === "question" && request.addressed === true) {
       throw new FolioError("kind: question asks the user something: leave addressed out, and set it once you've recorded their answer");
     }
+    if (request.messageId !== undefined) return this.answerMessage(request, client);
     const body = { author: { kind: "agent", name: client }, text: request.text, addressed: request.addressed === true, passage, options, kind };
     try {
       if (request.noteId !== undefined) {
@@ -593,7 +624,37 @@ export class Folio {
       if (err instanceof MarkError) throw new FolioError(err.message);
       throw err;
     }
-    throw new FolioError("Give noteId for a note on a passage, or path for the note on a document as a whole");
+    throw new FolioError("Give noteId for a note on a passage, path for the note on a document as a whole, or messageId for a message");
+  }
+
+  /** Answer the user's message `messageId`: kept beside its request, for the app's Messages panel. */
+  private async answerMessage(request: ReplyRequest, client: string): Promise<string> {
+    const id = (request.messageId ?? "").trim().toLowerCase();
+    if (!/^[0-9a-f]{8,32}$/.test(id)) throw new FolioError(`${request.messageId} isn't a message id: 8 hex digits, as the message's line gives it`);
+    if (request.noteId !== undefined || request.path !== undefined) throw new FolioError("Give messageId alone, without noteId or path");
+    if (request.passage !== undefined) throw new FolioError("passage is for a note on a passage: a message has none");
+    const found = await findRequest(this.dataDir, id);
+    if (found === "several") throw new FolioError(`Several messages start with ${request.messageId}: give more of its id`);
+    if (found === null) {
+      throw new FolioError(
+        `No message ${request.messageId} kept in Folio: the user cleared it, or this version of Folio doesn't keep answers. Tell the user here instead.`,
+      );
+    }
+    const options = request.options;
+    const reply = {
+      id: randomBytes(8).toString("hex"),
+      author: { kind: "agent" as const, name: client },
+      text: request.text,
+      at: new Date().toISOString(),
+      ...(options === undefined ? {} : { options }),
+      ...(request.kind === "question" ? { kind: "question" as const } : {}),
+    };
+    await answerRequest(this.dataDir, found.id, reply, request.addressed === true);
+    const short = shortRequestId(found.id);
+    if (options !== undefined || request.kind === "question") {
+      return `Answered message ${short}; the user answers in Folio, and their answer comes to you as a message that names it.`;
+    }
+    return request.addressed === true ? `Answered message ${short}, marked done.` : `Answered message ${short}.`;
   }
 
   // ── The agent's own notes ────────────────────────────────────────────────

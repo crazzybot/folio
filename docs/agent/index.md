@@ -23,6 +23,7 @@ names still exist.
 | Git (read-only) | `packages/core/src/git.ts`, `desktop/src/git.ts`; this round: `desktop/src/round.ts`, `frontend/src/round.ts` |
 | The review loop and the MCP server | `packages/mcp/src/folio.ts`, `packages/core/src/reviewNotes.ts`, `packages/core/src/agents.ts`, `plugins/folio/skills/` |
 | The agent panel | `desktop/src/agentPanel.ts`, `frontend/src/agent/main.ts` |
+| Messages: requests sent to agents and their answers, a tab of the agent panel | `packages/core/src/requests.ts`, `desktop/src/requests.ts`, `frontend/src/requests.ts`, `frontend/src/components/MessagesPanel.tsx` (drawn by the page in the panel's room: `PanelTab` in `desktop/src/agentPanel.ts`) |
 | The app's shell, menus, settings | `frontend/src/App.tsx`, `buildMenu` in `desktop/src/main.ts`, `desktop/src/settings.ts` |
 
 Each feature's design doc is in `docs/design/`, named after it.
@@ -43,6 +44,7 @@ Each feature's design doc is in `docs/design/`, named after it.
         └──────────────► ~/.folio ◄───────────────────────────┘
                           marks/<record id>.json
                           reads/, snapshots/, agents/<pid>.json, <pid>.stop
+                          requests/<id>.json (app), <id>.agent.json (server)
 ```
 
 - `packages/core/src` is **source, not a package**: the desktop app, the
@@ -74,7 +76,7 @@ Each feature's design doc is in `docs/design/`, named after it.
 - **Core files the frontend imports have no Node imports**:
   `reviewNotes.ts`, `frontMatter.ts`, `sections.ts`, `metadata.ts`,
   `headings.ts`, `agentNews.ts`, `sourceMap.ts`, `markTypes.ts`, `presets.ts`,
-  `changelog.ts`. Adding
+  `changelog.ts`, `requestTypes.ts`. Adding
   `fs` or `path` to one breaks the frontend build.
 - **Markdown is untrusted.** It's sanitized in
   `frontend/src/components/MarkdownViewer.tsx` (`rehype-sanitize`), and

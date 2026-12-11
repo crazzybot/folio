@@ -1,6 +1,6 @@
 # The agent's answer to a request
 
-Status: draft. Builds on [send-message.md](send-message.md),
+Status: implemented (2026-12-11), all three phases, on `feat/request-answers`. Builds on [send-message.md](send-message.md),
 [round-summary.md](round-summary.md) and
 [agent-questions.md](agent-questions.md).
 
@@ -18,8 +18,9 @@ took.
 | What gets an answer | Every message the Send dialog sends to a Live session, and **Commit this round** (which is sent the same way). **Copy** has no answer: the text leaves Folio |
 | How the agent answers | `folio_reply` with a `messageId`, as it answers a note with `noteId`: one tool, one habit. The answer can be a question, with options, as a reply on a note can |
 | Where it's kept | A request record per message in `~/.folio/requests/`, written by the app when it sends, answered by the MCP server. Not in the marks: a message has no document of its own (send-message.md, "Not a mark") |
+| Where the user sees it | Decided 2026-12-11: **Messages**, read as a chat with the agent: each message sent from **Send** or **This Round…**, and the agent's answers under it. A box at its foot sends another message, so the user can answer or follow up without opening **Send** (§3, §4). Changed the same day, after trying it: **Messages** is a tab of the agent panel, beside the agent's terminal, not a panel of its own (§3) |
 | The dialogs | Neither waits. **Send** and **This Round…** close as they do now; the answer arrives later and is kept |
-| Commits without an answer | Folio watches the repository after **Commit this round**: when `HEAD` moves, the request shows "Committed abc123: <subject>" whether or not the agent answers |
+| Commits without an answer | Decided 2026-12-11: answers by id (A) and the commit watch (C) together. Folio watches the repository after **Commit this round**: when `HEAD` moves, the request shows "Committed abc123: <subject>" whether or not the agent answers |
 | Not doing | A `folio_report` tool (a second way to say what `folio_reply` says, tied to nothing). Reading the agent's transcript (Claude Code's private format) |
 
 ## 1. The request record
@@ -36,29 +37,51 @@ beside the mailbox files it writes today (`postMessage` in
   "kind": "message",
   "text": "Implement it",
   "about": { "kind": "document", "path": "/Users/me/folio/docs/design/x.md" },
-  "root": "/Users/me/folio",
+  "workspace": "/Users/me/folio",
   "to": [{ "pid": 4242, "client": "Claude Code" }],
-  "answers": []
+  "notes": { "count": 4, "documents": ["docs/design/x.md"] }
 }
 ```
+
+- **`workspace`**: the folder open in Folio when it was sent. **Messages**
+  shows the open folder's requests.
+- **`notes`**: how many notes went with the message, and their documents,
+  for the chat's "4 notes on x.md". Absent for a message alone.
 
 - **`kind`**: `message`, or `commit` for **Commit this round**, which also
   keeps `round: { repository, branch, head }`: the commit `HEAD` was at
   when it was sent.
 - **The same id** as the mailbox file: the message the agent takes is
-  the request it answers.
+  the request it answers. A message to several sessions has one id, and
+  one mailbox file each with it.
 - **Two files, one writer each.** The app and the MCP servers are
   separate processes, and the marks store's atomic rename only means the
-  last writer wins. So the app writes `<id>.json` (the request, the
-  user's `answers`, `committed`, what's been seen) and only the server
-  writes `<id>.agent.json`: the agent's answers, and `done`. The thread
-  is the two merged by time.
+  last writer wins. So the app writes `<id>.json` (the request,
+  `committed`, and `seen`: when the user last saw its answers) and only
+  the server writes `<id>.agent.json`: `taken` and `takenBy` when its
+  wait gives the message to the agent, the agent's answers, and `done`.
+- **The user's answer is a request of its own** (decided while building,
+  2026-12-11), with `inReplyTo`: the request it answers, and `choice`
+  when it picks an option. It goes through the mailbox like any message,
+  so it needs an id the agent can answer, and the chat shows it under
+  the request it answers. Kept in the first request's file, it would
+  have no id of its own.
 - **Answers** use the marks' `Reply` shape (`markTypes.ts`): author,
   text, time, `kind`, `options`.
 - **Kept for 30 days**, then removed by the app at startup. A request is
   a conversation about a moment, not a record of the documents.
+- **Cleared by the user** sooner, from the **Messages** panel: **Remove**
+  on a request, or **Clear Messages** in the panel's header for all of
+  this folder's requests. The app removes both files. A message still
+  in the mailbox is left there, so the agent still gets it; its answer
+  then has no request to go under, and the server drops it (it writes
+  `<id>.agent.json` only beside an `<id>.json`).
 - **An older server** ignores the record: the message arrives as today,
-  and the request reads "Sent" with no answer. So the server that writes
+  and the request reads "Sent" with no answer while the session is live
+  (it took the message without saying so).
+- **An older app** writes no record: the server gives the message no id,
+  and `folio_reply` with a `messageId` it doesn't know says to answer in
+  the terminal. So the server that writes
   answers goes to npm before the app release that shows them, as with
   each mailbox change.
 
@@ -83,8 +106,13 @@ one line what you committed".
 `noteId`) instead of `noteId` or `path`. `passage` doesn't apply.
 `addressed: true` sets `done`; left out, the request stays open.
 
-The skills (`review-loop`, `draft`, `plan`, `implement`, `build`) say the
-same as the wait's instructions, in one line each.
+The `review-loop` skill says the same as the wait's instructions. The
+others (`draft`, `plan`, `implement`, `build`) wait "as
+`/folio:review-loop` does", so they follow it without a line of their
+own.
+
+A message that answers a request names it: "Message from the user
+(message 9f8e7d6c), answering message 1a2b3c4d: Commit anyway".
 
 ## 3. Where the user sees it
 
@@ -93,10 +121,41 @@ the status bar's line ("Claude Code answered your message", or "asked
 a question"), and a system notification when Folio is in the background.
 A click opens the request.
 
-**Kept** in one place for all requests: **Messages**, a list in the
-Marks view beside the notes, newest first. Each row is a request: the
-message, what it's about, who it went to, its state, and its answers as
-a thread, with option buttons on a question. Its states:
+**Kept** in **Messages**: a chat with the agent, oldest at the top and
+the newest at the foot, as a chat reads. It shows what was asked through
+Folio and what came back, whichever terminal the agent runs in.
+
+**Messages is a tab of the agent panel** (decided 2026-12-11, after
+trying it as a panel of its own). The panel has two tabs in its header:
+the agent (its terminal, "Claude Code · folio") and **Messages**. Both
+are a conversation with the agent, and side by side they took two
+columns from the documents and showed each answer twice. As a tab, it
+docks where the panel docks, at its size, and its edge resizes the
+panel. A dialog was the other choice: it suits **Send** and **This
+Round…**, which are done and closed, but answers come minutes later,
+and the user reads them beside the document they're about.
+
+- **Behind the tab, the session runs on.** **Messages** is drawn by the
+  document page in the room the panel keeps; the terminal's view is
+  hidden, not ended.
+- **Messages alone starts no session.** A user whose agent runs in
+  another terminal opens **Messages** and never starts one in Folio;
+  the agent's tab starts it, as opening the panel does.
+- **Opening it.** The speech bubble in the status bar opens the panel on
+  **Messages**, and **Claude Code** on the terminal; each hides the
+  panel when its tab already shows. ⌘J / Ctrl+J opens the tab used
+  last. The announcement, the notification, a notes-column card and
+  **This Round…** open **Messages**.
+- **News on the other tab.** An answer or a question arriving while the
+  terminal shows doesn't switch tabs: the user may be typing in it, and
+  the answer is in the terminal too. The **Messages** tab gets a dot,
+  and the status bar's line announces it.
+
+Each request is a bubble from the user: the message, what it's about
+(a link to the document, or "4 notes on x.md" when it went with notes
+from **Send**, or "Commit this round on feat/x"), and who it went to.
+Under it, its state and the agent's answers, with option buttons and
+**Answer…** on a question. A request's **×** removes it. Its states:
 
 | State | Reads |
 |---|---|
@@ -107,22 +166,38 @@ a thread, with option buttons on a question. Its states:
 | Commit seen | **Committed abc123: <subject>**, with or without an answer |
 | The session ended first | **Not taken**: the loop ended before the agent read it |
 
-And where the request started:
+And where the request started, a pointer into the panel:
 
-- **This Round…** shows the last commit request's state under its
+- **This Round…** shows the last commit request's state above its
   buttons: "Asked Claude Code to commit · Committed abc123", so the
   dialog opened again after the commit says what happened.
 - **A document's notes column**: a request about the document shows a
-  one-line card at the top, "You asked: Implement it · Claude Code: Done",
+  one-line card at the top, "Claude Code: Done · You asked: Implement it",
   which opens it in **Messages**.
 
-## 4. Answering the agent's question
+## 4. Writing again from Messages
 
-A question on a request ("The tests fail. Commit anyway?") waits for
-the user like a question on a note. The user picks an option or writes
-an answer in the request's thread. Folio sends it to the same session as
-a message that names the request ("About message 1a2b3c4d: Commit anyway"),
-through the mailbox, so the agent gets it in its loop.
+A box at the panel's foot sends a message, as **Send** does with no
+notes: it becomes a new request, at the foot of the chat, and goes to
+the session the last request went to. With more than one session live,
+a menu under the box picks it, by agent and folder. No
+session in a loop: the box is disabled, saying so ("No agent is
+waiting"), since the message would never be read.
+
+Answering the agent's question is a click on an option, or
+**Answer…**, which points the box at the question (**Cancel** or Escape
+points it back). The answer goes to the sessions the question came
+from while they're live, and names the request it answers
+("answering message 1a2b3c4d", §2). It shows under that request in the
+chat, not at the foot, so a question and its answer stay together. It
+goes through the mailbox, so the agent gets it in its loop.
+
+**Only the new message is sent**, never the chat before it. The agent
+already has the conversation in its own session; the chat is the
+user's record of it, and its requests are mostly unrelated (a commit,
+a batch of notes, a question about a document). A message from the box
+carries its text and, when it answers a request, that request's id, so
+the agent knows which question it answers without being told it again.
 
 ## 5. Commit this round, watched
 
@@ -133,16 +208,35 @@ writes `committed: { sha, subject }` into the request. The request then
 reads as committed even if the agent forgets to answer, or answers in
 the terminal only.
 
+**Both land on the same request.** The agent commits first and answers
+after, so `committed` is usually there before its answer. The request's
+thread shows them in time order, one under the other:
+
+```
+You: Commit this round on feat/x
+  ✓ Committed abc123: feat: the first run           (from git, 16:02)
+  Claude Code: Committed 4 files on feat/x. Done.   (its answer, 16:02)
+```
+
+The answer is found by the message id it gives, not by when it comes, so
+an answer that arrives after the commit (or after a second commit, or
+the next day) still goes under its own request. Only the first commit
+after the request is attached: a later one belongs to the next round.
+The status bar announces each, but once per request: when the answer
+follows the commit within a few seconds, it says "Claude Code committed
+abc123" once rather than twice.
+
 ## Phases
 
 1. The request record, `messageId` on `folio_reply`, the id on the
    message's line and the wait's instructions; `@crazzybot/folio-mcp`
    to npm first.
-2. **Messages** in the Marks view, the status bar line and the
-   notification; the card in the notes column; the plugin's skills.
+2. The **Messages** panel with its box for writing and answering (§4),
+   the status bar line and the notification; the card in the notes
+   column; the plugin's skills. The box comes with the panel: a chat
+   that can't be answered would leave the agent's questions waiting.
 3. **Commit this round** as a `commit` request, its state in **This
    Round…**, and the `HEAD` watch.
-4. Answering the agent's question (§4).
 
 ## Platforms
 

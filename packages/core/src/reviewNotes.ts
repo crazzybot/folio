@@ -116,14 +116,26 @@ export interface MessageAbout {
 export interface UserMessage {
   text: string;
   about?: MessageAbout | undefined;
+  /**
+   * The id the agent answers it by (request-answers.md), its first 8 hex
+   * digits; absent when the app keeps no answers.
+   */
+  id?: string | undefined;
+  /** The short id of the request it answers: the user's answer to the agent's question. */
+  inReplyTo?: string | undefined;
 }
 
-/** A message's first line as the agent reads it: "Message from the user, about docs/x.md: …". */
-export function messageLead(about: MessageAbout | undefined): string {
-  if (about === undefined) return "Message from the user: ";
+/**
+ * A message's first line as the agent reads it: "Message from the user
+ * (message 1a2b3c4d), about docs/x.md: …".
+ */
+export function messageLead(about: MessageAbout | undefined, id?: string, inReplyTo?: string): string {
+  const named = id === undefined ? "" : ` (message ${id})`;
+  const answering = inReplyTo === undefined ? "" : `, answering message ${inReplyTo}`;
+  if (about === undefined) return `Message from the user${named}${answering}: `;
   return about.kind === "document"
-    ? `Message from the user, about ${about.path}: `
-    : `Message from the user, about the documents in ${about.path}: `;
+    ? `Message from the user${named}${answering}, about ${about.path}: `
+    : `Message from the user${named}${answering}, about the documents in ${about.path}: `;
 }
 
 /** One document's notes to copy. */
@@ -400,7 +412,7 @@ export function formatReviewNotes(
   const said = messages.length > 0;
   for (const m of messages) {
     const [first = "", ...rest] = m.text.split(/\r?\n/);
-    out.push(`${messageLead(m.about)}${first}`, ...rest, "");
+    out.push(`${messageLead(m.about, m.id, m.inReplyTo)}${first}`, ...rest, "");
   }
   const notes: ReviewNote[] = [];
   let withoutLine = 0;

@@ -22,6 +22,16 @@ export interface NoteCard {
   where?: string;
 }
 
+/** A one-line card at the top of the column: a request about the document (request-answers.md §3). */
+export interface HeadCard {
+  /** "Claude Code: Done · You asked: Implement it". */
+  text: string;
+  /** Opens the request in Messages. */
+  onOpen: () => void;
+}
+
+const HEAD = "__request";
+
 /** Room between two cards. */
 const GAP = 8;
 
@@ -60,8 +70,11 @@ export default function NotesColumn({
   selected,
   onSlot,
   onOpen,
+  head = null,
 }: {
   cards: readonly NoteCard[];
+  /** Above the notes, at the top of the document: the latest request about it. */
+  head?: HeadCard | null;
   /** The column's left edge, from the left of the scrolling area. */
   left: number;
   hovered: string | null;
@@ -74,11 +87,14 @@ export default function NotesColumn({
   const [tops, setTops] = useState<ReadonlyMap<string, number> | null>(null);
 
   const layout = useCallback(() => {
-    const heights = cards.map((c) => refs.current.get(c.id)?.offsetHeight ?? 0);
-    const placed = stackCards(cards.map((c) => c.anchor), heights);
-    const next = new Map(cards.map((c, i) => [c.id, placed[i] ?? c.anchor]));
+    // The request's card first, at the top: the notes go under it when they'd overlap
+    const ids = [...(head === null ? [] : [HEAD]), ...cards.map((c) => c.id)];
+    const anchors = [...(head === null ? [] : [0]), ...cards.map((c) => c.anchor)];
+    const heights = ids.map((id) => refs.current.get(id)?.offsetHeight ?? 0);
+    const placed = stackCards(anchors, heights);
+    const next = new Map(ids.map((id, i) => [id, placed[i] ?? anchors[i] ?? 0]));
     setTops((prev) => (prev !== null && sameTops(prev, next) ? prev : next));
-  }, [cards]);
+  }, [cards, head]);
 
   useLayoutEffect(layout, [layout, selected]);
 
@@ -90,6 +106,21 @@ export default function NotesColumn({
 
   return (
     <div className={styles.column} role="list" aria-label="Notes">
+      {head !== null && (
+        <div
+          role="listitem"
+          ref={(el) => {
+            if (el === null) refs.current.delete(HEAD);
+            else refs.current.set(HEAD, el);
+          }}
+          className={`${styles.card} ${styles.request}`}
+          style={{ top: tops?.get(HEAD) ?? 0, left, visibility: tops?.has(HEAD) === true ? undefined : "hidden" }}
+        >
+          <button type="button" className={styles.open} onClick={head.onOpen} title={`${head.text}\nOpen it in Messages`}>
+            <span className={`${styles.text} ${styles.requestText}`}>{head.text}</span>
+          </button>
+        </div>
+      )}
       {cards.map((card) => {
         const top = tops?.get(card.id);
         const text = card.latest?.text ?? card.note;

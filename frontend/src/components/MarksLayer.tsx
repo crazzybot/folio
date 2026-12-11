@@ -22,7 +22,7 @@ import LockIcon from "./LockIcon";
 import NoteStateIcon from "./NoteStateIcon";
 import NoteThread from "./NoteThread";
 import NotesColumn from "./NotesColumn";
-import type { NoteCard } from "./NotesColumn";
+import type { HeadCard, NoteCard } from "./NotesColumn";
 import styles from "./MarksLayer.module.css";
 
 // The colour ⌘⇧H and Add note use: the last one picked
@@ -213,6 +213,8 @@ interface MarksLayerProps {
   inlineNotes?: boolean;
   /** Show notes as cards in a column beside the text, in place of their margin icons (NotesColumn). */
   notesColumn?: boolean;
+  /** The latest request about the document, a card at the top of the notes column (request-answers.md). */
+  requestCard?: HeadCard | null;
   highlights: readonly Highlight[];
   bookmarks: readonly Bookmark[];
   /** A mark of this document to scroll to. */
@@ -274,6 +276,7 @@ export default function MarksLayer({
   renderKey,
   inlineNotes = false,
   notesColumn = false,
+  requestCard = null,
   highlights,
   bookmarks,
   focus,
@@ -1424,6 +1427,7 @@ export default function MarksLayer({
           selected={popoverInCard ? popoverId : null}
           onSlot={setCardSlot}
           onOpen={(id, rect) => openPopover(id, rect)}
+          head={requestCard}
         />
       )}
 
