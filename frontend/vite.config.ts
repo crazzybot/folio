@@ -88,10 +88,14 @@ function demoStart(): string {
   return start.id;
 }
 
+// The app's version, for What's new in this release (whats-new.md)
+const VERSION = (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version;
+
 export default defineConfig(({ mode }) => ({
   plugins: [react(), thirdPartyNotices(), demoLinkPreview()],
   define: {
     __DEMO_START__: JSON.stringify(mode === "demo" ? demoStart() : ""),
+    __APP_VERSION__: JSON.stringify(VERSION),
   },
   // The live demo's bundle.json and workspace/ (desktop/scripts/demo-bundle.mjs),
   // served next to the app; other builds have no public files
@@ -124,7 +128,8 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     port: 3000,
-    // The shared core's browser-safe modules (sourceMap.ts) are imported from source
-    fs: { allow: [".", "../packages/core/src"] },
+    // The shared core's browser-safe modules (sourceMap.ts) are imported from
+    // source, and What's new reads the CHANGELOG
+    fs: { allow: [".", "../packages/core/src", "../CHANGELOG.md"] },
   },
 }));
