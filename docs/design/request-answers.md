@@ -154,6 +154,8 @@ and the user reads them beside the document they're about.
 Each request is a bubble from the user: the message, what it's about
 (a link to the document, or "4 notes on x.md" when it went with notes
 from **Send**, or "Commit this round on feat/x"), and who it went to.
+A commit request shows only "Commit this round on feat/x": its text is
+the agent's instructions, written by the app, not by the user.
 Under it, its state and the agent's answers, with option buttons and
 **Answer…** on a question. A request's **×** removes it. Its states:
 
@@ -184,9 +186,23 @@ a menu under the box picks it, by agent and folder. No
 session in a loop: the box is disabled, saying so ("No agent is
 waiting"), since the message would never be read.
 
+**About**, under the box, says what a new message is about, as the Send
+dialog's chip did (send-message.md, "What the message is about"): the
+document open beside the panel, each folder holding it below the
+recipient's root, nearest first, and **whole workspace**. It starts on
+the document, and keeps the user's choice while it's offered. An answer
+keeps its request's. This replaced the Send dialog's message on its
+own: the dialog's box now shows only with notes ticked, since a message
+that frames notes has to go in the same round as them, and **Copy**
+has no agent to send a message to.
+
 Answering the agent's question is a click on an option, or
 **Answer…**, which points the box at the question (**Cancel** or Escape
-points it back). The answer goes to the sessions the question came
+points it back). Any other answer has **Reply…**, which does the same,
+so a follow-up ("and the tests too") stays in its thread rather than
+starting a new request; the bar over the box says "Replying to" rather
+than "Answering", and **About** is hidden, since a reply keeps its
+request's. The answer goes to the sessions the question came
 from while they're live, and names the request it answers
 ("answering message 1a2b3c4d", §2). It shows under that request in the
 chat, not at the foot, so a question and its answer stay together. It

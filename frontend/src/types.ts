@@ -157,6 +157,8 @@ export interface OutgoingMessage {
   inReplyTo?: string;
   /** The option of the agent's question it picks. */
   choice?: number;
+  /** What a new message is about (an answer keeps its request's). */
+  about?: MessageAbout;
 }
 
 export interface MarksListing {

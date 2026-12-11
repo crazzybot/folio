@@ -86,7 +86,7 @@ import SettingsPanel from "./components/SettingsPanel";
 import SendNotesDialog, { ReviewNotesIcon, copyText } from "./components/SendNotesDialog";
 import { formatReviewNotes, reviewPath } from "./reviewNotes";
 import type { MessageAbout, UserMessage } from "./reviewNotes";
-import { aboutChoices, agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, othersSentence, othersTitles, othersToSend, picked, pickedUpBy, sendDocuments, sendGroups, unsentCount } from "./sending";
+import { agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, othersSentence, othersTitles, othersToSend, picked, pickedUpBy, sendDocuments, sendGroups, unsentCount } from "./sending";
 import { newReplies, newsByDoc, repliedNotes, repliesParts, repliesSummary } from "./threads";
 import type { AboutChoice, Picked, SendItem, StateFilter } from "./sending";
 import type { Located } from "./marksView";
@@ -1136,23 +1136,13 @@ function AppInner(): React.ReactElement {
     [reviewIntroText, unitList],
   );
 
-  // The agents Send reaches, and what the message can be about: their root bounds the folder offered
+  // The agents Send reaches
   const sendingAgents = useMemo(
     () => (sending === null ? [] : agents.filter((a) => sending.docs.some((d) => agentsFor([a], d.doc.location).length > 0))),
     [agents, sending],
   );
-  const sendingAbout = useMemo(
-    () =>
-      aboutChoices({
-        docs: sending?.docs.map((d) => d.doc) ?? [],
-        forDocument: sending?.forDocument === true,
-        focus,
-        root: sendingAgents[0]?.location ?? "",
-      }),
-    [sending, focus, sendingAgents],
-  );
 
-  /** A chip's choice as the agent is given it: the path the notes use, a folder's with its separator. */
+  /** An **About** choice in Messages as the agent is given it: the path the notes use, a folder's with its separator. */
   const messageAboutOf = useCallback((choice: AboutChoice): MessageAbout | undefined => {
     if (choice.kind === "workspace") return undefined;
     const platform = window.markdownApi?.platform;
@@ -1221,17 +1211,11 @@ function AppInner(): React.ReactElement {
     return scope === null ? 0 : unsentCount(groupsFor([scope]));
   }, [openScope, groupsFor]);
 
-  // With an agent Live on the document, the dialog opens with nothing to
-  // send, for a message alone (send-message.md)
-  const canOpenSend = useMemo(
-    () => canCopyReview || (contentId !== null && sendTo !== null),
-    [canCopyReview, contentId, sendTo],
-  );
-
+  // Only with notes: a message on its own is written in Messages (request-answers.md)
   const openSendDialog = useCallback(() => {
     const scope = openScope();
-    if (scope !== null && canOpenSend) setSending({ title: scope.doc.filename, docs: [scope], forDocument: true });
-  }, [openScope, canOpenSend]);
+    if (scope !== null && canCopyReview) setSending({ title: scope.doc.filename, docs: [scope], forDocument: true });
+  }, [openScope, canCopyReview]);
 
   // From the Marks view: what it shows, with the documents' sources (the open one is loaded already)
   const showReviewNotes = useCallback(
@@ -1688,9 +1672,9 @@ function AppInner(): React.ReactElement {
       <button
         className={`${styles.sendBtn} ${unsent > 0 ? styles.sendBtnReady : ""} ${folded.has("send-label") ? styles.sendBtnCompact : ""}`}
         onClick={openSendDialog}
-        disabled={!canOpenSend}
+        disabled={!canCopyReview}
         aria-label={
-          !canOpenSend
+          !canCopyReview
             ? "Send review notes"
             : unsent > 0
               ? `Send review notes: ${unsent} not sent yet`
@@ -1699,9 +1683,7 @@ function AppInner(): React.ReactElement {
         title={
           canCopyReview
             ? `Send review notes: ${REVIEW_SHORTCUT} copies the unsent ones`
-            : canOpenSend
-              ? "Send review notes: no notes yet, but you can send the agent a message"
-              : "Send review notes: highlight a passage, or add a note on the document, first"
+            : "Send review notes: highlight a passage, or add a note on the document, first"
         }
         type="button"
       >
@@ -1736,6 +1718,8 @@ function AppInner(): React.ReactElement {
         if (doc !== undefined) go("/doc/" + encodeURIComponent(doc.id));
       }}
       focus={messagesFocus}
+      doc={selectedDoc}
+      messageAbout={messageAboutOf}
     />
   ) : null;
 
@@ -2070,8 +2054,6 @@ function AppInner(): React.ReactElement {
           agents={sendingAgents}
           groups={sendingGroups}
           format={formatPicks}
-          about={sendingAbout}
-          messageAbout={messageAboutOf}
           markSent={markSent}
           onMarkSentChange={setMarkSent}
           onSent={recordSent}

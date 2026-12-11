@@ -832,11 +832,12 @@ function registerIpcHandlers(): void {
     return requests.current();
   });
   // The Messages panel's box: a message to sessions `to`, or the user's
-  // answer to request `inReplyTo` (with `choice`, the option picked)
+  // answer to request `inReplyTo` (with `choice`, the option picked); a new
+  // message says what it's about, an answer keeps its request's
   ipcMain.handle("requests:send", async (event, value: unknown): Promise<MessageRequest | null> => {
     assertTrustedSender(event);
     if (typeof value !== "object" || value === null) throw new Error("Expected a message");
-    const { text, to, inReplyTo, choice } = value as { text?: unknown; to?: unknown; inReplyTo?: unknown; choice?: unknown };
+    const { text, to, inReplyTo, choice, about } = value as { text?: unknown; to?: unknown; inReplyTo?: unknown; choice?: unknown; about?: unknown };
     if (typeof text !== "string" || text.trim() === "" || text.length > 10_000) throw new Error("Expected the message's text");
     const answered = typeof inReplyTo === "string" ? requests.current().find((r) => r.id === inReplyTo) : undefined;
     if (inReplyTo !== undefined && answered === undefined) throw new Error("No such request");
@@ -848,7 +849,7 @@ function registerIpcHandlers(): void {
       to: liveSessions(to),
       inReplyTo: answered?.id,
       choice: picked,
-      about: answered?.about,
+      about: answered === undefined ? (messageAbout(about) ?? undefined) : answered.about,
     });
   });
   ipcMain.handle("requests:seen", async (event, ids: unknown): Promise<void> => {

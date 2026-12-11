@@ -21,6 +21,13 @@ turns them into the next release's section.
   open it from the speech bubble in the status bar. Needs
   `@crazzybot/folio-mcp` with `messageId` on `folio_reply`.
 
+### Changed
+
+- A message on its own is written in **Messages**, with **About**: the
+  document you're reading, one of its folders, or the whole workspace.
+  The Send dialog's **Message** box shows only with notes ticked, and
+  the header's **Send** is disabled on a document with no notes.
+
 ## [0.18.0] — 2026-12-10
 
 ### Added

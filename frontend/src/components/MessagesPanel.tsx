@@ -3,7 +3,8 @@
  * user asked agents through Folio and what came back, read as a chat. Each
  * request is the user's bubble (from Send, This Round… or the box below),
  * with its state and the agent's answers under it. The box at the foot
- * sends another message; on a question, it answers that request instead.
+ * sends another message, about the open document, a folder holding it or
+ * the whole workspace; on a question, it answers that request instead.
  * It's a tab of the agent panel, beside the agent's terminal, drawn here in
  * the room the panel keeps (desktop/src/agentPanel.ts): its header has both
  * tabs, and its edge resizes the panel as the terminal's does.
@@ -13,8 +14,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { aboutText, chatItems, defaultRecipient, hasNews, recipientsText, stateText } from "../requests";
 import type { ChatItem, ThreadEntry } from "../requests";
+import { panelAboutChoices } from "../sending";
+import type { AboutChoice } from "../sending";
 import { replyTime } from "../threads";
-import type { AgentSession, MessageRequest, OutgoingMessage } from "../types";
+import type { MessageAbout } from "../reviewNotes";
+import type { AgentSession, DocumentMeta, MessageRequest, OutgoingMessage } from "../types";
 import MessageText from "./MessageText";
 import styles from "./MessagesPanel.module.css";
 
@@ -43,7 +47,13 @@ interface MessagesPanelProps {
   onOpenPath?: ((path: string) => void) | undefined;
   /** The request to show first (a card or This Round… opened the panel on it). */
   focus?: string | null;
+  /** The document open beside the panel: a new message can be about it or a folder holding it. */
+  doc?: DocumentMeta | null;
+  /** A choice of **About** as the agent is given it; undefined for the whole workspace. */
+  messageAbout?: ((choice: AboutChoice) => MessageAbout | undefined) | undefined;
 }
+
+const choiceKey = (choice: AboutChoice) => `${choice.kind}:${choice.location}`;
 
 export default function MessagesPanel({
   requests,
@@ -59,12 +69,15 @@ export default function MessagesPanel({
   onResize,
   onOpenPath,
   focus = null,
+  doc = null,
+  messageAbout,
 }: MessagesPanelProps): React.ReactElement {
   const items = useMemo(() => chatItems(requests), [requests]);
   const [text, setText] = useState("");
   const [answering, setAnswering] = useState<MessageRequest | null>(null);
   const [recipient, setRecipient] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
+  const [aboutKey, setAboutKey] = useState<string | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -74,6 +87,9 @@ export default function MessagesPanel({
   // An answer goes to the sessions the question came from, when they're still live
   const answerTo = answering === null ? [] : sessions.filter((s) => answering.to.some((t) => t.pid === s.pid));
   const targets = answering !== null && answerTo.length > 0 ? answerTo : to === null ? [] : [to];
+  // What a new message is about: the user's choice while it's offered, else the open document
+  const aboutChoices = useMemo(() => panelAboutChoices(doc, to?.location ?? ""), [doc, to?.location]);
+  const about = aboutChoices.find((c) => choiceKey(c) === aboutKey) ?? aboutChoices[0];
 
   // What's shown is seen: answers that arrive while the panel is open too
   useEffect(() => {
@@ -106,7 +122,13 @@ export default function MessagesPanel({
   function submit(): void {
     const trimmed = text.trim();
     if (trimmed === "" || targets.length === 0 || sending) return;
-    void send({ text: trimmed, to: targets.map((s) => s.pid), ...(answering === null ? {} : { inReplyTo: answering.id }) });
+    const said = answering === null && about !== undefined ? messageAbout?.(about) : undefined;
+    void send({
+      text: trimmed,
+      to: targets.map((s) => s.pid),
+      ...(answering === null ? {} : { inReplyTo: answering.id }),
+      ...(said === undefined ? {} : { about: said }),
+    });
   }
 
   function pick(request: MessageRequest, option: string, index: number): void {
@@ -205,7 +227,9 @@ export default function MessagesPanel({
       >
         {answering !== null && (
           <div className={styles.answering}>
-            <span>Answering: {answering.answers[answering.answers.length - 1]?.text.split("\n")[0] ?? answering.text}</span>
+            <span>
+              {answering.state === "question" ? "Answering" : "Replying to"}: {answering.answers[answering.answers.length - 1]?.text.split("\n")[0] ?? answering.text}
+            </span>
             <button type="button" className={styles.linkBtn} onClick={() => setAnswering(null)} aria-label="Stop answering">
               Cancel
             </button>
@@ -232,6 +256,24 @@ export default function MessagesPanel({
           }}
         />
         <div className={styles.composerRow}>
+          {answering === null && messageAbout !== undefined && aboutChoices.length > 1 && (
+            <label className={styles.about}>
+              About:
+              <select
+                className={styles.aboutSelect}
+                value={about === undefined ? "" : choiceKey(about)}
+                onChange={(e) => setAboutKey(e.target.value)}
+                aria-label="What the message is about"
+                title="The agent is told what the message is about"
+              >
+                {aboutChoices.map((choice) => (
+                  <option key={choiceKey(choice)} value={choiceKey(choice)}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {answering === null && sessions.length > 1 ? (
             <select
               className={styles.recipient}
@@ -304,7 +346,9 @@ function Item({ item, onAnswer, onPick, onRemove, onOpenPath, disabled }: ItemPr
           ) : (
             <span className={styles.about}>{about}</span>
           ))}
-        <MessageText text={request.text} />
+        {/* A commit request's text is the agent's instructions, written by
+            the app: its label above says all the user asked */}
+        {request.kind !== "commit" && <MessageText text={request.text} />}
       </div>
       {thread.map((entry) => (
         <Entry key={entryKey(entry)} entry={entry} />
@@ -322,6 +366,12 @@ function Item({ item, onAnswer, onPick, onRemove, onOpenPath, disabled }: ItemPr
               Answer…
             </button>
           </>
+        )}
+        {/* Any other answer can be followed up in its thread, as a question is answered */}
+        {!asking && latest.answers.length > 0 && (
+          <button type="button" className={styles.linkBtn} disabled={disabled} onClick={() => onAnswer(latest)}>
+            Reply…
+          </button>
         )}
       </div>
     </li>

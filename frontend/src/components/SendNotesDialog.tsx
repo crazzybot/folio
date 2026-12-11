@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { MessageAbout, ReviewNotes, UserMessage } from "../reviewNotes";
-import { aboutShown, defaultSelection, picked } from "../sending";
-import type { AboutChoice, AboutKind, Picked, SendGroup, SendItem } from "../sending";
+import type { ReviewNotes, UserMessage } from "../reviewNotes";
+import { defaultSelection, picked } from "../sending";
+import type { Picked, SendGroup, SendItem } from "../sending";
 import { getItem, setItem } from "../storage";
 import { threadSummary } from "../threads";
 import type { AgentSession, SendMessage } from "../types";
@@ -13,11 +13,10 @@ import styles from "./SendNotesDialog.module.css";
 const IS_MAC = window.markdownApi?.platform === "darwin" || navigator.platform.toUpperCase().includes("MAC");
 const TAB_KEY = "folio.sendDialogTab";
 
-// The message being written (send-message.md): kept while the app runs, so
-// closing the dialog doesn't lose it, and never stored; with what it's
-// about, when the user picked that
+// The message with the notes (send-message.md): kept while the app runs, so
+// closing the dialog doesn't lose it, and never stored. A message on its
+// own, and what it's about, are written in Messages (request-answers.md)
 let draft = "";
-let draftAbout: AboutKind | null = null;
 
 /**
  * Write `text` to the clipboard. False when the page can't: outside a secure
@@ -51,10 +50,6 @@ interface SendNotesDialogProps {
   groups: readonly SendGroup[];
   /** The text the agent gets for the ticked notes, with the user's message first. */
   format: (picks: readonly Picked[], message?: UserMessage) => ReviewNotes;
-  /** What the message can be about, and the choice the chip starts on (send-message.md). */
-  about: { choices: readonly AboutChoice[]; preferred: AboutKind };
-  /** A choice as the agent is given it: the document's or folder's path; none for the workspace. */
-  messageAbout: (choice: AboutChoice) => MessageAbout | undefined;
   /** Don't send these notes again: copying makes them sent. */
   markSent: boolean;
   onMarkSentChange: (on: boolean) => void;
@@ -101,8 +96,6 @@ export default function SendNotesDialog({
   agents,
   groups,
   format,
-  about,
-  messageAbout,
   markSent,
   onMarkSentChange,
   onSent,
@@ -119,19 +112,13 @@ export default function SendNotesDialog({
   // The primary button: Send with an agent waiting, else Copy
   const primaryRef = useRef<HTMLButtonElement>(null);
   const textRef = useRef<HTMLPreElement>(null);
-  const messageRef = useRef<HTMLTextAreaElement>(null);
   const messageId = useId();
-  const aboutId = useId();
   const titleId = useId();
   const [tab, setTab] = useState<"list" | "text">(() => (getItem(TAB_KEY) === "text" ? "text" : "list"));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => defaultSelection(groups));
   const [showSent, setShowSent] = useState(false);
   const [status, setStatus] = useState<"idle" | "copied" | "sent" | "manual">("idle");
   const [message, setMessage] = useState(draft);
-  const said = message.trim();
-  const [chosenAbout, setChosenAbout] = useState<AboutKind | null>(draftAbout);
-  const shownAbout = aboutShown(about.choices, about.preferred, chosenAbout);
-  const saidAbout = messageAbout(shownAbout);
   const live = agents.length > 0;
   const recorded = useRef(false);
 
@@ -148,10 +135,11 @@ export default function SendNotesDialog({
   const keys = useMemo(() => new Set(groups.flatMap((g) => [...g.items, ...g.sentBefore].map((i) => i.key))), [groups]);
   const selected = useMemo(() => new Set([...chosen].filter((k) => keys.has(k))), [chosen, keys]);
   const picks = useMemo(() => picked(groups, selected), [groups, selected]);
-  const notes = useMemo(() => format(picks, { text: said, about: saidAbout }), [format, picks, said, saidAbout]);
   const count = picks.reduce((n, p) => n + p.highlights.length + (p.note === undefined ? 0 : 1), 0);
-  // Something to send: a note ticked, or a message typed
-  const ready = count > 0 || said !== "";
+  // The message goes with the notes: none ticked, none sent
+  const said = count > 0 ? message.trim() : "";
+  const notes = useMemo(() => format(picks, { text: said }), [format, picks, said]);
+  const ready = count > 0;
   const sentBefore = groups.reduce((n, g) => n + g.sentBefore.length, 0);
   const privateCount = groups.reduce((n, g) => n + g.privateCount, 0);
   const unplacedCount = groups.reduce((n, g) => n + g.unplacedCount, 0);
@@ -162,8 +150,6 @@ export default function SendNotesDialog({
     const opener = document.activeElement as HTMLElement | null;
     const primary = primaryRef.current;
     if (primary !== null && !primary.disabled) primary.focus();
-    // Nothing ticked: the message is the thing to write
-    else if (messageRef.current !== null) messageRef.current.focus();
     else dialogRef.current?.focus();
     return () => opener?.focus();
   }, []);
@@ -194,20 +180,14 @@ export default function SendNotesDialog({
     if (recorded.current) return;
     recorded.current = true;
     const to = agent === null ? [] : agents.map((a) => a.pid);
-    onSent(picks, markSent, agent, said === "" ? null : { text: said, to, ...(saidAbout === undefined ? {} : { about: saidAbout }) });
-    // Said: the next dialog starts empty, on its own default
+    onSent(picks, markSent, agent, said === "" ? null : { text: said, to });
+    // Said: the next dialog starts empty
     draft = "";
-    draftAbout = null;
   };
 
   const changeMessage = (text: string) => {
     draft = text;
     setMessage(text);
-  };
-
-  const chooseAbout = (kind: AboutKind) => {
-    draftAbout = kind;
-    setChosenAbout(kind);
   };
 
   const send = () => {
@@ -362,7 +342,7 @@ export default function SendNotesDialog({
           <div ref={listRef} className={styles.list} onKeyDown={onListKeyDown}>
             {groups.every((g) => g.items.length === 0) && (
               <p className={styles.empty}>
-                {sentBefore > 0 ? "Nothing new to send. Notes sent before are below." : "No notes to send. You can still send a message."}
+                {sentBefore > 0 ? "Nothing new to send. Notes sent before are below." : "No notes to send."}
               </p>
             )}
             {groups
@@ -422,40 +402,22 @@ export default function SendNotesDialog({
           </p>
         )}
 
-        <div className={styles.message}>
-          <div className={styles.messageHead}>
+        {/* A message frames the notes it goes with; one on its own is written in Messages */}
+        {count > 0 && (
+          <div className={styles.message}>
             <label htmlFor={messageId} className={styles.messageLabel}>
-              Message
+              Message with these notes
             </label>
-            {/* What the message is about: dimmed until there's a message, since it says nothing about the notes */}
-            <span className={styles.about} data-empty={said === "" || undefined}>
-              <label htmlFor={aboutId}>About:</label>
-              <select
-                id={aboutId}
-                className={styles.aboutSelect}
-                value={shownAbout.kind}
-                aria-label="What the message is about"
-                title="The agent is told what the message is about"
-                onChange={(e) => chooseAbout(e.target.value as AboutKind)}
-              >
-                {about.choices.map((choice) => (
-                  <option key={choice.kind} value={choice.kind}>
-                    {choice.label}
-                  </option>
-                ))}
-              </select>
-            </span>
+            <textarea
+              id={messageId}
+              className={styles.messageInput}
+              value={message}
+              rows={2}
+              placeholder={live ? `Tell ${agentNames(agents)} what to do with these notes` : "Goes first in the text, before the notes"}
+              onChange={(e) => changeMessage(e.target.value)}
+            />
           </div>
-          <textarea
-            id={messageId}
-            ref={messageRef}
-            className={styles.messageInput}
-            value={message}
-            rows={2}
-            placeholder={live ? `Tell ${agentNames(agents)} what to do next, with the notes or on its own` : "Goes first in the text, before the notes"}
-            onChange={(e) => changeMessage(e.target.value)}
-          />
-        </div>
+        )}
 
         <footer className={styles.footer}>
           {/* Notes only: hidden when the list has none, disabled while none is ticked */}
@@ -469,7 +431,7 @@ export default function SendNotesDialog({
             </span>
           ) : (
             <span className={styles.hint}>
-              {count === 0 && said !== "" ? "Message only" : `${count} note${count !== 1 ? "s" : ""}`}
+              {`${count} note${count !== 1 ? "s" : ""}`}
               {count > 0 && said !== "" ? " + message" : ""}
               {docs > 1 ? ` · ${docs} docs` : ""}
               {live ? ` · to ${agentNames(agents)}` : ""}
