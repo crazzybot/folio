@@ -8,6 +8,12 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Added
+
+- After an update, Folio shows what's new once: the changes in each
+  version since the one you had, from the release notes. **Help → What's
+  New in Folio** shows the current version's again.
+
 ## [0.18.0] — 2026-12-10
 
 ### Added

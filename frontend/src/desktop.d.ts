@@ -77,8 +77,8 @@ interface MarkdownDesktopApi {
     onShow(callback: () => void): () => void;
   };
   /**
-   * Subscribe to Edit menu commands ("open", "next", "previous", "search-text",
-   * "highlight", "bookmark"); returns an unsubscribe function.
+   * Subscribe to menu commands ("open", "next", "previous", "search-text",
+   * "highlight", "bookmark", "whats-new"…); returns an unsubscribe function.
    */
   onFindCommand(callback: (command: string) => void): () => void;
   /** The user's custom.css (View → Edit Custom CSS…), or null. */

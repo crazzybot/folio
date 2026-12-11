@@ -73,7 +73,8 @@ Each feature's design doc is in `docs/design/`, named after it.
   `findPassage`).
 - **Core files the frontend imports have no Node imports**:
   `reviewNotes.ts`, `frontMatter.ts`, `sections.ts`, `metadata.ts`,
-  `headings.ts`, `agentNews.ts`, `sourceMap.ts`, `markTypes.ts`, `presets.ts`. Adding
+  `headings.ts`, `agentNews.ts`, `sourceMap.ts`, `markTypes.ts`, `presets.ts`,
+  `changelog.ts`. Adding
   `fs` or `path` to one breaks the frontend build.
 - **Markdown is untrusted.** It's sanitized in
   `frontend/src/components/MarkdownViewer.tsx` (`rehype-sanitize`), and
