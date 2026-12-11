@@ -42,6 +42,8 @@ export interface DocumentMeta {
   location: string; // relative path from workspace root, forward-slash separated
   title: string;
   created: string; // ISO-8601
+  /** When the file's content last changed (its mtime), ISO-8601: the list's Modified order. */
+  modified?: string;
   headings: Heading[];
   /** Left out when the document has none of its fields. */
   meta?: Metadata;

@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { searchDocuments } from "../api";
 import { documentName, titleIsName } from "../docName";
 import { documentNumber, titleWithoutNumber } from "../docNumber";
+import { compareDocuments } from "../documentSort";
+import type { DocumentSort } from "../documentSort";
 import { buildDocumentTree, foldersAboveUnits, foldersContaining } from "../documentTree";
 import { partPrefix, unitKind, unitStateText } from "../frameworks";
 import type { FrameworkUnit } from "../frameworks";
@@ -37,6 +39,7 @@ import { BranchIcon, WorktreeIcon } from "./GitIcons";
 import HoverCard from "./HoverCard";
 import { DocumentCard, FolderCard } from "./HoverCardContent";
 import MarkdownIcon from "./MarkdownIcon";
+import SortMenu from "./SortMenu";
 import StatusIcon from "./StatusIcon";
 import { tasksText } from "./TaskProgress";
 import styles from "./DocumentList.module.css";
@@ -130,6 +133,9 @@ interface DocumentListProps {
   /** Group the list by folder (sidebar header toggle; also in Settings). */
   grouped: boolean;
   onGroupedChange: (grouped: boolean) => void;
+  /** The documents' order in each folder and in the flat list (Sort menu; document-sort.md). */
+  sort?: DocumentSort;
+  onSortChange?: (sort: DocumentSort) => void;
   /** Search document text too (search box toggle, ⇧⌘F; also in Settings). */
   fullText: boolean;
   onFullTextChange: (on: boolean) => void;
@@ -201,6 +207,8 @@ export default function DocumentList({
   onSearchQueryChange,
   grouped,
   onGroupedChange,
+  sort = "name",
+  onSortChange,
   fullText,
   onFullTextChange,
   focus,
@@ -314,7 +322,8 @@ export default function DocumentList({
   // once the search returns. Ranked: title, then heading, then text matches.
   const results = useMemo((): ResultEntry[] => {
     const q = trimmed.toLowerCase();
-    if (!q) return documents.map((doc) => ({ doc, titleMatch: false, headings: [], content: undefined }));
+    // Not searching: the flat list, in the chosen order; results stay by match
+    if (!q) return [...documents].sort(compareDocuments(sort)).map((doc) => ({ doc, titleMatch: false, headings: [], content: undefined }));
     const entries: ResultEntry[] = [];
     for (const doc of documents) {
       const titleMatch = doc.title.toLowerCase().includes(q) || doc.filename.toLowerCase().includes(q);
@@ -329,7 +338,7 @@ export default function DocumentList({
     }
     const rank = (e: ResultEntry) => (e.titleMatch ? 0 : e.headings.length > 0 ? 1 : 2);
     return entries.sort((a, b) => rank(a) - rank(b)); // stable: list order within a rank
-  }, [documents, trimmed, contentResults]);
+  }, [documents, trimmed, contentResults, sort]);
 
   // Opening a result goes to its first text match, else its first matching heading
   const openEntry = (entry: ResultEntry) => {
@@ -345,7 +354,7 @@ export default function DocumentList({
 
   // ── Group by folder (shown while not searching) ────────────────────────────
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(loadExpanded);
-  const tree = useMemo(() => buildDocumentTree(documents, units), [documents, units]);
+  const tree = useMemo(() => buildDocumentTree(documents, units, compareDocuments(sort)), [documents, units, sort]);
   const prefixes = useMemo(() => {
     const byId = new Map<string, { prefix: string; title: string }>();
     for (const doc of documents) {
@@ -838,6 +847,7 @@ export default function DocumentList({
                   badgeClassName={styles.filterBadge}
                 />
               )}
+            {onSortChange !== undefined && <SortMenu sort={sort} onSortChange={onSortChange} buttonClassName={styles.toolBtn} />}
             <button
               type="button"
               className={`${styles.toolBtn} ${grouped ? styles.toolBtnOn : ""}`}

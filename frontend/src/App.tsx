@@ -32,6 +32,7 @@ import {
   useDocStyle,
   useFontSize,
   useGroupByFolder,
+  useDocumentSort,
   nextNotePlace,
   useNotePlace,
   useOutlinePinned,
@@ -432,6 +433,7 @@ function AppInner(): React.ReactElement {
   // Beside chosen, but the view too narrow for the column: notes are shown inline
   const [notesShownInline, setNotesShownInline] = useState(false);
   const [groupByFolder, setGroupByFolder] = useGroupByFolder();
+  const [documentSort, setDocumentSort] = useDocumentSort();
   const [searchDocumentText, setSearchDocumentText] = useSearchDocumentText();
   const reviewIntro = useReviewIntro();
   // The opening line of copied review notes: undefined for the default, null for none
@@ -1800,6 +1802,8 @@ function AppInner(): React.ReactElement {
             onSearchQueryChange={setSearchQuery}
             grouped={groupByFolder}
             onGroupedChange={setGroupByFolder}
+            sort={documentSort}
+            onSortChange={setDocumentSort}
             fullText={searchDocumentText}
             onFullTextChange={setSearchDocumentText}
             focus={focus}

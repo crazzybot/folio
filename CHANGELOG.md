@@ -10,6 +10,9 @@ turns them into the next release's section.
 
 ### Added
 
+- **Sort documents** in the sidebar header orders the Documents list by
+  title, by when the file was modified, by file name, or by status.
+
 - After an update, Folio shows what's new once: the changes in each
   version since the one you had, from the release notes. **Help → What's
   New in Folio** shows the current version's again.

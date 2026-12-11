@@ -124,6 +124,7 @@ async function buildMeta(workspace: string, fullPath: string): Promise<DocumentM
     location,
     title: extractTitle(head, path.basename(fullPath, path.extname(fullPath))),
     created: new Date(stat.ctimeMs).toISOString(),
+    modified: new Date(stat.mtimeMs).toISOString(),
     headings: head === null ? [] : extractHeadings(head),
     ...(meta === null ? {} : { meta }),
   };
