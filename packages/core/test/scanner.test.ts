@@ -44,7 +44,9 @@ describe("scanWorkspace", () => {
     const docs = await scanWorkspace(WORKSPACE, SKIP);
     const doc = docs[0];
     if (doc === undefined) throw new Error("no documents");
-    expect(doc.modified).toBe(statSync(path.join(WORKSPACE, doc.location)).mtime.toISOString());
+    // Within a millisecond: stat's mtime and the scanner's Date from mtimeMs can round a fraction differently
+    const mtime = statSync(path.join(WORKSPACE, doc.location)).mtimeMs;
+    expect(Math.abs(Date.parse(doc.modified ?? "") - mtime)).toBeLessThan(1);
   });
 });
 
