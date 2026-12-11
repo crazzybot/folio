@@ -81,6 +81,10 @@ export default function MessagesPanel({
     if (fresh.length > 0) onSeen(fresh);
   }, [requests, onSeen]);
 
+  // Every bubble shown: an answer or a follow-up joins an item's thread
+  // without adding an item, and must scroll into view too
+  const entries = items.reduce((n, item) => n + 1 + item.thread.length, 0);
+
   // The newest at the foot, as a chat reads; or the request asked for
   useEffect(() => {
     const list = listRef.current;
@@ -88,7 +92,7 @@ export default function MessagesPanel({
     const target = focus === null ? null : list.querySelector<HTMLElement>(`[data-request="${CSS.escape(focus)}"]`);
     if (target !== null) target.scrollIntoView({ block: "nearest" });
     else list.scrollTop = list.scrollHeight;
-  }, [items.length, focus]);
+  }, [entries, focus]);
 
   async function send(message: OutgoingMessage): Promise<void> {
     setSending(true);
