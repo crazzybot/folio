@@ -12,7 +12,6 @@ turns them into the next release's section.
 
 - **Sort documents** in the sidebar header orders the Documents list by
   title, by when the file was modified, by file name, or by status.
-
 - After an update, Folio shows what's new once: the changes in each
   version since the one you had, from the release notes. **Help → What's
   New in Folio** shows the current version's again.
@@ -21,8 +20,8 @@ turns them into the next release's section.
   terminal. After **Commit this round**, Folio shows the commit when it
   comes. Answer the agent's questions, or write again, from the box at
   the bottom. It's a tab of the agent panel, beside **Claude Code**:
-  open it from the speech bubble in the status bar. Needs
-  `@crazzybot/folio-mcp` with `messageId` on `folio_reply`.
+  open it from the speech bubble in the status bar. Needs Folio MCP
+  server 0.11.0.
 
 ### Changed
 
