@@ -8,6 +8,12 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Changed
+
+- The box in **Messages** replies to the agent's last answer, so typing
+  under it stays in its thread. **New message** above the box starts
+  another, as Folio does by itself when you're reading another document.
+
 ### Fixed
 
 - With several agents waiting on the same folder, **Send** gives your

@@ -240,14 +240,19 @@ agent session, so you can use it with an agent in your own terminal.
   feat: …") when it comes, whether or not the agent answers.
 - **Questions.** When the agent asks something ("The tests fail. Commit
   anyway?"), pick one of its options, or click **Answer…** and type. Your
-  answer goes under the question, and to the same agent. Under any
-  other answer, **Reply…** does the same, to follow it up in its thread.
-- **Write again.** The box at the bottom sends another message, to the
-  agent your last message went to. With more than one agent Live, choose
+  answer goes under the question, and to the same agent.
+- **Reply.** When the agent has answered, the box at the bottom replies to
+  it: the bar above it says to what ("Replying to: …"), and a line
+  beside the thread marks it. To reply in another thread, click
+  **Reply…** under its answer.
+- **Start a new message.** Click **New message** in that bar. The box
+  starts one by itself while the agent is still working on your last one,
+  and when you're reading another document than the thread is about. It goes
+  to the agent your last message went to. With more than one agent Live, choose
   which one under the box. With none, the box is off. Only the new
   message is sent: the agent already has the rest in its session.
   `⌘↩` / `Ctrl+Enter` sends.
-- **About.** Above the box, **About** says what the message is about, so
+- **About.** Above the box, **About** says what a new message is about, so
   "implement it" reaches the agent with the document it means. It starts
   on the document you're reading; pick one of its folders or **whole
   workspace** instead.

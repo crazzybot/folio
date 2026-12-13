@@ -170,6 +170,13 @@
   gap: 6px;
 }
 
+/* The thread the box answers: tied to the bar over the box, wherever it is in the chat */
+.replying {
+  margin-left: calc(-1 * var(--space-2));
+  padding-left: calc(var(--space-2) - 2px);
+  border-left: 2px solid var(--color-accent);
+}
+
 .bubble {
   display: flex;
   flex-direction: column;
