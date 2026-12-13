@@ -18,6 +18,9 @@ turns them into the next release's section.
   Needs the next Folio MCP server release after 0.11.0.
 - In **Messages**, **About** is above the box, so the menu of agents
   beside **Send** has room for their names.
+- An open note stays where it is on screen when the agent's answers or
+  edits change the text around it, also after you drag it. It used to jump
+  up or down, or out of view when its passage was rewritten.
 
 ## [0.19.0] — 2026-12-12
 

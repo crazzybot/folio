@@ -214,6 +214,14 @@ work the same way:
 - A popover a note was sent from stays open when a reload loses its
   highlight (the agent rewrote the passage without saying what replaced
   it): it keeps its place rather than closing as the reply arrives.
+- An open popover keeps its height in the view when answers or edits change
+  the text around it. It's placed in the document's content, so while the
+  scroll is corrected to keep the text in view still, the popover has to be
+  moved with it (`holdPopover` in `MarksLayer`). The browser's own scroll
+  anchoring corrects a frame later, with an ordinary scroll event: for a few
+  frames after a layout change, a scroll holds the popover; otherwise it's
+  the reader's, and the popover moves with the text. Once dragged, it isn't
+  placed again when its editor opens or closes either.
 - Both have a **×** to close them, which does what a click elsewhere does:
   a highlight's note being written is kept, the document note's changes
   are saved. Closing was only a click elsewhere, which users had to guess.
