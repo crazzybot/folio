@@ -242,8 +242,9 @@ agent session, so you can use it with an agent in your own terminal.
   anyway?"), pick one of its options, or click **Answer…** and type. Your
   answer goes under the question, and to the same agent.
 - **Reply.** When the agent has answered, the box at the bottom replies to
-  it: the bar above it says to what ("Replying to: …"). To reply in
-  another thread, click **Reply…** under its answer.
+  it: the bar above it says to what ("Replying to: …"), and a line
+  beside the thread marks it. To reply in another thread, click
+  **Reply…** under its answer.
 - **Start a new message.** Click **New message** in that bar. The box
   starts one by itself while the agent is still working on your last one,
   and when you're reading another document than the thread is about. It goes

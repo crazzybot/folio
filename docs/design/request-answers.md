@@ -215,7 +215,9 @@ of the chat, or the one a notes-column card opened the panel on, when:
 Otherwise it starts a new message. A bar over the box says which thread
 it answers ("Replying to: …", or "Answering: …" for a question), in the
 place of **About**, with **New message** to start one instead, until the
-agent's next answer. What the box is for doesn't change while there's
+agent's next answer. A line beside the thread ties it to the bar, wherever
+it is in the chat, and the thread has no **Reply…** or **Answer…**, which
+would do nothing; after **New message** they're back, as the way to return. What the box is for doesn't change while there's
 text in it, unless the user changes it: an answer may come, or another
 document be opened, as they type. Two other choices were left: always
 replying, which sends the wrong document, and two send buttons, where

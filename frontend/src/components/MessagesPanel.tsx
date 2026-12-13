@@ -231,6 +231,7 @@ export default function MessagesPanel({
             <Item
               key={item.request.id}
               item={item}
+              replying={answering !== null && threadWith([item], answering.id) !== undefined}
               onAnswer={(request) => {
                 setChosen({ replyTo: request.id });
                 boxRef.current?.focus();
@@ -346,6 +347,8 @@ export default function MessagesPanel({
 
 interface ItemProps {
   item: ChatItem;
+  /** The box answers this thread: it's marked, and has no Reply… or Answer…, which would do nothing. */
+  replying: boolean;
   onAnswer: (request: MessageRequest) => void;
   onPick: (request: MessageRequest, option: string, index: number) => void;
   onRemove: (id: string) => void;
@@ -353,14 +356,14 @@ interface ItemProps {
   disabled: boolean;
 }
 
-function Item({ item, onAnswer, onPick, onRemove, onOpenPath, disabled }: ItemProps): React.ReactElement {
+function Item({ item, replying, onAnswer, onPick, onRemove, onOpenPath, disabled }: ItemProps): React.ReactElement {
   const { request, thread, latest } = item;
   const about = aboutText(request);
   const asking = latest.state === "question";
   const options = asking ? (latest.answers[latest.answers.length - 1]?.options ?? []) : [];
   const docPath = request.about?.kind === "document" ? request.about.path : null;
   return (
-    <li className={styles.item} data-request={request.id}>
+    <li className={`${styles.item} ${replying ? styles.replying : ""}`} data-request={request.id}>
       <div className={`${styles.bubble} ${styles.mine}`}>
         <div className={styles.byline}>
           <span className={styles.author}>You</span>
@@ -402,13 +405,15 @@ function Item({ item, onAnswer, onPick, onRemove, onOpenPath, disabled }: ItemPr
                 {option}
               </button>
             ))}
-            <button type="button" className={styles.linkBtn} disabled={disabled} onClick={() => onAnswer(latest)}>
-              Answer…
-            </button>
+            {!replying && (
+              <button type="button" className={styles.linkBtn} disabled={disabled} onClick={() => onAnswer(latest)}>
+                Answer…
+              </button>
+            )}
           </>
         )}
         {/* Any other answer can be followed up in its thread, as a question is answered */}
-        {!asking && latest.answers.length > 0 && (
+        {!asking && !replying && latest.answers.length > 0 && (
           <button type="button" className={styles.linkBtn} disabled={disabled} onClick={() => onAnswer(latest)}>
             Reply…
           </button>
