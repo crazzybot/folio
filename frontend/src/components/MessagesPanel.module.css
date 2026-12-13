@@ -345,9 +345,10 @@
   color: var(--color-text-muted);
 }
 
-.aboutSelect {
+.aboutSelect,
+.recipient {
   min-width: 0;
-  max-width: 220px;
+  max-width: 100%;
   padding: 1px 4px;
   background: var(--color-input-bg);
   border: 1px solid var(--color-input-border);
@@ -358,16 +359,17 @@
   text-overflow: ellipsis;
 }
 
-.aboutSelect:focus-visible {
+.aboutSelect:focus-visible,
+.recipient:focus-visible {
   border-color: var(--color-accent);
   outline: none;
 }
 
+/* The row's room beside Send: an agent's name says where it runs, so it's long */
 .recipient {
   flex: 1;
-  min-width: 0;
-  font: inherit;
-  font-size: var(--text-sm);
+  max-width: 320px;
+  margin-right: auto;
 }
 
 .sendBtn {

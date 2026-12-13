@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { severalRecipients } from "../agents";
+import type { Recipients } from "../agents";
 import { findPassage } from "../../../packages/core/src/sourceMap";
 import { describeSpan, locateAnchor } from "../anchoring";
 import { findBookmark, headingIdentities, sameHeading } from "../bookmarks";
@@ -23,6 +25,7 @@ import NoteStateIcon from "./NoteStateIcon";
 import NoteThread from "./NoteThread";
 import NotesColumn from "./NotesColumn";
 import type { HeadCard, NoteCard } from "./NotesColumn";
+import SessionMenu from "./SessionMenu";
 import styles from "./MarksLayer.module.css";
 
 // The colour ⌘⇧H and Add note use: the last one picked
@@ -229,6 +232,8 @@ interface MarksLayerProps {
   rounds?: readonly Round[] | undefined;
   /** The agents in a review loop on the document ("Claude Code"): the note editor offers Send. */
   sendTo?: string | null;
+  /** The session Send goes to, of those that take the document's notes: a menu picks it when there are several. */
+  recipients?: Recipients | null;
   /** Agents in a loop on other folders only: the note editor says so where Send would be. */
   elsewhere?: ElsewhereHint | null;
   /** Save a highlight's note (undefined: unchanged) and send it to `sendTo` on its own. */
@@ -287,6 +292,7 @@ export default function MarksLayer({
   onSetLoop,
   rounds,
   sendTo = null,
+  recipients = null,
   elsewhere = null,
   onSaveAndSend,
   onReplyAndSend,
@@ -1184,7 +1190,7 @@ export default function MarksLayer({
     setReplying(false);
   };
   // The agent it went to, until it answers
-  const progress = current === undefined ? null : agentProgress(current, rounds, current.id, sendTo);
+  const progress = current === undefined ? null : agentProgress(current, rounds, current.id, recipients?.sessions ?? []);
 
   // Escape (unless writing a note) or a click elsewhere closes the popover
   useEffect(() => {
@@ -1703,9 +1709,13 @@ export default function MarksLayer({
                 maxLength={10_000}
               />
               <div className={styles.noteActions}>
-                <span className={styles.noteHint}>
-                  {canSend ? `${SEND_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`}
-                </span>
+                {canSend && severalRecipients(recipients) ? (
+                  <SessionMenu recipients={recipients} />
+                ) : (
+                  <span className={styles.noteHint}>
+                    {canSend ? `${SEND_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`}
+                  </span>
+                )}
                 {/* With an agent in the loop, Send is the main action: Save keeps the note for the next round, and closes */}
                 <button
                   type="button"
@@ -1760,6 +1770,7 @@ export default function MarksLayer({
               onDeleteReply={(replyId) => onDeleteReply(current.id, replyId)}
               onWritingChange={setReplying}
               sendTo={isPrivate(current) ? null : sendTo}
+              recipients={recipients}
               onSaveAndSend={
                 onReplyAndSend === undefined
                   ? undefined
@@ -1836,9 +1847,13 @@ export default function MarksLayer({
                 autoFocus={picking.withPopover !== true}
               />
               <div className={styles.noteActions}>
-                <span className={styles.noteHint}>
-                  {canSendPick ? `${SEND_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`}
-                </span>
+                {canSendPick && severalRecipients(recipients) ? (
+                  <SessionMenu recipients={recipients} />
+                ) : (
+                  <span className={styles.noteHint}>
+                    {canSendPick ? `${SEND_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`}
+                  </span>
+                )}
                 {/* With an agent in the loop, Send is the main action: Save keeps the choice for the next round */}
                 <button
                   type="button"
@@ -1869,6 +1884,7 @@ export default function MarksLayer({
               highlight={current}
               rounds={rounds}
               progress={progress}
+              recipients={recipients}
               // Only without an editor open, which has its own Send
               onSend={sendTo !== null && onSaveAndSend !== undefined && !replying && picking === null ? sendSaved : undefined}
               onSetLoop={(changes) => {
@@ -1913,6 +1929,7 @@ function LoopRow({
   highlight,
   rounds,
   progress,
+  recipients,
   onSend,
   onSetLoop,
 }: {
@@ -1920,6 +1937,8 @@ function LoopRow({
   rounds: readonly Round[] | undefined;
   /** Shown above it: who has the note is said there. */
   progress: AgentProgress | null;
+  /** Who `onSend` sends to: a menu picks it when there are several. */
+  recipients: Recipients | null;
   /** With an agent in a review loop on the document: send the saved note to it now. */
   onSend?: (() => void) | undefined;
   onSetLoop: (changes: { state?: NoteState; private?: boolean | null }) => void;
@@ -1962,6 +1981,7 @@ function LoopRow({
                 <button type="button" className={styles.loopBtn} onClick={onSend} title="Send this note to the agent now, as it is">
                   Send
                 </button>
+                <SessionMenu recipients={recipients} />
               </>
             )}
           </>

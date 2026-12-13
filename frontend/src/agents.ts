@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { sessionLabels as labelSessions } from "../../packages/core/src/sessionLabels";
 import type { AgentSession } from "./types";
 
 /** The agents in a loop now; [] outside the desktop app. */
@@ -35,6 +36,60 @@ export function agentsFor(sessions: readonly AgentSession[], location: string): 
 }
 
 /**
+ * The session that gets the notes on the document at `location`: of those
+ * that take them, the one used last (`recent`, pids, latest first). Null when
+ * none does.
+ */
+export function recipientFor(sessions: readonly AgentSession[], location: string, recent: readonly number[]): AgentSession | null {
+  const live = agentsFor(sessions, location);
+  for (const pid of recent) {
+    const used = live.find((s) => s.pid === pid);
+    if (used !== undefined) return used;
+  }
+  // None used yet: by pid, since the list's own order changes as the sessions report
+  return [...live].sort((a, b) => a.pid - b.pid)[0] ?? null;
+}
+
+/**
+ * Who Send gives notes on several documents to: each document's go to one
+ * session (`recipientFor`). `choice` is the menu's, when a document could go
+ * to more than one; its pick is always one of `targets`.
+ */
+export function recipientsOf(
+  sessions: readonly AgentSession[],
+  locations: readonly string[],
+  recent: readonly number[],
+): { targets: AgentSession[]; choice: Omit<Recipients, "onChoose"> | null } {
+  const all = locations.map((location) => recipientFor(sessions, location, recent)).filter((s) => s !== null);
+  const targets = [...new Set(all)];
+  if (!locations.some((location) => agentsFor(sessions, location).length > 1)) return { targets, choice: null };
+  const taking = sessions.filter((s) => locations.some((location) => agentsFor([s], location).length > 0)).sort((a, b) => a.pid - b.pid);
+  const to = recent.map((pid) => taking.find((s) => s.pid === pid)).find((s) => s !== undefined) ?? taking[0];
+  return { targets, choice: to === undefined ? null : { sessions: taking, to } };
+}
+
+/** Who Send gives notes to, and the sessions it could. */
+export interface Recipients {
+  /** Every session that takes them, in an order that stays. */
+  sessions: readonly AgentSession[];
+  to: AgentSession;
+  onChoose: (pid: number) => void;
+}
+
+/** Whether there's a session to choose: a menu shows beside Send. */
+export function severalRecipients(recipients: Recipients | null): boolean {
+  return recipients !== null && recipients.sessions.length > 1;
+}
+
+/**
+ * Each session's name in a menu: "Claude Code in api", and what tells apart
+ * those that read the same (packages/core/src/sessionLabels.ts).
+ */
+export function sessionLabels(sessions: readonly AgentSession[]): Map<number, string> {
+  return labelSessions(sessions, (s) => (s.location === "" ? "this folder" : s.location));
+}
+
+/**
  * The agents listening on a folder row. A row can stand for a chain of
  * folders ("projects / api", `folders` long): any of them counts.
  */
@@ -60,7 +115,7 @@ export function agentNames(agents: readonly AgentSession[]): string {
 }
 
 /** "a", "a and b", "a, b and c". */
-function listed(items: readonly string[]): string {
+export function listed(items: readonly string[]): string {
   const [first = "", ...rest] = items;
   return rest.length === 0 ? first : `${[first, ...rest.slice(0, -1)].join(", ")} and ${rest.at(-1) ?? ""}`;
 }

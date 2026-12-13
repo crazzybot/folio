@@ -53,6 +53,12 @@ export interface AgentPresence {
    * so the panel knows its own loop; absent elsewhere.
    */
   panelSession?: string;
+  /** Claude Code's CLAUDE_CODE_ENTRYPOINT ("cli", "claude-vscode"): where the agent runs. */
+  entrypoint?: string;
+  /** The TERM_PROGRAM of the terminal the agent runs in ("iTerm.app"). */
+  terminal?: string;
+  /** When this loop started: its first wait. Kept as the session waits again. */
+  started?: string;
   updated: string;
 }
 
@@ -273,5 +279,19 @@ function parsePresence(value: unknown): AgentPresence | null {
   if (v["state"] !== "waiting" && v["state"] !== "working") return null;
   if (v["until"] !== undefined && typeof v["until"] !== "string") return null;
   if (v["panelSession"] !== undefined && typeof v["panelSession"] !== "string") return null;
-  return value as AgentPresence;
+  // Only for the app's menus: one that isn't a string is left out, not the session
+  const presence = { ...v } as unknown as AgentPresence;
+  for (const key of ["entrypoint", "terminal", "started"] as const) {
+    if (typeof v[key] !== "string") delete presence[key];
+  }
+  return presence;
+}
+
+/** Session `pid`'s presence as it last wrote it, live or not; null when there's none to read. */
+export async function readPresence(dataDir: string, pid: number): Promise<AgentPresence | null> {
+  try {
+    return parsePresence(JSON.parse(await fs.readFile(presenceFile(dataDir, pid), "utf8")));
+  } catch {
+    return null;
+  }
 }

@@ -1,0 +1,20 @@
+/* Beside Send, where its shortcut's hint is otherwise: takes the row's room */
+.menu {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 260px;
+  margin-right: auto;
+  padding: 1px 4px;
+  background: var(--color-input-bg);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+}
+
+.menu:focus-visible {
+  border-color: var(--color-accent);
+  outline: none;
+}

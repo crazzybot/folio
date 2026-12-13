@@ -341,6 +341,26 @@ describe("waitForReview", () => {
     }
   });
 
+  it("says where the agent runs, and keeps when its loop started as it waits again", async () => {
+    const saved = { entrypoint: process.env["CLAUDE_CODE_ENTRYPOINT"], terminal: process.env["TERM_PROGRAM"] };
+    process.env["CLAUDE_CODE_ENTRYPOINT"] = "cli";
+    process.env["TERM_PROGRAM"] = "iTerm.app";
+    try {
+      expect(await wait({ timeoutMs: 50 })).toBeNull();
+      const started = presence()["started"];
+      expect(presence()).toMatchObject({ entrypoint: "cli", terminal: "iTerm.app" });
+      expect(typeof started).toBe("string");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(await wait({ timeoutMs: 50 })).toBeNull();
+      expect(presence()["started"]).toBe(started);
+    } finally {
+      for (const [key, value] of [["CLAUDE_CODE_ENTRYPOINT", saved.entrypoint], ["TERM_PROGRAM", saved.terminal]] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
   it("stops when the call is cancelled, and refuses a since that isn't a time", async () => {
     const abort = new AbortController();
     const waiting = folio.waitForReview({ timeoutMs: 60_000, signal: abort.signal }, "Claude Code");
@@ -527,6 +547,27 @@ describe("waitForSend", () => {
     // The next background wait from the fetch's since doesn't wake on that round again
     const again = typeof fetched === "object" && fetched !== null ? fetched.since : "";
     expect(await command().waitForSend({ since: again, timeoutMs: 300 }, "Claude Code")).toBeNull();
+  });
+
+  it("gives a round to the session it's for, not to another one on the same folder", async () => {
+    const h = await note("Why not a single table?");
+    const since = new Date().toISOString();
+    const session = (pid: number) => new Folio({ root, dataDir, settings: () => settings, watch: false, session: pid });
+    const theirs = session(SESSION);
+    const other = session(SESSION + 1);
+    await store.send(adr(), {
+      roundId: newRoundId(), highlightIds: [h.id], documentNote: false, markSent: true, via: "send", client: "Claude Code", to: SESSION,
+    });
+
+    // The other session first: neither of its waits takes the round, or marks it picked
+    expect(await session(SESSION + 1).waitForSend({ since, timeoutMs: 300 }, "Claude Code")).toBeNull();
+    expect(await other.waitForReview({ since, timeoutMs: 300 }, "Claude Code")).toBeNull();
+    expect((await records())[0]?.rounds?.[0]).toMatchObject({ to: SESSION });
+    expect((await records())[0]?.rounds?.[0]?.picked).toBeUndefined();
+
+    expect(await command().waitForSend({ since, timeoutMs: 1_000 }, "Claude Code")).toBe("sent");
+    const fetched = await theirs.waitForReview({ since, timeoutMs: 1_000 }, "Claude Code");
+    expect(typeof fetched === "object" && fetched?.notes).toBe(1);
   });
 
   it("ends when the app stops the loop, or the server is gone", async () => {

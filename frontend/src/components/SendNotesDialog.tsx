@@ -5,8 +5,9 @@ import type { Picked, SendGroup, SendItem } from "../sending";
 import { getItem, setItem } from "../storage";
 import { threadSummary } from "../threads";
 import type { AgentSession, SendMessage } from "../types";
-import { agentNames } from "../agents";
+import { agentNames, listed, recipientsOf, sessionLabels } from "../agents";
 import LivePill from "./LivePill";
+import SessionMenu from "./SessionMenu";
 import { IS_DEMO, REVIEW_LOOP_DOCS } from "../demo/links";
 import styles from "./SendNotesDialog.module.css";
 
@@ -47,6 +48,9 @@ interface SendNotesDialogProps {
   title: string;
   /** Agents in a review loop on these documents: Send gives the notes to them. */
   agents: readonly AgentSession[];
+  /** The sessions used last (pids, latest first): the menu of sessions starts on it. */
+  recent: readonly number[];
+  onChooseSession: (pid: number) => void;
   groups: readonly SendGroup[];
   /** The text the agent gets for the ticked notes, with the user's message first. */
   format: (picks: readonly Picked[], message?: UserMessage) => ReviewNotes;
@@ -94,6 +98,8 @@ const COPIED_MS = 600;
 export default function SendNotesDialog({
   title,
   agents,
+  recent,
+  onChooseSession,
   groups,
   format,
   markSent,
@@ -140,6 +146,14 @@ export default function SendNotesDialog({
   const said = count > 0 ? message.trim() : "";
   const notes = useMemo(() => format(picks, { text: said }), [format, picks, said]);
   const ready = count > 0;
+  // Each ticked document's notes go to one session: the menu picks it when
+  // several take them. None ticked yet: who would get the listed ones
+  const { targets, choice } = useMemo(
+    () => recipientsOf(agents, (picks.length > 0 ? picks.map((p) => p.group) : groups).map((g) => g.doc.location), recent),
+    [agents, picks, groups, recent],
+  );
+  const labels = useMemo(() => sessionLabels(agents), [agents]);
+  const toNames = targets.length > 1 ? listed(targets.map((s) => labels.get(s.pid) ?? s.client)) : agentNames(targets);
   const sentBefore = groups.reduce((n, g) => n + g.sentBefore.length, 0);
   const privateCount = groups.reduce((n, g) => n + g.privateCount, 0);
   const unplacedCount = groups.reduce((n, g) => n + g.unplacedCount, 0);
@@ -179,7 +193,7 @@ export default function SendNotesDialog({
   const record = (agent: string | null) => {
     if (recorded.current) return;
     recorded.current = true;
-    const to = agent === null ? [] : agents.map((a) => a.pid);
+    const to = agent === null ? [] : targets.map((a) => a.pid);
     onSent(picks, markSent, agent, said === "" ? null : { text: said, to });
     // Said: the next dialog starts empty
     draft = "";
@@ -192,7 +206,7 @@ export default function SendNotesDialog({
 
   const send = () => {
     if (!ready) return;
-    record(agentNames(agents));
+    record(agentNames(targets));
     setStatus("sent");
   };
 
@@ -240,7 +254,7 @@ export default function SendNotesDialog({
     }
     // Keep Tab inside the dialog
     if (e.key !== "Tab") return;
-    const focusable = [...(dialogRef.current?.querySelectorAll<HTMLElement>("button, input, textarea") ?? [])].filter(
+    const focusable = [...(dialogRef.current?.querySelectorAll<HTMLElement>("button, input, select, textarea") ?? [])].filter(
       (el) => !el.hasAttribute("disabled") && el.offsetParent !== null,
     );
     const first = focusable[0];
@@ -413,7 +427,7 @@ export default function SendNotesDialog({
               className={styles.messageInput}
               value={message}
               rows={2}
-              placeholder={live ? `Tell ${agentNames(agents)} what to do with these notes` : "Goes first in the text, before the notes"}
+              placeholder={live ? `Tell ${agentNames(targets)} what to do with these notes` : "Goes first in the text, before the notes"}
               onChange={(e) => changeMessage(e.target.value)}
             />
           </div>
@@ -434,9 +448,11 @@ export default function SendNotesDialog({
               {`${count} note${count !== 1 ? "s" : ""}`}
               {count > 0 && said !== "" ? " + message" : ""}
               {docs > 1 ? ` · ${docs} docs` : ""}
-              {live ? ` · to ${agentNames(agents)}` : ""}
+              {/* The menu beside it says who, unless the notes part ways */}
+              {live && (choice === null || targets.length > 1) ? ` · to ${toNames}` : ""}
             </span>
           )}
+          {choice !== null && <SessionMenu recipients={{ ...choice, onChoose: onChooseSession }} />}
           {/* With an agent waiting, Copy is for pasting elsewhere: it doesn't reach the agent */}
           {live && (
             <button type="button" className={styles.secondaryBtn} onClick={copy} disabled={!ready || status === "sent"}>
@@ -449,7 +465,7 @@ export default function SendNotesDialog({
             className={styles.primaryBtn}
             onClick={live ? send : copy}
             disabled={!ready || (live && status === "copied")}
-            title={live ? `Send to ${agentNames(agents)}` : undefined}
+            title={live ? `Send to ${toNames}` : undefined}
           >
             {live ? (
               status === "sent" ? <Done label="Sent" /> : "Send"

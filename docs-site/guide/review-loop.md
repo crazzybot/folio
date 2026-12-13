@@ -169,6 +169,16 @@ Review Loop** (below).
 - **Send.** With an agent Live, the **Send review notes** dialog names it,
   and **Send** hands the ticked notes straight to it; there's nothing to
   paste. **Copy** is still there, for pasting elsewhere.
+- **Several agents** (desktop). With more than one agent Live on the same
+  documents, a menu beside **Send** picks which one gets the notes, in the
+  dialog, the note editors and the reply box. It starts on the last one
+  you used. Two agents in the same folder show where they run: **agent
+  panel** for the one in Folio, or the app they're in (**iTerm**, **VS
+  Code**), then when their loop started (**since 14:02**). The same
+  names show in the **Live** menu. In the dialog, notes on a
+  document outside that agent's folder go to one whose folder holds it.
+  An agent with Folio MCP server 0.11.0 or older may still take notes
+  meant for another one: update it.
 - **Message.** While notes are ticked, the **Message with these notes**
   box says what to do with them: "only fix the wording". It goes first,
   before the notes; **Copy** puts it at the top of the copied text.
@@ -237,7 +247,7 @@ agent session, so you can use it with an agent in your own terminal.
   which one under the box. With none, the box is off. Only the new
   message is sent: the agent already has the rest in its session.
   `⌘↩` / `Ctrl+Enter` sends.
-- **About.** Under the box, **About** says what the message is about, so
+- **About.** Above the box, **About** says what the message is about, so
   "implement it" reaches the agent with the document it means. It starts
   on the document you're reading; pick one of its folders or **whole
   workspace** instead.

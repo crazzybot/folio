@@ -12,7 +12,7 @@ import { rmSync, watch } from "node:fs";
 import type { FSWatcher } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { agentsFolder, dropMessages, messagesFor, presenceFile, stopFile, stopRequested, writePresence } from "../../core/src/agents";
+import { agentsFolder, dropMessages, messagesFor, presenceFile, readPresence, stopFile, stopRequested, writePresence } from "../../core/src/agents";
 import type { StopReason } from "../../core/src/agents";
 import { filesOnOtherBranches } from "../../core/src/git";
 import { answerRequest, findRequest, markTaken, shortRequestId } from "../../core/src/requests";
@@ -440,12 +440,20 @@ export class Folio {
     try {
       // Set by Folio's agent panel for the agent it starts, which passes it on to us
       const panelSession = process.env["FOLIO_AGENT_SESSION"];
+      // Where the agent runs, for the app to tell apart sessions in one folder
+      const entrypoint = process.env["CLAUDE_CODE_ENTRYPOINT"];
+      const terminal = process.env["TERM_PROGRAM"];
+      // The loop started at its first wait; the file is gone once it ends
+      const started = (await readPresence(this.dataDir, this.session))?.started ?? new Date().toISOString();
       await writePresence(this.dataDir, {
         pid: this.session,
         root: this.root,
         client,
         ...status,
         ...(panelSession !== undefined && panelSession !== "" ? { panelSession } : {}),
+        ...(entrypoint !== undefined && entrypoint !== "" ? { entrypoint } : {}),
+        ...(terminal !== undefined && terminal !== "" ? { terminal } : {}),
+        started,
       });
     } catch {
       // Unwritable data folder: the app just won't know a session is waiting
@@ -528,7 +536,7 @@ export class Folio {
 
   /**
    * Each document's rounds sent to agents after `after` (ms) that this session hasn't had, as `sentAfter` takes them;
-   * with `unpicked`, only those no session has picked up.
+   * with `unpicked`, only those no session has picked up. A round for another session is left to it.
    */
   private async roundsAfter(after: number, unpicked = false): Promise<{ doc: DocumentMeta; marks: DocumentMarks; rounds: Round[] }[]> {
     const from = Math.floor(after / 1000) * 1000;
@@ -537,7 +545,7 @@ export class Folio {
     return marked.flatMap((marks) => {
       const doc = documents.find((d) => d.id === marks.docId);
       if (doc === undefined) return [];
-      const rounds = (marks.rounds ?? []).filter((r) => r.via === "send" && Date.parse(r.at) >= from && !this.delivered.has(delivery(doc, r)) && !(unpicked && r.picked !== undefined));
+      const rounds = (marks.rounds ?? []).filter((r) => r.via === "send" && (r.to === undefined || r.to === this.session) && Date.parse(r.at) >= from && !this.delivered.has(delivery(doc, r)) && !(unpicked && r.picked !== undefined));
       return rounds.length === 0 ? [] : [{ doc, marks, rounds }];
     });
   }

@@ -38,6 +38,14 @@ describe("sessionsFor", () => {
     expect(elsewhere).not.toHaveProperty("panelSession");
   });
 
+  it("names where a session runs, and when its loop started", () => {
+    const [session] = sessionsFor(work, [{ ...presence(work), entrypoint: "cli", terminal: "iTerm.app", started: "2026-12-12T14:02:00Z" }]);
+    expect(session).toMatchObject({ host: "iTerm", started: "2026-12-12T14:02:00Z" });
+    const [older] = sessionsFor(work, [presence(work)]);
+    expect(older).not.toHaveProperty("host");
+    expect(older).not.toHaveProperty("started");
+  });
+
   it("leaves out sessions elsewhere", () => {
     expect(sessionsFor(path.join(work, "projects"), [presence(path.join(work, "projectsX"))])).toEqual([]);
     expect(sessionsFor(work, [presence(path.join(os.tmpdir(), "folio-agents-elsewhere"))])).toEqual([]);

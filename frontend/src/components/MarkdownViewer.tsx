@@ -10,6 +10,7 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Options as RehypeHighlightOptions } from "rehype-highlight";
 import type { Components, ExtraProps, Options as MarkdownOptions } from "react-markdown";
+import type { Recipients } from "../agents";
 import { workspaceFileUrl } from "../api";
 import { fullWindowCaption } from "../fullWindowCaption";
 
@@ -188,6 +189,8 @@ export interface MarkHandlers {
   rounds?: readonly Round[] | undefined;
   /** The agents in a review loop on the document, by name ("Claude Code"); null when none is. */
   sendTo?: string | null;
+  /** The session Send goes to, of those that take the document's notes: a menu picks it when there are several. */
+  recipients?: Recipients | null;
   /** Agents in a loop on other folders only: the note editors say so. */
   elsewhere?: ElsewhereHint | null;
   /** Save a highlight's note (undefined: unchanged) and send it to `sendTo` on its own. */
@@ -1616,6 +1619,7 @@ export default function MarkdownViewer({
                 onSetLoop={markHandlers.setLoop}
                 rounds={markHandlers.rounds}
                 sendTo={markHandlers.sendTo ?? null}
+                recipients={markHandlers.recipients ?? null}
                 elsewhere={markHandlers.elsewhere ?? null}
                 onSaveAndSend={markHandlers.saveAndSend}
                 onReplyAndSend={markHandlers.replyAndSend}

@@ -150,6 +150,11 @@ export interface Round {
   via: "copy" | "send" | "mcp";
   /** The agent that got them (via send or mcp): "Claude Code". */
   client?: string;
+  /**
+   * The session a round via send is for, by its process id (agents.ts): only
+   * its wait takes it. Absent: any session waiting on the document takes it.
+   */
+  to?: number;
   /** The version sent: the document's SHA-1 then. */
   sha1: string;
   /** The highlights sent. */

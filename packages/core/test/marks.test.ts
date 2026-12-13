@@ -422,6 +422,15 @@ describe("sending notes", () => {
     expect(undone.rounds).toBeUndefined();
   });
 
+  it("keeps the session a round sent to an agent is for", async () => {
+    const a = await store.addHighlight(PLAIN, highlight({ note: "One" }));
+    const body = { roundId: ROUND, highlightIds: [a.id], via: "send", client: "Claude Code" };
+    await store.send(PLAIN, { ...body, to: 4242 });
+    expect((recordOf(PLAIN) as { rounds: { to?: number }[] }).rounds[0]?.to).toBe(4242);
+    for (const to of ["4242", 0, -1, 1.5, null]) expect(await refusal(() => store.send(PLAIN, { ...body, to }))).toBe(400);
+    expect(await refusal(() => store.send(PLAIN, { ...body, via: "copy", to: 4242 }))).toBe(400);
+  });
+
   it("marks rounds picked up once, when the agent takes them", async () => {
     const a = await store.addHighlight(PLAIN, highlight({ note: "One" }));
     await store.send(PLAIN, { roundId: ROUND, highlightIds: [a.id], via: "send", client: "Claude Code" });

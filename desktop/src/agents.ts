@@ -14,6 +14,7 @@ import type { AgentPresence, StopReason } from "../../packages/core/src/agents";
 import type { AgentSession } from "../../packages/core/src/desktopState";
 import type { MessageAbout } from "../../packages/core/src/reviewNotes";
 import { realPath } from "../../packages/core/src/marks";
+import { hostName } from "../../packages/core/src/sessionLabels";
 
 // A deadline passes without a file changing: check again this often
 const RECHECK_MS = 15_000;
@@ -34,6 +35,9 @@ export function sessionsFor(workspace: string, presences: readonly AgentPresence
     if (location === null) continue;
     const session: AgentSession = { pid: p.pid, location, root, client: p.client, state: p.state };
     if (p.panelSession !== undefined) session.panelSession = p.panelSession;
+    const host = hostName(p.entrypoint, p.terminal);
+    if (host !== null) session.host = host;
+    if (p.started !== undefined) session.started = p.started;
     sessions.push(session);
   }
   return sessions;
