@@ -3,8 +3,8 @@
  * user asked agents through Folio and what came back, read as a chat. Each
  * request is the user's bubble (from Send, This Round… or the box below),
  * with its state and the agent's answers under it. The box at the foot
- * sends another message, about the open document, a folder holding it or
- * the whole workspace; on a question, it answers that request instead.
+ * answers the thread the user is reading, or sends a new message, about the
+ * open document, a folder holding it or the whole workspace.
  * It's a tab of the agent panel, beside the agent's terminal, drawn here in
  * the room the panel keeps (desktop/src/agentPanel.ts): its header has both
  * tabs, and its edge resizes the panel as the terminal's does.
@@ -13,7 +13,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sessionLabels } from "../agents";
-import { aboutText, chatItems, defaultRecipient, hasNews, recipientsText, stateText } from "../requests";
+import { aboutText, chatItems, defaultRecipient, defaultReply, hasNews, recipientsText, stateText, threadWith } from "../requests";
 import type { ChatItem, ThreadEntry } from "../requests";
 import { panelAboutChoices } from "../sending";
 import type { AboutChoice } from "../sending";
@@ -54,6 +54,12 @@ interface MessagesPanelProps {
   messageAbout?: ((choice: AboutChoice) => MessageAbout | undefined) | undefined;
 }
 
+/**
+ * What the box writes: an answer to a request (its id), or a new message.
+ * `over`: the agent's answer **New message** was clicked on.
+ */
+type Writing = { replyTo: string | null; over?: string | undefined };
+
 const choiceKey = (choice: AboutChoice) => `${choice.kind}:${choice.location}`;
 
 export default function MessagesPanel({
@@ -75,13 +81,30 @@ export default function MessagesPanel({
 }: MessagesPanelProps): React.ReactElement {
   const items = useMemo(() => chatItems(requests), [requests]);
   const [text, setText] = useState("");
-  const [answering, setAnswering] = useState<MessageRequest | null>(null);
+  // What the user chose to write, with **Reply…**, **Answer…** or **New message**
+  const [chosen, setChosen] = useState<Writing | null>(null);
+  // What the box was for when they began typing: an answer that comes, or
+  // another document opened, doesn't change it under their hands
+  const [held, setHeld] = useState<Writing | null>(null);
+  // The thread a card opened the panel on, until the user writes elsewhere
+  const [left, setLeft] = useState<string | null>(null);
+  const shown = focus === left ? null : (threadWith(items, focus)?.request.id ?? null);
   const [recipient, setRecipient] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [aboutKey, setAboutKey] = useState<string | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
+
+  const openPath = doc === null ? undefined : messageAbout?.({ kind: "document", label: doc.filename, location: doc.location })?.path;
+  const suggested = defaultReply(items, sessions, doc === null ? null : { path: openPath, location: doc.location }, shown);
+  // **New message** is for the answer it was clicked on: the agent's next one,
+  // with nothing typed, is answered by default again
+  const lastAnswer = suggested?.answers[suggested.answers.length - 1]?.id;
+  const passed = chosen !== null && chosen.replyTo === null && text === "" && chosen.over !== lastAnswer;
+  const writing = (passed ? null : chosen) ?? (text === "" ? null : held) ?? { replyTo: suggested?.id ?? null };
+  // Null too when the request was removed meanwhile: there's nothing to answer
+  const answering = requests.find((r) => r.id === writing.replyTo) ?? null;
 
   const fallback = defaultRecipient(requests, sessions);
   const to = sessions.find((s) => s.pid === recipient) ?? fallback;
@@ -90,7 +113,7 @@ export default function MessagesPanel({
   const targets = answering !== null && answerTo.length > 0 ? answerTo : to === null ? [] : [to];
   const labels = useMemo(() => sessionLabels(sessions), [sessions]);
   // What a new message is about: the user's choice while it's offered, else the open document
-  const aboutChoices = useMemo(() => panelAboutChoices(doc, to?.location ?? ""), [doc, to?.location]);
+  const aboutChoices = panelAboutChoices(doc, to?.location ?? "");
   const about = aboutChoices.find((c) => choiceKey(c) === aboutKey) ?? aboutChoices[0];
 
   // What's shown is seen: answers that arrive while the panel is open too
@@ -107,10 +130,10 @@ export default function MessagesPanel({
   useEffect(() => {
     const list = listRef.current;
     if (list === null) return;
-    const target = focus === null ? null : list.querySelector<HTMLElement>(`[data-request="${CSS.escape(focus)}"]`);
+    const target = shown === null ? null : list.querySelector<HTMLElement>(`[data-request="${CSS.escape(shown)}"]`);
     if (target !== null) target.scrollIntoView({ block: "nearest" });
     else list.scrollTop = list.scrollHeight;
-  }, [entries, focus]);
+  }, [entries, shown]);
 
   async function send(message: OutgoingMessage): Promise<void> {
     setSending(true);
@@ -118,7 +141,8 @@ export default function MessagesPanel({
     setSending(false);
     if (!ok) return;
     setText("");
-    setAnswering(null);
+    setChosen(null);
+    if (message.inReplyTo === undefined) setLeft(focus);
   }
 
   function submit(): void {
@@ -208,7 +232,7 @@ export default function MessagesPanel({
               key={item.request.id}
               item={item}
               onAnswer={(request) => {
-                setAnswering(request);
+                setChosen({ replyTo: request.id });
                 boxRef.current?.focus();
               }}
               onPick={pick}
@@ -232,8 +256,16 @@ export default function MessagesPanel({
             <span>
               {answering.state === "question" ? "Answering" : "Replying to"}: {answering.answers[answering.answers.length - 1]?.text.split("\n")[0] ?? answering.text}
             </span>
-            <button type="button" className={styles.linkBtn} onClick={() => setAnswering(null)} aria-label="Stop answering">
-              Cancel
+            <button
+              type="button"
+              className={styles.linkBtn}
+              onClick={() => {
+                setChosen({ replyTo: null, over: lastAnswer });
+                boxRef.current?.focus();
+              }}
+              title="Write about something else, not in this thread"
+            >
+              New message
             </button>
           </div>
         )}
@@ -261,17 +293,23 @@ export default function MessagesPanel({
           value={text}
           rows={3}
           disabled={noAgent}
-          placeholder={noAgent ? "No agent is waiting: start a review loop to send a message" : `Message ${targets[0]?.client ?? "the agent"}`}
+          placeholder={noAgent ? "No agent is waiting: start a review loop to send a message" : `${answering === null ? "Message" : answering.state === "question" ? "Answer" : "Reply to"} ${targets[0]?.client ?? "the agent"}`}
           aria-label="Message to the agent"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            if (text === "") setHeld(writing);
+            setText(e.target.value);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
               submit();
             } else if (e.key === "Escape") {
               e.preventDefault();
-              if (answering !== null) setAnswering(null);
-              else onClose();
+              // Back to what the box is for by default, then out of the panel
+              if (chosen !== null && !passed) {
+                setChosen(null);
+                setHeld({ replyTo: suggested?.id ?? null });
+              } else onClose();
             }
           }}
         />
@@ -290,7 +328,7 @@ export default function MessagesPanel({
               ))}
             </select>
           ) : (
-            <span className={styles.hint}>{noAgent ? "" : `To ${targets.map((s) => s.client).join(", ")}`}</span>
+            <span className={styles.hint}>{noAgent ? "" : `To ${targets.map((s) => labels.get(s.pid) ?? s.client).join(", ")}`}</span>
           )}
           <button
             type="submit"

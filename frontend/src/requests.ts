@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { unseenAnswers } from "../../packages/core/src/requestTypes";
 import type { AgentSession, MessageRequest } from "./types";
 import type { Reply, Round } from "../../packages/core/src/markTypes";
+import type { MessageAbout } from "./reviewNotes";
 
 /** One line under a request in the chat, in time order. */
 export type ThreadEntry =
@@ -167,6 +168,46 @@ export function defaultRecipient(requests: readonly MessageRequest[], sessions: 
     }
   }
   return sessions[0] ?? null;
+}
+
+/** The thread a request is in: a card can open the panel on a follow-up. */
+export function threadWith(items: readonly ChatItem[], id: string | null): ChatItem | undefined {
+  return items.find((i) => i.request.id === id || i.thread.some((e) => e.kind === "user" && e.request.id === id));
+}
+
+/**
+ * The request the box in Messages answers unless the user says otherwise:
+ * what they read there, they answer by typing (request-answers.md §4). It's
+ * the one `shown` (the thread a card opened the panel on), else the thread
+ * at the foot of the chat, when the agent had the last word there, its
+ * session is still live, and the thread isn't about another document than
+ * the one open: a reply keeps its thread's, so "implement it" would reach
+ * the agent with the wrong one. Null: a new message. `open`: the open
+ * document's path, as the agent is given it, and within the workspace.
+ */
+export function defaultReply(
+  items: readonly ChatItem[],
+  sessions: readonly AgentSession[],
+  open: { path: string | undefined; location: string } | null,
+  shown: string | null = null,
+): MessageRequest | null {
+  const item = threadWith(items, shown) ?? items[items.length - 1];
+  if (item === undefined) return null;
+  const { request, latest } = item;
+  if (latest.answers.length === 0 || !latest.to.some((t) => sessions.some((s) => s.pid === t.pid))) return null;
+  return open === null || coversDocument(request, open) ? latest : null;
+}
+
+/** Whether a request can be about the open document: it names no other one. */
+function coversDocument({ about, notes }: MessageRequest, open: { path: string | undefined; location: string }): boolean {
+  if (about !== undefined && open.path !== undefined) return isAbout(about, open.path);
+  if (about === undefined && notes !== undefined && notes.count > 0) return notes.documents.includes(open.location);
+  return true;
+}
+
+/** A folder's path ends with its separator, so a name it starts isn't taken for it. */
+function isAbout(about: MessageAbout, path: string): boolean {
+  return about.kind === "folder" ? path.startsWith(about.path) : path === about.path;
 }
 
 /** The sessions messages and rounds of notes were sent to (pids), latest first. */

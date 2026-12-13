@@ -179,8 +179,9 @@ And where the request started, a pointer into the panel:
 
 ## 4. Writing again from Messages
 
-A box at the panel's foot sends a message, as **Send** does with no
-notes: it becomes a new request, at the foot of the chat, and goes to
+A box at the panel's foot writes to the agent. It answers the thread the
+user is reading, or sends a new message, as **Send** does with no
+notes: a new request, at the foot of the chat, which goes to
 the session the last request went to. With more than one session live,
 a menu under the box picks it, by agent and folder. No
 session in a loop: the box is disabled, saying so ("No agent is
@@ -196,13 +197,34 @@ own: the dialog's box now shows only with notes ticked, since a message
 that frames notes has to go in the same round as them, and **Copy**
 has no agent to send a message to.
 
-Answering the agent's question is a click on an option, or
-**Answer…**, which points the box at the question (**Cancel** or Escape
-points it back). Any other answer has **Reply…**, which does the same,
-so a follow-up ("and the tests too") stays in its thread rather than
-starting a new request; the bar over the box says "Replying to" rather
-than "Answering", and takes the place of **About**, since a reply keeps
-its request's. The answer goes to the sessions the question came
+**The box replies by default** (decided 2026-12-13). It first started a new
+message unless the user clicked **Answer…** or **Reply…**. But whoever
+reads an answer types under it, and found only after sending that the
+message had left its thread. So the box answers the thread at the foot
+of the chat, or the one a notes-column card opened the panel on, when:
+
+- the agent had the last word there: while it works, what the user types
+  is something else;
+- a session it went to is still live;
+- the thread isn't about another document than the one open. A reply keeps
+  its request's **About**, so "implement it" would reach the agent with
+  the wrong document. A thread about a folder covers the documents in it,
+  one that went with notes the documents they're on, and one about nothing
+  in particular (a commit) any.
+
+Otherwise it starts a new message. A bar over the box says which thread
+it answers ("Replying to: …", or "Answering: …" for a question), in the
+place of **About**, with **New message** to start one instead, until the
+agent's next answer. What the box is for doesn't change while there's
+text in it, unless the user changes it: an answer may come, or another
+document be opened, as they type. Two other choices were left: always
+replying, which sends the wrong document, and two send buttons, where
+`⌘↩` still needs a default.
+
+Another thread is answered with **Answer…** on its question, or **Reply…**
+on any other answer, which point the box at it (Escape points it back);
+a question with options also with a click on one. So a follow-up ("and the
+tests too") stays in its thread. The answer goes to the sessions the question came
 from while they're live, and names the request it answers
 ("answering message 1a2b3c4d", §2). It shows under that request in the
 chat, not at the foot, so a question and its answer stay together. It
