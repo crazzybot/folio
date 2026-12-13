@@ -387,6 +387,16 @@ export default function MarksLayer({
   // The popover moved off the text it covers, by its top row
   const drag = useDragOffset();
   const resetDrag = drag.reset;
+  const dragged = useRef(false);
+  useLayoutEffect(() => {
+    dragged.current = drag.offset.x !== 0 || drag.offset.y !== 0;
+  }, [drag.offset]);
+  // The open popover's height in the view, as last placed or scrolled, and how
+  // far holding it there has moved it in the content since it was opened
+  const popoverInView = useRef<number | null>(null);
+  const popoverShift = useRef(0);
+  // The frame that ends the settling after a layout change; null: settled
+  const settling = useRef<number | null>(null);
   const handledFocus = useRef<number | null>(null);
   // Across a reload: the open highlight, and its height in the view before it
   const keepInView = useRef<{ id: string; offset: number } | null>(null);
@@ -471,16 +481,66 @@ export default function MarksLayer({
     return () => paint(new Map());
   }, [articleRef, ready, renderKey, highlights, onPainted]);
 
+  // ── The open popover, steady in the view ───────────────────────────────────
+  /** Note the open popover's height in the view, for `holdPopover`. */
+  const measurePopover = useCallback(() => {
+    const el = popoverRef.current;
+    const container = containerRef.current;
+    popoverInView.current = el === null || container === null ? null : el.offsetTop - container.scrollTop;
+  }, [containerRef]);
+
+  /**
+   * Put the open popover back at the height it was in the view, after the
+   * text changed under it: it's placed in the content, so an answer that
+   * makes the document longer above it would move it, while the text in view
+   * is kept in place. Not in the notes column, where it's in its card's flow.
+   */
+  const holdPopover = useCallback(() => {
+    const el = popoverRef.current;
+    const container = containerRef.current;
+    const height = popoverInView.current;
+    if (el === null || container === null || height === null || getComputedStyle(el).position === "static") return;
+    const moved = container.scrollTop + height - el.offsetTop;
+    if (moved === 0) return;
+    el.style.top = `${el.offsetTop + moved}px`;
+    popoverShift.current += moved;
+  }, [containerRef]);
+
+  /**
+   * The layout changed: for a few frames, scrolling is the browser keeping
+   * the text in place (it does it a frame later, with a scroll event like
+   * any other), not the reader, and the popover is held.
+   */
+  const settlePopover = useCallback(() => {
+    holdPopover();
+    let frames = 3;
+    const next = () => {
+      settling.current = frames-- > 0 ? requestAnimationFrame(next) : null;
+    };
+    if (settling.current !== null) cancelAnimationFrame(settling.current);
+    next();
+  }, [holdPopover]);
+  useEffect(
+    () => () => {
+      if (settling.current !== null) cancelAnimationFrame(settling.current);
+      settling.current = null;
+    },
+    [],
+  );
+
   // Markers beside the text follow its layout (reading width, font size,
   // window size), and the strip above it, which moves the text as it changes
   useEffect(() => {
     const article = articleRef.current;
     if (!ready || article === null) return;
-    const observer = new ResizeObserver(() => setLayoutVersion((v) => v + 1));
+    const observer = new ResizeObserver(() => {
+      setLayoutVersion((v) => v + 1);
+      settlePopover();
+    });
     observer.observe(article);
     if (unplacedSlot !== null) observer.observe(unplacedSlot);
     return () => observer.disconnect();
-  }, [articleRef, ready, renderKey, unplacedSlot]);
+  }, [articleRef, ready, renderKey, unplacedSlot, settlePopover]);
 
   // A highlight whose note is being written: in the notes column it has a
   // card already, which holds the form (notes-column.md §3)
@@ -672,14 +732,18 @@ export default function MarksLayer({
     };
     const relayout = () => setLayoutVersion((v) => v + 1);
     const watch = keepScrollAnchor(container, article, () => watchInlineNotes(article, notes, relayout));
+    settlePopover();
     const { stop } = watch;
     inlineWatch.current = { watch, placed: inlineHighlights.current };
     return () => {
       inlineWatch.current = null;
       if (inlineOn.current) stop();
-      else keepScrollAnchor(container, article, stop);
+      else {
+        keepScrollAnchor(container, article, stop);
+        settlePopover();
+      }
     };
-  }, [articleRef, containerRef, ready, renderKey, inlineNotes]);
+  }, [articleRef, containerRef, ready, renderKey, inlineNotes, settlePopover]);
 
   // A note changed (edited, answered, its thread seen as it opens): placed
   // again in one step, so the text in view doesn't move. Taking them all out
@@ -690,7 +754,8 @@ export default function MarksLayer({
     const shown = inlineWatch.current;
     if (shown === null || shown.placed === highlights || article === null || container === null) return;
     keepScrollAnchor(container, article, () => shown.watch.update());
-  }, [articleRef, containerRef, highlights]);
+    settlePopover();
+  }, [articleRef, containerRef, highlights, settlePopover]);
 
   // The hovered note's passage and inline note
   useEffect(() => {
@@ -726,6 +791,7 @@ export default function MarksLayer({
     (id: string, rect: DOMRect, note: string | null = null) => {
       const container = containerRef.current;
       if (container === null) return;
+      popoverShift.current = 0;
       setPopover({ ...placeBy(container, rect, true), id });
       openEditors(id, note);
       resetDrag();
@@ -829,15 +895,20 @@ export default function MarksLayer({
         keepInView.current = { id: popoverId, offset: range.getBoundingClientRect().top - container.getBoundingClientRect().top };
       }
     };
+    const onScroll = () => {
+      measure();
+      if (settling.current === null) measurePopover();
+      else holdPopover();
+    };
     measure();
-    container.addEventListener("scroll", measure, { passive: true });
+    container.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", measure);
     return () => {
-      container.removeEventListener("scroll", measure);
+      container.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", measure);
     };
     // Again once painting has found the highlight in new text
-  }, [containerRef, popoverId, layoutVersion, renderKey, highlights]);
+  }, [containerRef, popoverId, layoutVersion, renderKey, highlights, measurePopover, holdPopover]);
 
   // The open popover's passage, inline note and margin icon: which highlight
   // it's about, where several are in view. After painting, which finds it
@@ -859,9 +930,10 @@ export default function MarksLayer({
   }, [articleRef, popoverId, layoutVersion, renderKey, highlights]);
 
   // After a reload: the open highlight back at the height it was (text the
-  // agent added above it would push it, and its popover, out of view), and
-  // the popover beside it. Gone from the text: the popover closes, unless
-  // the highlight was already listed above the text, where it stays
+  // agent added above it would push it out of view), and the popover where it
+  // was, not placed again: it's being read or written in. Gone from the text:
+  // the popover closes, unless the highlight is kept on a heading or was
+  // already listed above the text
   useLayoutEffect(() => {
     const keep = keepInView.current;
     const article = articleRef.current;
@@ -871,17 +943,14 @@ export default function MarksLayer({
     const model = buildTextModel(article);
     const span = highlight === undefined ? null : locate(model.text, highlight);
     if (span === null) {
-      // Kept on its section's heading: beside it
-      const { elements, headings } = headingsOf(article);
-      const at = highlight?.section === undefined || !hasMarker(highlight) ? null : locateSection(headings, highlight.section);
-      const heading = at === null ? undefined : elements[at];
-      if (heading !== undefined) {
-        setPopover({ ...placeBy(container, heading.getBoundingClientRect(), true), id: popoverId });
+      const onHeading =
+        highlight?.section !== undefined && hasMarker(highlight) && locateSection(headingsOf(article).headings, highlight.section) !== null;
+      const inStrip = stripRef.current?.querySelector(`[data-highlight-id="${CSS.escape(popoverId)}"]`) != null;
+      // Waiting for the agent's answer: not gone mid-conversation
+      if (onHeading || inStrip || sentFrom.current === popoverId) {
+        settlePopover();
         return;
       }
-      if (stripRef.current?.querySelector(`[data-highlight-id="${CSS.escape(popoverId)}"]`) != null) return;
-      // Waiting for the agent's answer: where it was, not gone mid-conversation
-      if (sentFrom.current === popoverId) return;
       setPopover(null);
       setDraft(null);
       return;
@@ -890,7 +959,7 @@ export default function MarksLayer({
     if (keep !== null && keep.id === popoverId) {
       container.scrollTop += range.getBoundingClientRect().top - container.getBoundingClientRect().top - keep.offset;
     }
-    setPopover({ ...placeBy(container, range.getBoundingClientRect(), true), id: popoverId });
+    settlePopover();
     // Only after a reload: the popover and highlights of that render are read, not watched
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [renderKey]);
@@ -980,6 +1049,7 @@ export default function MarksLayer({
       void onAdd(selected.anchor, color).then((highlight) => {
         const container = containerRef.current;
         if (!withNote || highlight === null || container === null) return;
+        popoverShift.current = 0;
         setPopover({ ...placeBy(container, selected.range.getBoundingClientRect(), true), id: highlight.id });
         setDraft("");
       });
@@ -1249,24 +1319,28 @@ export default function MarksLayer({
   // The popover goes below its highlight, or above it when there's no room
   // in the view below, else as low as fits: it never opens out of sight.
   // Placed again only when it opens or its note editor or reply box does, not as it's
-  // written (nor moved when the view has been scrolled since).
+  // written (nor moved when the view has been scrolled since), and not once
+  // it's been dragged: it stays where it was put.
   const editingNote = draft !== null;
   const popoverEditing = editingNote || replying;
   useLayoutEffect(() => {
     const container = containerRef.current;
     const el = popoverRef.current;
     if (container === null || el === null || popover === null) return;
-    const height = el.offsetHeight;
-    const viewTop = container.scrollTop + EDGE_GAP;
-    const viewBottom = container.scrollTop + container.clientHeight - EDGE_GAP;
-    const below = popover.rectBottom + POPOVER_GAP;
-    const above = popover.rectTop - POPOVER_GAP - height;
-    const top = below + height <= viewBottom ? below : above >= viewTop ? above : Math.max(viewTop, viewBottom - height);
-    el.style.top = `${top}px`;
+    if (!dragged.current || el.style.top === "") {
+      const height = el.offsetHeight;
+      const viewTop = container.scrollTop + EDGE_GAP;
+      const viewBottom = container.scrollTop + container.clientHeight - EDGE_GAP;
+      const below = popover.rectBottom + popoverShift.current + POPOVER_GAP;
+      const above = popover.rectTop + popoverShift.current - POPOVER_GAP - height;
+      const top = below + height <= viewBottom ? below : above >= viewTop ? above : Math.max(viewTop, viewBottom - height);
+      el.style.top = `${top}px`;
+    }
+    measurePopover();
     // Once placed, so focusing it doesn't scroll the view (as autoFocus would).
     // Again when it moves into its card in the notes column
     if (editingNote) el.querySelector("textarea")?.focus({ preventScroll: true });
-  }, [containerRef, popover, popoverEditing, editingNote, cardSlot]);
+  }, [containerRef, popover, popoverEditing, editingNote, cardSlot, measurePopover]);
 
   // Another thread's card holding the popover: scrolled as little as shows all
   // of it, or its top when it's taller than the view. After two frames, once
