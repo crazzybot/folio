@@ -16,7 +16,8 @@ follow the text when a document is edited.
 
 While a highlight's popover is open, its passage is underlined in the accent
 colour. If the popover covers text you want to read, drag it by its top row
-(the space beside the buttons). The note on a document moves the same way,
+(the space beside the buttons). It stays there while the agent's answers and
+edits change the text around it. The note on a document moves the same way,
 by its title.
 
 `⇧⌘H` / `Ctrl+Shift+H` highlights the selection in the last colour used.
