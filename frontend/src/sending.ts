@@ -12,7 +12,7 @@ import type { FrameworkUnit } from "./frameworks";
 import type { NoteIconKind } from "./noteIcons";
 import { agentAsks, answeredBy, isPrivate, openOptions, optionsBefore, pickedOption, sendableNote } from "../../packages/core/src/reviewNotes";
 import { latestMessage, newsOf, type LatestMessage } from "./threads";
-import type { DocumentMeta, DocumentNote, Highlight, NoteKind, NoteState, Round, SendDocument } from "./types";
+import type { AgentSession, DocumentMeta, DocumentNote, Highlight, NoteKind, NoteState, Round, SendDocument } from "./types";
 
 /** What the Marks view's state filter tells apart: the four states, and private marks. */
 export type StateFilter = NoteState | "private";
@@ -197,21 +197,22 @@ export interface AgentProgress {
 
 /**
  * Where the agent is with a note sent to it from a review loop (null: the
- * note isn't waiting on one). `live` names the agents in a loop on the
- * document now; none means the one it was sent to won't answer it.
+ * note isn't waiting on one). `live`: the sessions in a loop on the document
+ * now; without the one it was sent to, nothing will answer it.
  */
 export function agentProgress(
   mark: { state?: NoteState | undefined; replies?: Highlight["replies"] },
   rounds: readonly Round[] | undefined,
   highlightId: string | null,
-  live: string | null,
+  live: readonly AgentSession[],
 ): AgentProgress | null {
   if (stateOf(mark) !== "sent" || answeredBy(mark) !== null) return null;
   // Copied or fetched: no agent in a loop to wait for
   const round = lastRound(rounds, highlightId);
   if (round === undefined || round.via !== "send" || round.client === undefined) return null;
   const agent = round.client;
-  if (live === null) return { stage: "stopped", agent };
+  const listening = round.to === undefined ? live.length > 0 : live.some((s) => s.pid === round.to);
+  if (!listening) return { stage: "stopped", agent };
   return { stage: round.picked === undefined ? "queued" : "working", agent };
 }
 
@@ -356,12 +357,16 @@ export function picked(groups: readonly SendGroup[], selected: ReadonlySet<strin
 }
 
 /** The send to record for the ticked notes. */
-export function sendDocuments(picks: readonly Picked[]): SendDocument[] {
-  return picks.map(({ group, highlights, note }) => ({
-    docId: group.doc.id,
-    highlightIds: highlights.map((h) => h.id),
-    documentNote: note !== undefined,
-  }));
+export function sendDocuments(picks: readonly Picked[], to?: (doc: DocumentMeta) => AgentSession | null): SendDocument[] {
+  return picks.map(({ group, highlights, note }) => {
+    const session = to?.(group.doc) ?? null;
+    return {
+      docId: group.doc.id,
+      highlightIds: highlights.map((h) => h.id),
+      documentNote: note !== undefined,
+      ...(session === null ? {} : { to: session.pid }),
+    };
+  });
 }
 
 // ─── Notes left in other documents (send-other-documents.md) ─────────────────

@@ -7,9 +7,10 @@ import {
   documentRequest,
   lastCommitRequest,
   newsLine,
+  recentSessions,
   stateText,
 } from "./requests";
-import type { AgentSession, MessageRequest } from "./types";
+import type { AgentSession, MessageRequest, Round } from "./types";
 
 function request(id: string, at: string, extra: Partial<MessageRequest> = {}): MessageRequest {
   return {
@@ -113,5 +114,11 @@ describe("where a request shows", () => {
     expect(defaultRecipient([sent], [session(1), session(2)])?.pid).toBe(2);
     expect(defaultRecipient([sent], [session(1)])?.pid).toBe(1);
     expect(defaultRecipient([sent], [])).toBeNull();
+  });
+
+  it("lists the sessions messages and notes went to, latest first", () => {
+    const round = (at: string, to?: number): Round => ({ id: at, at, via: "send", sha1: "", notes: [], ...(to === undefined ? {} : { to }) });
+    const message = request("a", "2026-11-14T10:00:00.500Z", { to: [{ pid: 1, client: "Claude Code" }] });
+    expect(recentSessions([message], [round("2026-11-14T09:00:00Z", 3), round("2026-11-14T11:00:00Z", 2), round("2026-11-14T12:00:00Z")])).toEqual([2, 1, 3]);
   });
 });

@@ -70,13 +70,14 @@ import { sectionChanges } from "../../packages/core/src/sections";
 import { statusChange } from "../../packages/core/src/metadata";
 import { slugify } from "./slug";
 import { BranchIcon, WorktreeIcon } from "./components/GitIcons";
-import { agentNames, agentsElsewhere, agentsFor, useAgents } from "./agents";
+import { agentsElsewhere, agentsFor, listed, recipientFor, sessionLabels, useAgents } from "./agents";
+import type { Recipients } from "./agents";
 import LivePill from "./components/LivePill";
 import { branchSentence, changesById, folderName, isOnBase, repositoryOf, statusBranchText, useGitState, useRound } from "./git";
 import { commitRequest, committer, decisionsSince } from "./round";
 import RoundDialog from "./components/RoundDialog";
 import MessagesPanel from "./components/MessagesPanel";
-import { commitRequestText, documentRequest, lastCommitRequest, newsLine, recipientsText, stateText, useRequests } from "./requests";
+import { commitRequestText, documentRequest, lastCommitRequest, newsLine, recentSessions, recipientsText, stateText, useRequests } from "./requests";
 import type { OutgoingMessage } from "./types";
 import type { AgentPanelTabState } from "./desktop";
 import { panelPlace } from "./viewport";
@@ -291,15 +292,22 @@ function AppInner(): React.ReactElement {
     };
   }, []);
   useEffect(() => window.markdownApi?.requests.onShow(() => openMessages()), [openMessages]);
+  // The sessions the user chose since the window opened, latest first, then
+  // those notes and messages went to: where Send starts with several in a
+  // loop (review-loop.md)
+  const [usedSessions, setUsedSessions] = useState<readonly number[]>([]);
+  const chooseSession = useCallback((pid: number) => setUsedSessions((prev) => [pid, ...prev.filter((p) => p !== pid)]), []);
   const sendFromMessages = useCallback(async (message: OutgoingMessage): Promise<boolean> => {
     const api = window.markdownApi;
     if (!api) return false;
     try {
-      return (await api.requests.send(message)) !== null;
+      const sent = (await api.requests.send(message)) !== null;
+      if (sent && message.to[0] !== undefined) chooseSession(message.to[0]);
+      return sent;
     } catch {
       return false;
     }
-  }, []);
+  }, [chooseSession]);
   const seeRequests = useCallback((ids: string[]) => void window.markdownApi?.requests.seen(ids).catch(() => {}), []);
   const requestNews = newsLine(requests);
   // A dot on the Messages tab in the agent's header while there's news
@@ -767,10 +775,17 @@ function AppInner(): React.ReactElement {
           },
     [shownRequest, openMessages],
   );
-  const sendTo = useMemo(() => {
-    const live = shownLocation === null ? [] : agentsFor(agents, shownLocation);
-    return live.length === 0 ? null : agentNames(live);
-  }, [agents, shownLocation]);
+  const recentAgents = useMemo(
+    () => [...usedSessions, ...recentSessions(requests, [...marks.byDoc.values()].flatMap((m) => m.rounds ?? []))],
+    [usedSessions, requests, marks.byDoc],
+  );
+  // One session gets them: with several, a menu beside Send picks it
+  const recipients = useMemo((): Recipients | null => {
+    const to = shownLocation === null ? null : recipientFor(agents, shownLocation, recentAgents);
+    if (shownLocation === null || to === null) return null;
+    return { sessions: agentsFor(agents, shownLocation).sort((a, b) => a.pid - b.pid), to, onChoose: chooseSession };
+  }, [agents, shownLocation, recentAgents, chooseSession]);
+  const sendTo = recipients === null ? null : recipients.to.client;
   // Agents in a loop, none on the shown document: its note editors say where
   // they are instead of offering Send, and offer to start the panel's in the workspace
   const elsewhere = useMemo((): ElsewhereHint | null => {
@@ -782,22 +797,23 @@ function AppInner(): React.ReactElement {
   const { send: recordSend } = marks;
   const sendNow = useCallback(
     (docId: string, saved: Promise<void>, target: { highlightId: string } | "document") => {
-      if (sendTo === null) return;
-      const agent = sendTo;
+      if (recipients === null) return;
+      const { to, sessions } = recipients;
+      chooseSession(to.pid);
       // After the save, so the agent gets the note as written
       void saved
         .then(() =>
           recordSend(
-            [{ docId, highlightIds: target === "document" ? [] : [target.highlightId], documentNote: target === "document" }],
+            [{ docId, highlightIds: target === "document" ? [] : [target.highlightId], documentNote: target === "document", to: to.pid }],
             markSent,
-            agent,
+            to.client,
           ),
         )
         .then((round) => {
-          if (round !== null) setStatusMessage({ text: `Sent 1 note to ${agent}` });
+          if (round !== null) setStatusMessage({ text: `Sent 1 note to ${sessions.length > 1 ? (sessionLabels(sessions).get(to.pid) ?? to.client) : to.client}` });
         });
     },
-    [sendTo, recordSend, markSent, setStatusMessage],
+    [recipients, chooseSession, recordSend, markSent, setStatusMessage],
   );
 
   // ── This round (round-summary.md) ─────────────────────────────────────────
@@ -905,6 +921,7 @@ function AppInner(): React.ReactElement {
       toggleHeadingBookmark: (heading) => void toggleBookmark(contentId, heading),
       rounds: shownRounds,
       sendTo,
+      recipients,
       elsewhere,
       saveAndSend: (id, note) =>
         sendNow(contentId, note === undefined ? Promise.resolve() : setNote(contentId, id, note), { highlightId: id }),
@@ -917,7 +934,7 @@ function AppInner(): React.ReactElement {
           { highlightId: id },
         ),
     };
-  }, [contentId, addMark, recolor, setNote, removeMark, setLoop, setSection, takePassage, reply, editReply, deleteReply, markSeen, toggleBookmark, shownRounds, sendTo, elsewhere, sendNow, demoSaved]);
+  }, [contentId, addMark, recolor, setNote, removeMark, setLoop, setSection, takePassage, reply, editReply, deleteReply, markSeen, toggleBookmark, shownRounds, sendTo, recipients, elsewhere, sendNow, demoSaved]);
   const shownMarks = contentId === null ? undefined : marks.byDoc.get(contentId);
   const documentBookmarked = shownMarks !== undefined && findBookmark(shownMarks.bookmarks, null) !== undefined;
   // The Marks button: disabled with nothing to list, and the notes waiting on the reader as its count
@@ -1164,12 +1181,17 @@ function AppInner(): React.ReactElement {
         setStatusMessage({ text: "Copied the message" });
         return;
       }
-      void recordSend(sendDocuments(picks), sent, agent, agent === null ? null : message).then((round) => {
+      const sessionOf = (doc: DocumentMeta) => (agent === null ? null : recipientFor(agents, doc.location, recentAgents));
+      const targets = [...new Set(picks.map((p) => sessionOf(p.group.doc)).filter((s) => s !== null))];
+      if (targets.length === 1 && targets[0] !== undefined) chooseSession(targets[0].pid);
+      const labels = sessionLabels(agents);
+      const to = agents.length > 1 ? listed(targets.map((s) => labels.get(s.pid) ?? s.client)) : agent;
+      void recordSend(sendDocuments(picks, sessionOf), sent, agent, agent === null ? null : message).then((round) => {
         if (round === null) return;
         // No Undo: the waiting agent has the notes within a second
         if (agent !== null) {
           const what = message === null ? notes : count === 0 ? "a message" : `${notes} and a message`;
-          setStatusMessage({ text: `Sent ${what} to ${agent}` });
+          setStatusMessage({ text: `Sent ${what} to ${to}` });
           return;
         }
         setStatusMessage({
@@ -1178,7 +1200,7 @@ function AppInner(): React.ReactElement {
         });
       });
     },
-    [recordSend, unsend, setStatusMessage],
+    [recordSend, unsend, setStatusMessage, agents, recentAgents, chooseSession],
   );
 
   /** The open document, as the Send dialog's scope. */
@@ -1492,12 +1514,13 @@ function AppInner(): React.ReactElement {
           workspaceStatuses={workspaceStatuses}
           onSave={(changes) => void marks.saveDocumentNote(contentId, changes)}
           sendTo={sendTo}
+          recipients={recipients}
           elsewhere={elsewhere}
           onSaveAndSend={(changes) =>
             sendNow(contentId, changes === null ? Promise.resolve() : marks.saveDocumentNote(contentId, changes), "document")
           }
           pickedBy={pickedUpBy(shownRounds, null)}
-          progress={documentNote === undefined ? null : agentProgress(documentNote, shownRounds, null, sendTo)}
+          progress={documentNote === undefined ? null : agentProgress(documentNote, shownRounds, null, recipients?.sessions ?? [])}
           onReplyAndSend={(r) =>
             sendNow(
               contentId,
@@ -2056,6 +2079,8 @@ function AppInner(): React.ReactElement {
         <SendNotesDialog
           title={sending.title}
           agents={sendingAgents}
+          recent={recentAgents}
+          onChooseSession={chooseSession}
           groups={sendingGroups}
           format={formatPicks}
           markSent={markSent}

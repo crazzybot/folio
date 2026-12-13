@@ -99,6 +99,8 @@ export interface SendDocument {
   highlightIds: string[];
   /** Whether its note on the document as a whole is sent. */
   documentNote: boolean;
+  /** With Send, the session they're for (its pid): no other one takes them. */
+  to?: number;
 }
 
 /** A recorded send: per document, the notes it made sent (what Undo sets back to open). */

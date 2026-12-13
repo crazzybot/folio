@@ -186,7 +186,7 @@ a menu under the box picks it, by agent and folder. No
 session in a loop: the box is disabled, saying so ("No agent is
 waiting"), since the message would never be read.
 
-**About**, under the box, says what a new message is about, as the Send
+**About**, over the box, says what a new message is about, as the Send
 dialog's chip did (send-message.md, "What the message is about"): the
 document open beside the panel, each folder holding it below the
 recipient's root, nearest first, and **whole workspace**. It starts on
@@ -201,8 +201,8 @@ Answering the agent's question is a click on an option, or
 points it back). Any other answer has **Reply…**, which does the same,
 so a follow-up ("and the tests too") stays in its thread rather than
 starting a new request; the bar over the box says "Replying to" rather
-than "Answering", and **About** is hidden, since a reply keeps its
-request's. The answer goes to the sessions the question came
+than "Answering", and takes the place of **About**, since a reply keeps
+its request's. The answer goes to the sessions the question came
 from while they're live, and names the request it answers
 ("answering message 1a2b3c4d", §2). It shows under that request in the
 chat, not at the foot, so a question and its answer stay together. It

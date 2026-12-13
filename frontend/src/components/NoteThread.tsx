@@ -12,10 +12,13 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { severalRecipients } from "../agents";
+import type { Recipients } from "../agents";
 import { progressSentence, type AgentProgress } from "../sending";
 import { authorName, canReply, newReplies, replyTime } from "../threads";
 import type { Author, NoteState, Reply, Thread } from "../types";
 import MessageText from "./MessageText";
+import SessionMenu from "./SessionMenu";
 import styles from "./NoteThread.module.css";
 
 const IS_MAC = navigator.platform.toUpperCase().includes("MAC");
@@ -36,6 +39,8 @@ interface NoteThreadProps {
   onWritingChange?: (writing: boolean) => void;
   /** The agents in a review loop on the document ("Claude Code"): the reply box offers Send. */
   sendTo?: string | null | undefined;
+  /** The session Send goes to, of those that take the document's notes: a menu picks it when there are several. */
+  recipients?: Recipients | null;
   /** Save a new reply (replyId null) or the edit of the latest, and send the note to `sendTo` on its own. */
   onSaveAndSend?: ((reply: { text: string; replyId: string | null }) => void) | undefined;
   /** Send the note to `sendTo` as it is: an edit of the latest reply that changed nothing, while the note isn't sent. */
@@ -64,6 +69,7 @@ export default function NoteThread({
   onDeleteReply,
   onWritingChange,
   sendTo = null,
+  recipients = null,
   onSaveAndSend,
   onSend,
   startEditing = false,
@@ -194,9 +200,13 @@ export default function NoteThread({
           autoFocus={autoFocus}
         />
         <div className={styles.actions}>
-          <span className={styles.hint}>
-            {canSend ? `${SEND_NOW_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`}
-          </span>
+          {canSend && severalRecipients(recipients) ? (
+            <SessionMenu recipients={recipients} />
+          ) : (
+            <span className={styles.hint}>
+              {canSend ? `${SEND_NOW_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`}
+            </span>
+          )}
           {/* With an agent in the loop, sending is what the box is for: Save keeps it for the next round */}
           <button
             type="button"

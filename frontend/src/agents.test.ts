@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentNames, agentsAtFolder, agentsElsewhere, agentsFor, agentsOnFolder, agentsSentence } from "./agents";
+import { agentNames, agentsAtFolder, agentsElsewhere, agentsFor, agentsOnFolder, agentsSentence, recipientFor, recipientsOf, sessionLabels } from "./agents";
 import type { AgentSession } from "./types";
 
 const api: AgentSession = { pid: 1, location: "projects/api", root: "/work/projects/api", client: "Claude Code", state: "waiting" };
@@ -10,6 +10,44 @@ describe("agentsFor", () => {
     expect(agentsFor([api], "projects/api/docs/adr.md")).toEqual([api]);
     expect(agentsFor([api], "projects/apiary/adr.md")).toEqual([]);
     expect(agentsFor([api, whole], "README.md")).toEqual([whole]);
+  });
+});
+
+describe("recipientFor", () => {
+  const other: AgentSession = { ...whole, pid: 3 };
+
+  it("gives a document's notes to one session: the one used last that takes them", () => {
+    expect(recipientFor([api, whole, other], "README.md", [3, 2])).toEqual(other);
+    expect(recipientFor([api, whole, other], "README.md", [1, 2])).toEqual(whole);
+    expect(recipientFor([api], "README.md", [1])).toBeNull();
+  });
+
+  it("starts on the same one whichever order the sessions come in", () => {
+    expect(recipientFor([whole, other], "README.md", [])).toEqual(whole);
+    expect(recipientFor([other, whole], "README.md", [9])).toEqual(whole);
+  });
+});
+
+describe("recipientsOf", () => {
+  const web: AgentSession = { ...api, pid: 4, location: "projects/web" };
+
+  it("offers no choice when each document has one session", () => {
+    expect(recipientsOf([api], ["projects/api/a.md"], [])).toEqual({ targets: [api], choice: null });
+    expect(recipientsOf([api, web], ["projects/api/a.md", "projects/web/b.md"], [])).toEqual({ targets: [api, web], choice: null });
+  });
+
+  it("sends what the chosen session doesn't take to one that does", () => {
+    const locations = ["projects/api/a.md", "README.md"];
+    expect(recipientsOf([whole, api], locations, [2])).toEqual({ targets: [whole], choice: { sessions: [api, whole], to: whole } });
+    expect(recipientsOf([whole, api], locations, [1])).toEqual({ targets: [api, whole], choice: { sessions: [api, whole], to: api } });
+  });
+});
+
+describe("sessionLabels", () => {
+  it("tells apart the sessions that read the same", () => {
+    const panel: AgentSession = { ...whole, pid: 3, panelSession: "p1" };
+    expect([...sessionLabels([api, whole]).values()]).toEqual(["Claude Code in projects/api", "Cursor in this folder"]);
+    expect([...sessionLabels([whole, panel]).values()]).toEqual(["Cursor · pid 2", "Cursor · agent panel"]);
   });
 });
 

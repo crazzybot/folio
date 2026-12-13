@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentsFolder, dropMessages, isLive, liveAgents, messageAbout, messagesFor, postMessage, requestStop, requestStopSync, stopFile, stopRequested, writePresence } from "../src/agents";
+import { agentsFolder, dropMessages, isLive, liveAgents, messageAbout, messagesFor, postMessage, readPresence, requestStop, requestStopSync, stopFile, stopRequested, writePresence } from "../src/agents";
 import type { AgentPresence } from "../src/agents";
 
 const NOW = Date.parse("2026-11-14T12:00:00Z");
@@ -59,6 +59,22 @@ describe("liveAgents and the agent panel", () => {
     );
     const live = await liveAgents(dataDir, NOW, alive);
     expect(live.map((a) => [a.pid, a.panelSession])).toEqual([[1, "s1"]]);
+  });
+
+  it("keeps where a session runs and when it started, and drops them when malformed", async () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "folio-agents-"));
+    const fields = { entrypoint: "cli", terminal: "iTerm.app", started: at(0) };
+    await writePresence(dataDir, { pid: 1, root: "/repo", client: "Claude Code", state: "waiting", since: at(0), until: at(240_000), ...fields });
+    writeFileSync(
+      path.join(agentsFolder(dataDir), "2.json"),
+      JSON.stringify({ version: 1, pid: 2, root: "/repo", client: "Claude Code", state: "working", since: at(0), updated: at(0), terminal: 7 }),
+    );
+    const live = await liveAgents(dataDir, NOW, alive);
+    expect(live.find((a) => a.pid === 1)).toMatchObject(fields);
+    expect(live.find((a) => a.pid === 2)).not.toHaveProperty("terminal");
+    expect(live).toHaveLength(2);
+    expect(await readPresence(dataDir, 1)).toMatchObject(fields);
+    expect(await readPresence(dataDir, 3)).toBeNull();
   });
 });
 

@@ -31,6 +31,10 @@ again, so a round needs no switch to the agent.
   is newer than `since`, with the notes formatted as `folio_get_review_notes`
   gives them, and a new `since`. Rounds are timed to the second, so a round
   in the same second as `since` counts unless this session already had it.
+- A round can name the one session it's for (`to`, its process id, as in
+  the presence file): the waits of other sessions on the folder leave it.
+  Without `to` (an older app's), every waiting session takes it. A server
+  older than `to` ignores it, so the fix needs both releases.
 - No notes before the timeout: it returns "no notes yet" with the same
   `since`, and the agent calls again. Timeouts keep each call within what
   clients allow for a tool call.
@@ -73,6 +77,9 @@ While a session waits or works, its server keeps
   "state": "waiting",
   "since": "2026-11-14T10:00:00.000Z",
   "until": "2026-11-14T10:04:00.000Z",
+  "entrypoint": "cli",
+  "terminal": "iTerm.app",
+  "started": "2026-11-14T09:30:00.000Z",
   "updated": "2026-11-14T10:00:00.000Z"
 }
 ```
@@ -84,6 +91,13 @@ While a session waits or works, its server keeps
   than a minute (the agent replies between waits). A session working for
   more than 30 minutes is taken as stopped.
 - The client's name comes from the MCP handshake.
+- `entrypoint` and `terminal` are the server's `CLAUDE_CODE_ENTRYPOINT`
+  and `TERM_PROGRAM`, as found, absent when unset; `started` is the
+  loop's first wait, kept from the file as the session waits again. All
+  three only name the session in the app's menus. The server records them
+  raw, and the app names the host (`hostName` in
+  `packages/core/src/sessionLabels.ts`), so a new terminal's name needs no
+  server release.
 
 ## 3. In the app
 
@@ -106,6 +120,22 @@ While a session waits or works, its server keeps
   Send**, beside a primary **Save**; with an agent live, sending is what
   the user came to do, so **Send** is the primary button and **Save**,
   which keeps the note for the next round, the secondary one.
+- **Several sessions** on the same documents: each document's notes go to
+  one (`to` on its round), so two agents never edit a file for the same
+  note. A menu beside **Send** (`SessionMenu.tsx`), in the dialog and the
+  note editors, picks it, starting on the session last chosen or sent to,
+  notes or messages (`recipientFor` in `frontend/src/agents.ts`). In the
+  dialog, a document the chosen session doesn't take goes to one that
+  does. With one session there's no menu.
+- **Naming sessions** (`sessionLabels` in
+  `packages/core/src/sessionLabels.ts`, for the page and the main
+  process alike): "Claude Code in api". Sessions that read the same add,
+  after the name, as a narrow menu cuts the end, what tells them apart:
+  where they run ("agent panel", or the host: "iTerm", "VS Code"), then
+  since when ("since 14:02"), then the pid, for a server too old to say.
+  The folder is left out when all are in the same one. If the session a note went to
+  ends, the note says the loop ended, though another is still live: it
+  isn't passed on, since the user didn't choose that one.
 - **End Review Loop**: in the status bar pill's menu, and in a folder's
   context menu. It writes `agents/<pid>.stop`. The session's next check returns
   "ended", which tells the agent not to call again, and removes both files.

@@ -71,6 +71,7 @@ import type { WorkRound } from "./round";
 import { chooseBase, chosenBase } from "./gitBases";
 import { classifyPath, folderInWorkspace, freeName, locationInWorkspace, pathsFromArgv } from "./openPaths";
 import { messageAbout } from "../../packages/core/src/agents";
+import { sessionLabels } from "../../packages/core/src/sessionLabels";
 import { filesOnOtherBranches } from "../../packages/core/src/git";
 import { defaultDataDir, listMarks, MarkError, MarksStore, newRoundId, realPath } from "../../packages/core/src/marks";
 import { gitOrNull } from "../../packages/core/src/git";
@@ -315,14 +316,14 @@ async function roundOf(location: string): Promise<{ repository: string; branch: 
   return { repository: realPath(repo.root), branch: repo.branch, head };
 }
 
-function sendList(value: unknown): { docId: string; highlightIds: unknown; documentNote: unknown }[] {
+function sendList(value: unknown): { docId: string; highlightIds: unknown; documentNote: unknown; to: unknown }[] {
   if (!Array.isArray(value) || value.length > 1_000) throw new MarkError(400, "Expected a list of documents");
   return value.map((doc: unknown) => {
     if (typeof doc !== "object" || doc === null || typeof (doc as { docId?: unknown }).docId !== "string") {
       throw new MarkError(400, "Each document needs a docId");
     }
-    const { docId, highlightIds, documentNote } = doc as { docId: string; highlightIds?: unknown; documentNote?: unknown };
-    return { docId, highlightIds, documentNote };
+    const { docId, highlightIds, documentNote, to } = doc as { docId: string; highlightIds?: unknown; documentNote?: unknown; to?: unknown };
+    return { docId, highlightIds, documentNote, to };
   });
 }
 
@@ -504,16 +505,19 @@ function registerIpcHandlers(): void {
   // Sending notes (docs/design/sending-notes.md): one round across the
   // documents copied, and undoing it
   // With `agent` (its name), the round goes to the agents in a review loop
-  // on the documents (`via: "send"`); their wait takes only those rounds
+  // on the documents (`via: "send"`); their wait takes only those rounds.
+  // Each document says which session its round is for (`to`, its pid)
   // `message`: the user's message from the dialog (send-message.md), with
   // the sessions it goes to; it's not a mark, so it's left for them apart
   ipcMain.handle("marks:send", async (event, docs: unknown, markSent: unknown, agent: unknown, message: unknown): Promise<SentRound> => {
     assertTrustedSender(event);
     const roundId = newRoundId();
-    const via = typeof agent === "string" && agent !== "" ? { via: "send", client: agent } : { via: "copy" };
+    const via = typeof agent === "string" && agent !== "" ? { via: "send", client: agent } : { via: "copy", client: undefined };
     const sent: SentRound["documents"] = [];
     for (const doc of sendList(docs)) {
-      const done = await marks.send(await markedDocument(doc.docId), { ...doc, ...via, roundId, markSent: markSent !== false });
+      const to = via.via === "send" ? doc.to : undefined;
+      const client = agents.current().find((s) => s.pid === to)?.client ?? via.client;
+      const done = await marks.send(await markedDocument(doc.docId), { ...doc, ...via, client, to, roundId, markSent: markSent !== false });
       sent.push({ docId: doc.docId, ...done });
     }
     // After the notes: a wait that wakes on the message finds them recorded.
@@ -1094,8 +1098,9 @@ const requests = new RequestTracker(
  */
 function endLoopItems(pids: unknown): MenuItemConstructorOptions[] {
   const sessions = liveSessions(pids);
+  const labels = sessionLabels(sessions, loopFolder);
   return sessions.map((s) => ({
-    label: sessions.length === 1 ? "End Review Loop" : `End Review Loop: ${s.client} in ${loopFolder(s)}`,
+    label: sessions.length === 1 ? "End Review Loop" : `End Review Loop: ${labels.get(s.pid) ?? s.client}`,
     click: () => void agents.endLoop(s.pid),
   }));
 }
@@ -1120,8 +1125,10 @@ function liveMenuItems(pids: unknown): MenuItemConstructorOptions[] {
   const sessions = liveSessions(pids);
   if (sessions.length === 0) return [];
   const doing = (s: AgentSession) => (s.state === "waiting" ? "waiting for your notes" : "working on your notes");
+  // One alone keeps its folder: the menu says where it listens
+  const labels = sessions.length > 1 ? sessionLabels(sessions, loopFolder) : new Map<number, string>();
   return [
-    ...sessions.map((s): MenuItemConstructorOptions => ({ label: `${s.client} in ${loopFolder(s)}: ${doing(s)}`, enabled: false })),
+    ...sessions.map((s): MenuItemConstructorOptions => ({ label: `${labels.get(s.pid) ?? `${s.client} in ${loopFolder(s)}`}: ${doing(s)}`, enabled: false })),
     { type: "separator" },
     ...endLoopItems(pids),
     ...(sessions.length > 1

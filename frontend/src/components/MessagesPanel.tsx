@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { sessionLabels } from "../agents";
 import { aboutText, chatItems, defaultRecipient, hasNews, recipientsText, stateText } from "../requests";
 import type { ChatItem, ThreadEntry } from "../requests";
 import { panelAboutChoices } from "../sending";
@@ -87,6 +88,7 @@ export default function MessagesPanel({
   // An answer goes to the sessions the question came from, when they're still live
   const answerTo = answering === null ? [] : sessions.filter((s) => answering.to.some((t) => t.pid === s.pid));
   const targets = answering !== null && answerTo.length > 0 ? answerTo : to === null ? [] : [to];
+  const labels = useMemo(() => sessionLabels(sessions), [sessions]);
   // What a new message is about: the user's choice while it's offered, else the open document
   const aboutChoices = useMemo(() => panelAboutChoices(doc, to?.location ?? ""), [doc, to?.location]);
   const about = aboutChoices.find((c) => choiceKey(c) === aboutKey) ?? aboutChoices[0];
@@ -235,6 +237,24 @@ export default function MessagesPanel({
             </button>
           </div>
         )}
+        {answering === null && messageAbout !== undefined && aboutChoices.length > 1 && (
+          <label className={styles.about}>
+            About:
+            <select
+              className={styles.aboutSelect}
+              value={about === undefined ? "" : choiceKey(about)}
+              onChange={(e) => setAboutKey(e.target.value)}
+              aria-label="What the message is about"
+              title="The agent is told what the message is about"
+            >
+              {aboutChoices.map((choice) => (
+                <option key={choiceKey(choice)} value={choiceKey(choice)}>
+                  {choice.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <textarea
           ref={boxRef}
           className={styles.box}
@@ -256,24 +276,6 @@ export default function MessagesPanel({
           }}
         />
         <div className={styles.composerRow}>
-          {answering === null && messageAbout !== undefined && aboutChoices.length > 1 && (
-            <label className={styles.about}>
-              About:
-              <select
-                className={styles.aboutSelect}
-                value={about === undefined ? "" : choiceKey(about)}
-                onChange={(e) => setAboutKey(e.target.value)}
-                aria-label="What the message is about"
-                title="The agent is told what the message is about"
-              >
-                {aboutChoices.map((choice) => (
-                  <option key={choiceKey(choice)} value={choiceKey(choice)}>
-                    {choice.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           {answering === null && sessions.length > 1 ? (
             <select
               className={styles.recipient}
@@ -283,7 +285,7 @@ export default function MessagesPanel({
             >
               {sessions.map((s) => (
                 <option key={s.pid} value={s.pid}>
-                  {s.client} in {s.location === "" ? "this folder" : s.location}
+                  {labels.get(s.pid)}
                 </option>
               ))}
             </select>

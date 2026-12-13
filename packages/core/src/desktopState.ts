@@ -109,4 +109,8 @@ export interface AgentSession {
   state: AgentState;
   /** The agent panel session it runs in, when it runs in one (desktop/src/agentPanel.ts). */
   panelSession?: string;
+  /** Where it runs outside the agent panel ("iTerm", "VS Code"), when its server could tell (sessionLabels.ts). */
+  host?: string;
+  /** When its loop started (ISO 8601), when its server says: older ones don't. */
+  started?: string;
 }

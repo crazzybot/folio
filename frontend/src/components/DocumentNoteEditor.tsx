@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { severalRecipients } from "../agents";
+import type { Recipients } from "../agents";
 import type { NoteChanges } from "../dataSource";
 import { answeredBy, loopKind, UNRESOLVE_TITLE, type AgentProgress } from "../sending";
 import { documentNoteUnsent, normaliseStatus, requestPending, statusChoices, statusNew } from "../status";
@@ -13,6 +15,7 @@ import LockIcon from "./LockIcon";
 import NoteStateIcon from "./NoteStateIcon";
 import NoteThread from "./NoteThread";
 import StatusIcon from "./StatusIcon";
+import SessionMenu from "./SessionMenu";
 import styles from "./DocumentNoteEditor.module.css";
 
 const IS_MAC = navigator.platform.toUpperCase().includes("MAC");
@@ -41,6 +44,8 @@ interface DocumentNoteEditorProps {
   onSave: (changes: NoteChanges) => void;
   /** The agents in a review loop on the document ("Claude Code"): Send is offered. */
   sendTo?: string | null;
+  /** The session Send goes to, of those that take the document's notes: a menu picks it when there are several. */
+  recipients?: Recipients | null;
   /** Agents in a loop on other folders only: said where Send would be. */
   elsewhere?: ElsewhereHint | null;
   /** Save what changed (null: nothing) and send the note to `sendTo` on its own. */
@@ -76,6 +81,7 @@ export default function DocumentNoteEditor({
   workspaceStatuses,
   onSave,
   sendTo = null,
+  recipients = null,
   elsewhere = null,
   onSaveAndSend,
   onReplyAndSend,
@@ -320,6 +326,7 @@ export default function DocumentNoteEditor({
             onWritingChange={setReplying}
             onSaved={onClose}
             sendTo={note.private === true ? null : sendTo}
+            recipients={recipients}
             onSaveAndSend={
               onReplyAndSend === undefined
                 ? undefined
@@ -335,7 +342,11 @@ export default function DocumentNoteEditor({
           there's a change to save or a note to send; not under an answered thread */}
       {!replying && (!answered || changed || (canSend && unsent)) && (
         <div className={styles.actions}>
-          <span className={styles.hint}>{canSend ? `${SEND_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`}</span>
+          {canSend && severalRecipients(recipients) ? (
+            <SessionMenu recipients={recipients} />
+          ) : (
+            <span className={styles.hint}>{canSend ? `${SEND_SHORTCUT} to send` : `${SAVE_SHORTCUT} to save`}</span>
+          )}
           {/* With an agent in the loop, Send is the main action: Save keeps the note for the next round, and closes */}
           <button
             type="button"

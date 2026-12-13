@@ -30,7 +30,7 @@ import {
   unplacedFirst,
   unsentCount,
 } from "./sending";
-import type { DocumentMeta, DocumentNote, Highlight, Round } from "./types";
+import type { AgentSession, DocumentMeta, DocumentNote, Highlight, Round } from "./types";
 
 const doc = (location: string, status: string | null = null): DocumentMeta => ({
   id: location,
@@ -225,25 +225,31 @@ describe("pickedUpBy", () => {
 describe("agentProgress", () => {
   const round = (extra: Partial<Round>): Round => ({ id: "r1", at: "2026-11-14T10:00:00Z", via: "send", client: "Claude Code", sha1: "", notes: ["h1"], ...extra });
   const sent = { state: "sent" as const };
+  const session = (pid: number): AgentSession => ({ pid, location: "", root: "/work", client: "Claude Code", state: "waiting" });
 
   it("follows a note sent from a review loop until the agent answers it", () => {
-    expect(agentProgress(sent, [round({})], "h1", "Claude Code")).toEqual({ stage: "queued", agent: "Claude Code" });
-    expect(agentProgress(sent, [round({ picked: "2026-11-14T10:00:01Z" })], "h1", "Claude Code")).toEqual({ stage: "working", agent: "Claude Code" });
+    expect(agentProgress(sent, [round({})], "h1", [session(1)])).toEqual({ stage: "queued", agent: "Claude Code" });
+    expect(agentProgress(sent, [round({ picked: "2026-11-14T10:00:01Z" })], "h1", [session(1)])).toEqual({ stage: "working", agent: "Claude Code" });
     // Answered, or addressed: nothing to wait for
-    expect(agentProgress({ state: "sent", replies: [agentReply] }, [round({ picked: "x" })], "h1", "Claude Code")).toBeNull();
-    expect(agentProgress({ state: "addressed" }, [round({ picked: "x" })], "h1", "Claude Code")).toBeNull();
+    expect(agentProgress({ state: "sent", replies: [agentReply] }, [round({ picked: "x" })], "h1", [session(1)])).toBeNull();
+    expect(agentProgress({ state: "addressed" }, [round({ picked: "x" })], "h1", [session(1)])).toBeNull();
     // The user's reply sent again: waiting once more
-    expect(agentProgress({ state: "sent", replies: [agentReply, userReply] }, [round({})], "h1", "Claude Code")?.stage).toBe("queued");
+    expect(agentProgress({ state: "sent", replies: [agentReply, userReply] }, [round({})], "h1", [session(1)])?.stage).toBe("queued");
   });
 
   it("says when the loop ended before an answer", () => {
-    expect(agentProgress(sent, [round({ picked: "x" })], "h1", null)).toEqual({ stage: "stopped", agent: "Claude Code" });
+    expect(agentProgress(sent, [round({ picked: "x" })], "h1", [])).toEqual({ stage: "stopped", agent: "Claude Code" });
+  });
+
+  it("waits on the session the note was sent to, not on another one", () => {
+    expect(agentProgress(sent, [round({ to: 1 })], "h1", [session(1), session(2)])?.stage).toBe("queued");
+    expect(agentProgress(sent, [round({ to: 1 })], "h1", [session(2)])?.stage).toBe("stopped");
   });
 
   it("waits only on a loop: not for copied or fetched notes", () => {
-    expect(agentProgress(sent, [{ id: "r1", at: "", via: "copy", sha1: "", notes: ["h1"] }], "h1", "Claude Code")).toBeNull();
-    expect(agentProgress(sent, [round({ via: "mcp" })], "h1", "Claude Code")).toBeNull();
-    expect(agentProgress(sent, [round({ notes: [], documentNote: true })], null, "Claude Code")?.stage).toBe("queued");
+    expect(agentProgress(sent, [{ id: "r1", at: "", via: "copy", sha1: "", notes: ["h1"] }], "h1", [session(1)])).toBeNull();
+    expect(agentProgress(sent, [round({ via: "mcp" })], "h1", [session(1)])).toBeNull();
+    expect(agentProgress(sent, [round({ notes: [], documentNote: true })], null, [session(1)])?.stage).toBe("queued");
   });
 
   it("says so in a sentence", () => {

@@ -992,13 +992,13 @@ export class MarksStore {
   /**
    * Record that the document's notes `highlightIds` (and its note on the
    * whole, with `documentNote`) were sent in round `roundId`: copied, sent
-   * to agent `client` in a review loop (`via: "send"`) or fetched by it
-   * (`via: "mcp"`); with `markSent`, open ones
+   * to agent `client` in a review loop (`via: "send"`; `to`: the one
+   * session it's for) or fetched by it (`via: "mcp"`); with `markSent`, open ones
    * become sent. Notes no longer there are left out.
    * Resolves to what became sent, for undoing it.
    */
   send(file: string, body: unknown): Promise<SentNotes> {
-    const { roundId, highlightIds, documentNote, markSent, via, client } = sendBody(body);
+    const { roundId, highlightIds, documentNote, markSent, via, client, to } = sendBody(body);
     const id = recordId(file);
     return this.serially(async () => {
       const record = await this.writable(id);
@@ -1021,6 +1021,7 @@ export class MarksStore {
         at: now(),
         via,
         ...(client === undefined ? {} : { client }),
+        ...(to === undefined ? {} : { to }),
         sha1: (await fingerprint(file)).sha1,
         notes: record.highlights.filter((h) => wanted.has(h.id)).map((h) => h.id),
         ...(noteSent ? { documentNote: true } : {}),
@@ -1122,6 +1123,7 @@ function sendBody(body: unknown): {
   markSent: boolean;
   via: Round["via"];
   client?: string;
+  to?: number;
 } {
   if (!isObject(body)) throw new MarkError(400, "Expected a JSON object");
   const roundId = body["roundId"];
@@ -1132,6 +1134,10 @@ function sendBody(body: unknown): {
   }
   const via = body["via"] ?? "copy";
   if (via !== "copy" && via !== "send" && via !== "mcp") throw new MarkError(400, "via must be copy, send or mcp");
+  const to = body["to"];
+  if (to !== undefined && (via !== "send" || typeof to !== "number" || !Number.isSafeInteger(to) || to <= 0)) {
+    throw new MarkError(400, "to must be a session's process id, for a round via send");
+  }
   return {
     roundId,
     highlightIds: ids as string[],
@@ -1139,6 +1145,7 @@ function sendBody(body: unknown): {
     markSent: body["markSent"] !== false,
     via,
     ...(body["client"] === undefined ? {} : { client: string(body["client"], "client", MAX_NAME, 1) }),
+    ...(to === undefined ? {} : { to }),
   };
 }
 

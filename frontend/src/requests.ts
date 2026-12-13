@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { unseenAnswers } from "../../packages/core/src/requestTypes";
 import type { AgentSession, MessageRequest } from "./types";
-import type { Reply } from "../../packages/core/src/markTypes";
+import type { Reply, Round } from "../../packages/core/src/markTypes";
 
 /** One line under a request in the chat, in time order. */
 export type ThreadEntry =
@@ -167,6 +167,15 @@ export function defaultRecipient(requests: readonly MessageRequest[], sessions: 
     }
   }
   return sessions[0] ?? null;
+}
+
+/** The sessions messages and rounds of notes were sent to (pids), latest first. */
+export function recentSessions(requests: readonly MessageRequest[], rounds: readonly Round[]): number[] {
+  const sent = [
+    ...requests.map((r) => ({ at: Date.parse(r.at), pids: r.to.map((t) => t.pid) })),
+    ...rounds.map((r) => ({ at: Date.parse(r.at), pids: r.to === undefined ? [] : [r.to] })),
+  ];
+  return [...new Set(sent.sort((a, b) => b.at - a.at).flatMap((s) => s.pids))];
 }
 
 /** The workspace's requests, kept current by the desktop app; none in the live demo. */
