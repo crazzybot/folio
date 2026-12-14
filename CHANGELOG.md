@@ -45,7 +45,7 @@ turns them into the next release's section.
   dialog and the note editors, picks which; it starts on the last one you
   used. Agents in the same folder show where they run (**agent panel**,
   **iTerm**, **VS Code**) and since when, there and in the **Live** menu.
-  Needs the next Folio MCP server release after 0.11.0.
+  Needs Folio MCP server 0.12.0.
 - In **Messages**, **About** is above the box, so the menu of agents
   beside **Send** has room for their names.
 - An open note stays where it is on screen when the agent's answers or
