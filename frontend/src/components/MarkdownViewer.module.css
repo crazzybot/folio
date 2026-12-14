@@ -164,7 +164,7 @@
   text-decoration: underline;
 }
 
-/* External links: trailing "opens in browser" icon */
+/* Links that leave Folio (browser, editor, another app): trailing icon */
 .externalIcon {
   display: inline-block;
   width: 0.7em;

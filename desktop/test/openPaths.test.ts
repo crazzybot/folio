@@ -1,6 +1,6 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { classifyPath, folderInWorkspace, freeName, locationInWorkspace, pathsFromArgv } from "../src/openPaths";
+import { classifyPath, fileInWorkspace, folderInWorkspace, freeName, locationInWorkspace, pathsFromArgv } from "../src/openPaths";
 import { WORKSPACE } from "./fixtures";
 
 describe("pathsFromArgv", () => {
@@ -29,6 +29,27 @@ describe("locationInWorkspace", () => {
     expect(await locationInWorkspace(path.join(WORKSPACE, "docs/plain.md"), WORKSPACE)).toBe("docs/plain.md");
     expect(await locationInWorkspace(path.join(WORKSPACE, "docs/outside-link.md"), WORKSPACE)).toBeNull();
     expect(await locationInWorkspace("/etc/hosts", WORKSPACE)).toBeNull();
+  });
+});
+
+describe("fileInWorkspace", () => {
+  it("gives a file's path inside the workspace", async () => {
+    expect(await fileInWorkspace(WORKSPACE, "docs/notes.txt")).toBe(path.join(WORKSPACE, "docs", "notes.txt"));
+  });
+
+  it.each([
+    ["a folder", "docs"],
+    ["a missing file", "docs/nope.ts"],
+    ["an absolute path", "/etc/hosts"],
+    ["an absolute path in the workspace", path.join(WORKSPACE, "docs/notes.txt")],
+    ["..", "docs/../docs/notes.txt"],
+    ["a way out through ..", "../expected-scan.json"],
+    ["a symlink out", "docs/outside-link.md"],
+    ["Windows separators", "docs\\notes.txt"],
+    ["a NUL", "docs/notes.txt\0"],
+    ["nothing", ""],
+  ])("is null for %s", async (_name, location) => {
+    expect(await fileInWorkspace(WORKSPACE, location)).toBeNull();
   });
 });
 

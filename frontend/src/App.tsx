@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Routes, Route, useNavigate, useNavigationType, useParams, useLocation } from "react-router-dom";
 import type { NavigateOptions } from "react-router-dom";
 import { fetchAttachments, fetchDocumentContent, fetchLastRead, fetchWorkspace } from "./api";
@@ -69,6 +69,11 @@ import NotesMenu from "./components/NotesMenu";
 import { sectionChanges } from "../../packages/core/src/sections";
 import { statusChange } from "../../packages/core/src/metadata";
 import { slugify } from "./slug";
+import { noteInAnchor, resolveMessageLink } from "./messageLinks";
+import { MessageLinksContext } from "./messageLinksContext";
+import type { MessageLinks } from "./messageLinksContext";
+import { lineOfHeading } from "./sourceLines";
+import type { LineRange } from "./sourceLines";
 import { BranchIcon, WorktreeIcon } from "./components/GitIcons";
 import { agentsElsewhere, agentsFor, listed, recipientFor, sessionLabels, useAgents } from "./agents";
 import type { Recipients } from "./agents";
@@ -86,7 +91,7 @@ import { APP_VERSION, LAST_SEEN_KEY, currentReleases, releasesAtStartup } from "
 import type { Release } from "../../packages/core/src/changelog";
 import SettingsPanel from "./components/SettingsPanel";
 import SendNotesDialog, { ReviewNotesIcon, copyText } from "./components/SendNotesDialog";
-import { formatReviewNotes, reviewPath } from "./reviewNotes";
+import { formatReviewNotes, reviewPath, shortNoteId } from "./reviewNotes";
 import type { MessageAbout, UserMessage } from "./reviewNotes";
 import { agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, othersSentence, othersTitles, othersToSend, picked, pickedUpBy, sendDocuments, sendGroups, unsentCount } from "./sending";
 import { newReplies, newsByDoc, repliedNotes, repliesParts, repliesSummary } from "./threads";
@@ -687,6 +692,19 @@ function AppInner(): React.ReactElement {
   const contentId = contentState.status === "success" ? contentState.id : null;
   // Shown for a few seconds with the window focused: read, at the version shown
   const contentSha1 = contentState.status === "success" ? contentState.sha1 : null;
+  // Open in Editor (the header, ⋯ and the File menu): at the section being read, the file alone above the first
+  const readingSectionId = readingSection?.id ?? null;
+  const openInEditor = useCallback(() => {
+    const line = contentValue === null || readingSectionId === null ? undefined : lineOfHeading(contentValue, readingSectionId);
+    void window.markdownApi?.openInEditor(line);
+  }, [contentValue, readingSectionId]);
+  useEffect(
+    () =>
+      window.markdownApi?.onFindCommand((command) => {
+        if (command === "open-in-editor") openInEditor();
+      }),
+    [openInEditor],
+  );
   useMarkReadWhenShown(contentId, contentSha1, contentId !== null && reads.unreadIds.has(contentId), reads.markRead);
   // Read, by the same measure: listed in Recent
   useWhenShown(contentId, contentId !== null, (id) => updateRecent((list) => withViewed(list, id)));
@@ -1010,6 +1028,45 @@ function AppInner(): React.ReactElement {
     },
     [go, selectedId],
   );
+  // ── Links in messages (handoffs.md) ───────────────────────────────────────
+  // To a document, a heading, a note or lines of it. Always a new history
+  // entry, so Back returns to where the reader was, in the same document too.
+  const byDocRef = useRef(marks.byDoc);
+  useEffect(() => {
+    byDocRef.current = marks.byDoc;
+  }, [marks.byDoc]);
+  const openFromMessage = useCallback(
+    (docId: string, anchor: string | null, lines?: LineRange) => {
+      const noteId = noteInAnchor(anchor);
+      handleOpenDocument(docId, noteId === null ? anchor : null);
+      if (noteId === null && anchor !== null) return;
+      const note = noteId === null ? undefined : byDocRef.current.get(docId)?.highlights.find((h) => shortNoteId(h.id) === noteId);
+      // The top without a place to go (a deleted note too): the document may be open already
+      const target: MarkFocus["target"] = lines !== undefined ? { lines } : note !== undefined ? { highlight: note.id } : { top: true };
+      // With the navigation, which is a transition: before it, the viewer would scroll away again
+      startTransition(() => setMarkFocus({ docId, target, open: note !== undefined, nonce: Date.now() }));
+    },
+    [handleOpenDocument],
+  );
+  const messageLinks = useMemo<MessageLinks>(() => {
+    const api = window.markdownApi;
+    const idsByLocation = new Map(documents.map((doc) => [doc.location, doc.id]));
+    return {
+      idsByLocation,
+      resolve: (href) => resolveMessageLink(href, idsByLocation, api?.workspacePath ?? null),
+      onOpenDocument: openFromMessage,
+      ...(api === undefined || editorName === undefined
+        ? {}
+        : {
+            code: {
+              // macOS always has one to open text in; elsewhere the default app could run a script
+              editor: editorName ?? (IS_MAC_DESKTOP ? "the default text editor" : null),
+              find: api.findCode,
+              open: api.openCode,
+            },
+          }),
+    };
+  }, [documents, editorName, openFromMessage]);
   const contentLoading = contentState.status === "loading";
   const contentError =
     contentState.status === "error" ? contentState.message : null;
@@ -1558,7 +1615,7 @@ function AppInner(): React.ReactElement {
       {editorName !== undefined && !folded.has("editor") && (
         <button
           className={styles.iconBtn}
-          onClick={() => void window.markdownApi?.openInEditor()}
+          onClick={() => openInEditor()}
           disabled={contentValue === null}
           aria-label={`Open in ${editorName ?? "editor"} (${EDITOR_SHORTCUT})`}
           title={`Open in ${editorName ?? "editor"} (${EDITOR_SHORTCUT})`}
@@ -1668,7 +1725,7 @@ function AppInner(): React.ReactElement {
                   label: `Open in ${editorName ?? "editor"}`,
                   shortcut: EDITOR_SHORTCUT,
                   disabled: contentValue === null,
-                  onSelect: () => void window.markdownApi?.openInEditor(),
+                  onSelect: () => openInEditor(),
                   icon: <EditorIcon />,
                 },
               ]
@@ -1766,6 +1823,7 @@ function AppInner(): React.ReactElement {
   ) : null;
 
   return (
+    <MessageLinksContext.Provider value={messageLinks}>
     <div
       className={styles.appRoot}
       ref={containerRef}
@@ -2331,5 +2389,6 @@ function AppInner(): React.ReactElement {
         )}
       </footer>
     </div>
+    </MessageLinksContext.Provider>
   );
 }

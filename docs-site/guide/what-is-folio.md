@@ -56,8 +56,9 @@ your editor or the pull request.
 - **It never edits your files.** Folio is a reader. Marks are kept in
   Folio's own folder, not in your documents. See the [FAQ](../faq).
 - **It isn't an editor.** Use your usual editor to change a document;
-  **File → Open in Editor** (`⌘E` / `Ctrl+E`) opens it there, and Folio
-  shows the change as you save.
+  **File → Open in Editor** (`⌘E` / `Ctrl+E`) opens it there, at
+  the section you're reading if your editor can, and Folio shows the change
+  as you save.
 - **It isn't a sync or collaboration service.** Marks stay on your computer.
 
 ## Try it before installing

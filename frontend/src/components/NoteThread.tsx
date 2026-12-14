@@ -7,8 +7,8 @@
  * answers it, and deleted, until it's sent. Reply is offered only on an
  * answer: the user's own last word is edited instead (note-lifecycle.md).
  *
- * Messages are light Markdown (MessageText.tsx): formatting only, never
- * HTML, links that open or images that load.
+ * Messages are light Markdown (MessageText.tsx): never HTML or images that
+ * load, and links open only the workspace's own files.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";

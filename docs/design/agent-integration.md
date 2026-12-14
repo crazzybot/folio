@@ -38,9 +38,11 @@ it goes with the next round.
 - **Highlight popover and the note on a document**: the note, then its
   replies, each in a box with its author and time. Messages are light
   Markdown (`MessageText.tsx`): emphasis, lists, code, quotes and tables
-  only. Raw HTML is dropped, images show their alt text, links are text with
-  the address in the tooltip, and headings read as a bold line; no diagrams,
-  math or highlighting. Sanitised as documents are. The user's messages are
+  only. Raw HTML is dropped, images show their alt text, and headings read as
+  a bold line; no diagrams, math or highlighting. A message never loads
+  anything. On a click it opens the workspace's own documents, and its code
+  in the editor (since [handoffs.md](handoffs.md)); other links are text
+  with the address in the tooltip. Sanitised as documents are. The user's messages are
   tinted, and the boxes keep a message's bold text from being taken for
   the next author's name, which stays bold.
   **Reply** (only when someone else spoke last, since

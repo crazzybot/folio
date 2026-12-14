@@ -6,10 +6,10 @@
  */
 
 /**
- * Two independent layers: "search" for the sidebar's text search, "find"
- * for the find bar. Each paints `folio-<layer>` and `folio-<layer>-current`.
+ * Independent layers: "search" for the sidebar's text search, "find" for
+ * the find bar, "passage" for the lines a link went to (handoffs.md). Each paints `folio-<layer>` and `folio-<layer>-current`.
  */
-export type HighlightLayer = "search" | "find";
+export type HighlightLayer = "search" | "find" | "passage";
 
 const supported = typeof CSS !== "undefined" && "highlights" in CSS;
 

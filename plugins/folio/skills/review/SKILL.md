@@ -45,6 +45,12 @@ Documents to review: $ARGUMENTS
      choice, give 2 to 4 short `options` instead: the user picks one with a
      click.
 
+   Link the places you name, so the user can click them in Folio:
+   `[your question](docs/spec.md#note-1a2b3c4d)` for a passage with a
+   note (its id), `docs/spec.md:42-48` as inline code for any other
+   passage, with its lines after your edits, and `src/board.ts:41-48` as
+   inline code for code. Paths are relative to the project.
+
    A question about another passage than the note's goes on that passage,
    with `folio_add_notes`, rather than in the conversation.
 

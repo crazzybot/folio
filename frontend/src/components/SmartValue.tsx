@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ExtraProps } from "react-markdown";
 import { composite, contrastLevel, contrastRatio, parseColor, toCss, toHex, toHsl, toOklch, toRgb } from "../smartValues/color";
 import type { ParsedColor, Rgba } from "../smartValues/color";
 import { placeValueCard } from "../smartValues/placement";
 import { visibleHeight, visibleWidth } from "../viewport";
+import CodeReference from "./CodeReference";
+import { LinkContext } from "./MarkdownLink";
 import styles from "./SmartValue.module.css";
 
 // The card waits a moment under the pointer, and lingers a moment after it,
@@ -17,13 +19,19 @@ type CodeProps = React.HTMLAttributes<HTMLElement> & ExtraProps & { "data-value-
 /**
  * The `code` component: plain code, except inline code that
  * rehypeSmartValues marked as a value (docs/design/smart-values.md). A
- * colour gets a chip before its text and a card on hover or focus.
+ * colour gets a chip before its text and a card on hover or focus. A path of
+ * the workspace is a link (docs/design/handoffs.md); a code block's text
+ * ends with a newline, so it never is one.
  */
 export default function MarkdownCode({ node: _node, children, ...rest }: CodeProps): React.ReactElement {
   const kind = rest["data-value-kind"];
   // Parsed again here rather than trusted from the attribute: raw HTML can set it too
   const color = kind === "color" && typeof children === "string" ? parseColor(children) : null;
-  if (color === null) return <code {...rest}>{children}</code>;
+  const links = useContext(LinkContext);
+  if (color === null) {
+    const path = typeof children === "string" ? (links?.inlinePath?.(children) ?? null) : null;
+    return <CodeReference {...rest} path={path}>{children}</CodeReference>;
+  }
   return (
     <ColorValue color={color} codeProps={rest}>
       {children as string}

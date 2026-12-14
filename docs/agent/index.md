@@ -16,13 +16,14 @@ names still exist.
 | Area | Start from |
 |---|---|
 | Marks: highlights, notes, bookmarks, threads | `packages/core/src/marks.ts`, `frontend/src/useMarks.ts`, `frontend/src/components/MarksLayer.tsx` |
-| Rendering Markdown | `frontend/src/components/MarkdownViewer.tsx`, `frontend/src/links.ts` |
+| Rendering Markdown | `frontend/src/components/MarkdownViewer.tsx`, `frontend/src/components/MarkdownLink.tsx`, `frontend/src/links.ts` |
 | Documents, IDs, reads, search | `packages/core/src/scanner.ts`, `packages/core/src/reads.ts`, `desktop/src/search.ts` |
 | The Documents list: folder tree, sort orders | `frontend/src/components/DocumentList.tsx`, `frontend/src/documentTree.ts`, `frontend/src/documentSort.ts` |
 | spec-kit and OpenSpec layouts: units, parts, state | `packages/core/src/presets.ts`, `detectFrameworks` in `packages/core/src/scanner.ts`; in the app, `frontend/src/frameworks.ts` |
 | Files changing on disk | `desktop/src/watcher.ts`, the `notify…` functions in `desktop/src/main.ts` |
 | Git (read-only) | `packages/core/src/git.ts`, `desktop/src/git.ts`; this round: `desktop/src/round.ts`, `frontend/src/round.ts` |
 | The review loop and the MCP server | `packages/mcp/src/folio.ts`, `packages/core/src/reviewNotes.ts`, `packages/core/src/agents.ts`, `plugins/folio/skills/` |
+| Links in messages, paths in inline code, the editor at a line | `frontend/src/messageLinks.ts`, `frontend/src/components/MessageText.tsx`, `frontend/src/components/CodeReference.tsx`, `frontend/src/sourceLines.ts`, `desktop/src/editorCommand.ts` |
 | The agent panel | `desktop/src/agentPanel.ts`, `frontend/src/agent/main.ts` |
 | Messages: requests sent to agents and their answers, a tab of the agent panel | `packages/core/src/requests.ts`, `desktop/src/requests.ts`, `frontend/src/requests.ts`, `frontend/src/components/MessagesPanel.tsx` (drawn by the page in the panel's room: `PanelTab` in `desktop/src/agentPanel.ts`) |
 | The app's shell, menus, settings | `frontend/src/App.tsx`, `buildMenu` in `desktop/src/main.ts`, `desktop/src/settings.ts` |
@@ -87,6 +88,10 @@ Each feature's design doc is in `docs/design/`, named after it.
 - **The demo behaves like the app.** A change to what `DataSource` does
   goes in both `frontend/src/api.ts` (`desktopSource`) and
   `frontend/src/demo/`. Check it in the demo too (`npm run dev:demo`).
+- **Messages are untrusted too.** A note, reply or answer never loads
+  anything, and opens only the workspace's documents and, in the editor,
+  its files, on a click (`docs/design/handoffs.md`). Don't add a kind of
+  link without a reason stated in the pull request.
 - **IPC handlers trust nothing.** Each calls `assertTrustedSender` first and
   takes its arguments as `unknown`, checking each one.
 

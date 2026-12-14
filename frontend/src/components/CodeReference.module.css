@@ -1,0 +1,21 @@
+/* A path in inline code that opens, in Folio or the editor. The class repeated:
+   over the document's and the messages' own styles for code and links */
+
+code.file.file.file,
+.document.document.document code {
+  color: var(--color-link);
+}
+
+.file,
+.document {
+  cursor: pointer;
+}
+
+.document.document {
+  text-decoration: none;
+}
+
+.file:hover,
+.document.document:hover {
+  text-decoration: underline;
+}
