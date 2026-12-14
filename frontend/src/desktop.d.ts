@@ -188,9 +188,8 @@ interface MarkdownDesktopApi {
     send(message: OutgoingMessage): Promise<MessageRequest | null>;
     /** The user saw these requests' answers. */
     seen(ids: string[]): Promise<void>;
-    remove(id: string): Promise<void>;
-    /** Clear Messages: the workspace's requests. */
-    clear(): Promise<void>;
+    /** Delete a conversation: its requests, after asking when there's an answer or a reply in it. */
+    remove(ids: string[]): Promise<void>;
     onChange(callback: (requests: MessageRequest[]) => void): () => void;
     /** The user clicked a notification of an answer. */
     onShow(callback: () => void): () => void;

@@ -42,6 +42,8 @@ interface FilterMenuProps {
   /** Added to the trigger while filters are on. */
   activeClassName: string | undefined;
   badgeClassName: string | undefined;
+  /** The button is in the agent panel's room (Messages): the menu may open there too. */
+  overPanel?: boolean;
 }
 
 /**
@@ -61,6 +63,7 @@ export default function FilterMenu({
   buttonClassName,
   activeClassName,
   badgeClassName,
+  overPanel = false,
 }: FilterMenuProps): React.ReactElement {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
@@ -88,7 +91,7 @@ export default function FilterMenu({
     const box = buttonRef.current?.getBoundingClientRect();
     if (box === undefined) return;
     setPosition({
-      left: Math.max(WINDOW_MARGIN, Math.min(box.right - MENU_WIDTH, visibleWidth() - MENU_WIDTH - WINDOW_MARGIN)),
+      left: Math.max(WINDOW_MARGIN, Math.min(box.right - MENU_WIDTH, (overPanel ? window.innerWidth : visibleWidth()) - MENU_WIDTH - WINDOW_MARGIN)),
       top: box.bottom + 4,
     });
     setOpen(true);

@@ -9,22 +9,22 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, watch } from "node:fs";
 import type { FSWatcher } from "node:fs";
-import { agentsFolder, messageWaiting, postMessage } from "../../packages/core/src/agents";
+import { agentsFolder, postMessage, waitingMessages } from "../../packages/core/src/agents";
 import type { AgentSession, GitState } from "../../packages/core/src/desktopState";
 import { gitOrNull } from "../../packages/core/src/git";
 import { realPath } from "../../packages/core/src/marks";
 import {
   markRequestSeen,
-  pruneRequests,
   readRequests,
+  removeOrphans,
   removeRequest,
-  clearRequests,
   requestsFolder,
   requestView,
   setCommitted,
   writeRequest,
 } from "../../packages/core/src/requests";
-import type { MessageRequest, RequestKind, RequestNotes, RequestRound } from "../../packages/core/src/requests";
+import { wentTo } from "../../packages/core/src/requestTypes";
+import type { MessageRequest, RequestCache, RequestKind, RequestNotes, RequestRound } from "../../packages/core/src/requests";
 import type { MessageAbout } from "../../packages/core/src/reviewNotes";
 
 const SETTLE_MS = 200;
@@ -64,6 +64,7 @@ export class RequestTracker {
   // Agent answers already told about; null until the first check, which only remembers them
   private told: Set<string> | null = null;
   private generation = 0;
+  private readonly cache: RequestCache = new Map();
 
   constructor(
     private readonly dataDir: string,
@@ -73,8 +74,7 @@ export class RequestTracker {
   ) {}
 
   start(): void {
-    // Requests a month old are a conversation long over
-    void pruneRequests(this.dataDir).catch(() => {});
+    void removeOrphans(this.dataDir).catch(() => {});
     for (const folder of [requestsFolder(this.dataDir), agentsFolder(this.dataDir)]) {
       try {
         mkdirSync(folder, { recursive: true });
@@ -151,17 +151,12 @@ export class RequestTracker {
     await this.refresh();
   }
 
-  async remove(id: string): Promise<void> {
-    if (!this.requests.some((r) => r.id === id)) return;
-    await removeRequest(this.dataDir, id);
-    await this.refresh();
-  }
-
-  /** Clear Messages: this workspace's requests. */
-  async clear(): Promise<void> {
-    if (this.workspace === null) return;
-    await clearRequests(this.dataDir, this.workspace);
-    await this.refresh();
+  /** Delete a conversation: these requests, the one that started it and the user's replies. */
+  async remove(ids: readonly string[]): Promise<void> {
+    // The replies first: cut short, what's left is still one conversation
+    const known = this.requests.filter((r) => ids.includes(r.id)).reverse();
+    for (const { id } of known) await removeRequest(this.dataDir, id);
+    if (known.length > 0) await this.refresh();
   }
 
   /**
@@ -189,12 +184,12 @@ export class RequestTracker {
   async refresh(): Promise<void> {
     const workspace = this.workspace;
     const generation = ++this.generation;
-    const live = new Set(this.sessions().map((s) => s.pid));
+    const sessions = this.sessions();
     const views: MessageRequest[] = [];
     if (workspace !== null) {
-      for (const { record, agent } of await readRequests(this.dataDir, workspace).catch(() => [])) {
-        const inMailbox = await messageWaiting(this.dataDir, record.id);
-        views.push(requestView(record, agent, { inMailbox, live: record.to.some((t) => live.has(t.pid)) }));
+      const waiting = await waitingMessages(this.dataDir);
+      for (const { record, agent } of await readRequests(this.dataDir, workspace, this.cache).catch(() => [])) {
+        views.push(requestView(record, agent, { inMailbox: waiting.has(record.id), live: sessions.some((s) => wentTo(record, s)) }));
       }
     }
     // A later refresh started meanwhile: its result is the one that counts

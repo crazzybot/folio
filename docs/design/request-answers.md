@@ -68,14 +68,13 @@ beside the mailbox files it writes today (`postMessage` in
   have no id of its own.
 - **Answers** use the marks' `Reply` shape (`markTypes.ts`): author,
   text, time, `kind`, `options`.
-- **Kept for 30 days**, then removed by the app at startup. A request is
-  a conversation about a moment, not a record of the documents.
-- **Cleared by the user** sooner, from the **Messages** panel: **Remove**
-  on a request, or **Clear Messages** in the panel's header for all of
-  this folder's requests. The app removes both files. A message still
-  in the mailbox is left there, so the agent still gets it; its answer
-  then has no request to go under, and the server drops it (it writes
-  `<id>.agent.json` only beside an `<id>.json`).
+- **Kept until the user deletes it** (changed 2026-12-14,
+  [messages-history.md](messages-history.md) §1; it was 30 days, with a
+  **Clear Messages** button). **Delete conversation** removes both files
+  of each of its requests. A message still in the mailbox is left there,
+  so the agent still gets it; its answer then has no request to go under,
+  and the server drops it (it writes `<id>.agent.json` only beside an
+  `<id>.json`).
 - **An older server** ignores the record: the message arrives as today,
   and the request reads "Sent" with no answer while the session is live
   (it took the message without saying so).
@@ -121,8 +120,9 @@ the status bar's line ("Claude Code answered your message", or "asked
 a question"), and a system notification when Folio is in the background.
 A click opens the request.
 
-**Kept** in **Messages**: a chat with the agent, oldest at the top and
-the newest at the foot, as a chat reads. It shows what was asked through
+**Kept** in **Messages**: a chat with the agent, the latest activity at the
+foot, as a chat reads, and old conversations collapsed to a line each
+(messages-history.md). It shows what was asked through
 Folio and what came back, whichever terminal the agent runs in.
 
 **Messages is a tab of the agent panel** (decided 2026-12-11, after
@@ -147,8 +147,8 @@ and the user reads them beside the document they're about.
   last. The announcement, the notification, a notes-column card and
   **This Round…** open **Messages**.
 - **Where it scrolls.** A card or **This Round…** scrolls the chat to its
-  request once. After that a new message or answer scrolls into view, as
-  it does otherwise: at the foot, or in its thread further up. Opened
+  request once. After that a new message or answer scrolls into view, at
+  the foot: its conversation moves there. Opened
   again by its tab, **Messages** starts at the newest.
 - **News on the other tab.** An answer or a question arriving while the
   terminal shows doesn't switch tabs: the user may be typing in it, and
@@ -161,7 +161,7 @@ from **Send**, or "Commit this round on feat/x"), and who it went to.
 A commit request shows only "Commit this round on feat/x": its text is
 the agent's instructions, written by the app, not by the user.
 Under it, its state and the agent's answers, with option buttons and
-**Answer…** on a question. A request's **×** removes it. Its states:
+**Answer…** on a question. The conversation's **×** deletes it. Its states:
 
 | State | Reads |
 |---|---|
@@ -209,12 +209,11 @@ of the chat, or the one a notes-column card opened the panel on, when:
 
 - the agent had the last word there: while it works, what the user types
   is something else;
-- a session it went to is still live;
-- the thread isn't about another document than the one open. A reply keeps
-  its request's **About**, so "implement it" would reach the agent with
-  the wrong document. A thread about a folder covers the documents in it,
-  one that went with notes the documents they're on, and one about nothing
-  in particular (a commit) any.
+- a session it went to is still live.
+
+It first also started a new message when the thread was about another
+document than the one open. Changed 2026-12-14 (messages-history.md §5):
+the user who opened another document to check something lost their reply.
 
 Otherwise it starts a new message. A bar over the box says which thread
 it answers ("Replying to: …", or "Answering: …" for a question), in the
@@ -233,7 +232,8 @@ a question with options also with a click on one. So a follow-up ("and the
 tests too") stays in its thread. The answer goes to the sessions the question came
 from while they're live, and names the request it answers
 ("answering message 1a2b3c4d", §2). It shows under that request in the
-chat, not at the foot, so a question and its answer stay together. It
+chat, so a question and its answer stay together, and the conversation
+moves to the foot. It
 goes through the mailbox, so the agent gets it in its loop.
 
 **Only the new message is sent**, never the chat before it. The agent

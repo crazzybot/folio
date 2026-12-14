@@ -29,8 +29,8 @@ import { requestState, shortRequestId } from "./requestTypes";
 export type * from "./requestTypes";
 
 const VERSION = 1;
-/** How long a request is kept: a conversation about a moment, not a record of the documents. */
-export const KEEP_MS = 30 * 24 * 60 * 60_000;
+/** Files read at a time: there can be thousands, and a process can only have so many open. */
+const READ_AT_ONCE = 64;
 const ID = /^[0-9a-f-]{8,64}$/i;
 const REQUEST = /^([0-9a-f-]{8,64})\.json$/i;
 const AGENT = /^([0-9a-f-]{8,64})\.agent\.json$/i;
@@ -207,10 +207,41 @@ export async function removeRequest(dataDir: string, id: string): Promise<void> 
   await fs.rm(agentFile(dataDir, id), { force: true });
 }
 
-/** The requests sent from `workspace` (null: every one), with their agent files, oldest first. */
+/**
+ * The request files already read, by name: requests are kept until the user
+ * deletes them, so a later read skips those that haven't changed
+ * (docs/design/messages-history.md §7).
+ */
+export type RequestCache = Map<string, { stamp: string; value: unknown }>;
+
+/** A file's content checked with `parse`, from `cache` when the file hasn't changed since; null when there's none. */
+async function readCached<T>(file: string, parse: (value: unknown) => T | null, cache: RequestCache): Promise<T | null> {
+  const name = path.basename(file);
+  let stamp: string;
+  try {
+    const { ino, mtimeMs, size } = await fs.stat(file);
+    // Each write is a new file renamed over the old one: its inode tells two in the same millisecond apart
+    stamp = `${ino}:${mtimeMs}:${size}`;
+  } catch {
+    cache.delete(name);
+    return null;
+  }
+  const known = cache.get(name);
+  if (known?.stamp === stamp) return known.value as T | null;
+  const value = parse(await readJson(file));
+  cache.set(name, { stamp, value });
+  return value;
+}
+
+/**
+ * The requests sent from `workspace` (null: every one), with their agent
+ * files, oldest first. With the `cache` of earlier reads, only the files
+ * that changed since are read.
+ */
 export async function readRequests(
   dataDir: string,
   workspace: string | null,
+  cache: RequestCache = new Map(),
 ): Promise<{ record: RequestRecord; agent: RequestAgentRecord | null }[]> {
   let names: string[];
   try {
@@ -218,15 +249,20 @@ export async function readRequests(
   } catch {
     return [];
   }
+  const present = new Set(names);
+  for (const name of cache.keys()) if (!present.has(name)) cache.delete(name);
   const found: { record: RequestRecord; agent: RequestAgentRecord | null }[] = [];
-  for (const name of names) {
-    const id = REQUEST.exec(name)?.[1];
-    if (id === undefined || AGENT.test(name)) continue;
-    const record = parseRequest(await readJson(path.join(requestsFolder(dataDir), name)));
-    if (record === null || (workspace !== null && record.workspace !== workspace)) continue;
-    const agent = parseAgentRecord(await readJson(agentFile(dataDir, record.id)));
+  const read = async (name: string): Promise<void> => {
+    // A request never moves to another workspace: another's isn't looked at again
+    const known = cache.get(name)?.value as RequestRecord | null | undefined;
+    if (workspace !== null && known && known.workspace !== workspace) return;
+    const record = await readCached(path.join(requestsFolder(dataDir), name), parseRequest, cache);
+    if (record === null || (workspace !== null && record.workspace !== workspace)) return;
+    const agent = present.has(`${record.id}.agent.json`) ? await readCached(agentFile(dataDir, record.id), parseAgentRecord, cache) : null;
     found.push({ record, agent });
-  }
+  };
+  const requests = names.filter((name) => REQUEST.test(name) && !AGENT.test(name));
+  for (let i = 0; i < requests.length; i += READ_AT_ONCE) await Promise.all(requests.slice(i, i + READ_AT_ONCE).map(read));
   return found.sort((a, b) => (a.record.at < b.record.at ? -1 : a.record.at > b.record.at ? 1 : 0));
 }
 
@@ -246,27 +282,22 @@ export function requestView(
   };
 }
 
-/** Remove `workspace`'s requests (Clear Messages); null: all of them. */
-export async function clearRequests(dataDir: string, workspace: string | null): Promise<void> {
-  for (const { record } of await readRequests(dataDir, workspace)) await removeRequest(dataDir, record.id);
-}
-
-/** Remove requests older than `KEEP_MS`, and agent files left without a request. */
-export async function pruneRequests(dataDir: string, now = Date.now()): Promise<void> {
+/**
+ * Remove agent files left without a request: its answer came as the user
+ * deleted it. Requests themselves are kept until the user deletes them
+ * (docs/design/messages-history.md §1).
+ */
+export async function removeOrphans(dataDir: string): Promise<void> {
   let names: string[];
   try {
     names = await fs.readdir(requestsFolder(dataDir));
   } catch {
     return;
   }
-  const kept = new Set<string>();
-  for (const { record } of await readRequests(dataDir, null)) {
-    if (now - Date.parse(record.at) > KEEP_MS) await removeRequest(dataDir, record.id);
-    else kept.add(record.id);
-  }
+  const present = new Set(names);
   for (const name of names) {
     const id = AGENT.exec(name)?.[1];
-    if (id !== undefined && !kept.has(id)) await fs.rm(path.join(requestsFolder(dataDir), name), { force: true });
+    if (id !== undefined && !present.has(`${id}.json`)) await fs.rm(path.join(requestsFolder(dataDir), name), { force: true });
   }
 }
 

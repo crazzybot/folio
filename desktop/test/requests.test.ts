@@ -59,14 +59,25 @@ describe("RequestTracker", () => {
     expect(t.current()[0]?.seen).toBeDefined();
   });
 
-  it("removes one request, and clears the workspace's", async () => {
+  it("deletes a conversation: its message and the replies", async () => {
     const { t } = tracker([session(1)]);
     const a = await t.send({ kind: "message", text: "A", to: [session(1)] });
+    const reply = await t.send({ kind: "message", text: "A too", to: [session(1)], inReplyTo: a?.id });
     await t.send({ kind: "message", text: "B", to: [session(1)] });
-    await t.remove(a?.id ?? "");
+    await t.remove([a?.id ?? "", reply?.id ?? "", "00000000-0000-4000-8000-000000000009"]);
     expect(t.current().map((r) => r.text)).toEqual(["B"]);
-    await t.clear();
-    expect(t.current()).toEqual([]);
+  });
+
+  it("doesn't take a later session with the same process id for the one a message went to", async () => {
+    const sessions = [session(1)];
+    const { t, dataDir } = tracker(sessions);
+    const sent = await t.send({ kind: "message", text: "A", to: sessions });
+    await messagesFor(dataDir, 1, { take: true }); // out of the mailbox, unanswered
+    await t.refresh();
+    expect(t.current()[0]?.state).toBe("sent");
+    sessions[0] = { ...session(1), started: new Date(Date.parse(sent?.at ?? "") + 1000).toISOString() };
+    await t.refresh();
+    expect(t.current()[0]?.state).toBe("not-taken");
   });
 
   it("attaches the first commit on the branch after Commit this round", async () => {

@@ -125,6 +125,11 @@ export function repliesSummary(notes: readonly RepliedNote[]): string | null {
 const DAY = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 const TIME = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
+/** "10:02": a time under a heading that says the day. */
+export function timeOfDay(at: string): string {
+  return TIME.format(new Date(at));
+}
+
 /** When a reply was written, briefly: "just now", "5 min ago", "10:02", "Nov 11". */
 export function replyTime(at: string, now: Date = new Date()): string {
   const then = new Date(at);
