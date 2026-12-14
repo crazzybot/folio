@@ -1,9 +1,13 @@
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { claudeConfigDir, pluginInstalled, readClaudeFiles, waitAllowed } from "../src/agentSetup";
 import { setupDone } from "../src/agentPanel";
+
+// agentPanel imports Electron, whose module fetches the app's binary when
+// it's missing (CI's Linux runner); these tests use none of it
+vi.mock("electron", () => ({}));
 
 const install = (extra: Record<string, unknown>) => ({ version: 2, plugins: { "folio@folio": [{ version: "0.5.0", ...extra }] } });
 
