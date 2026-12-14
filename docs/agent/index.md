@@ -26,6 +26,7 @@ names still exist.
 | Links in messages, paths in inline code, the editor at a line | `frontend/src/messageLinks.ts`, `frontend/src/components/MessageText.tsx`, `frontend/src/components/CodeReference.tsx`, `frontend/src/sourceLines.ts`, `desktop/src/editorCommand.ts` |
 | The agent panel | `desktop/src/agentPanel.ts`, `frontend/src/agent/main.ts` |
 | Messages: requests sent to agents and their answers, a tab of the agent panel | `packages/core/src/requests.ts`, `desktop/src/requests.ts`, `frontend/src/requests.ts`, `frontend/src/conversations.ts` (the list: collapsed, filtered, searched), `frontend/src/components/MessagesPanel.tsx` (drawn by the page in the panel's room: `PanelTab` in `desktop/src/agentPanel.ts`) |
+| Stored data: what's in `~/.folio` by folder, and removing it | `packages/core/src/storedData.ts`, `desktop/src/storedData.ts`, `frontend/src/components/StoredDataPage.tsx` |
 | The app's shell, menus, settings | `frontend/src/App.tsx`, `buildMenu` in `desktop/src/main.ts`, `desktop/src/settings.ts` |
 
 Each feature's design doc is in `docs/design/`, named after it.
@@ -78,7 +79,8 @@ Each feature's design doc is in `docs/design/`, named after it.
 - **Core files the frontend imports have no Node imports**:
   `reviewNotes.ts`, `frontMatter.ts`, `sections.ts`, `metadata.ts`,
   `headings.ts`, `agentNews.ts`, `sourceMap.ts`, `markTypes.ts`, `presets.ts`,
-  `changelog.ts`, `requestTypes.ts`, `desktopState.ts`, `sessionLabels.ts`. Adding
+  `changelog.ts`, `requestTypes.ts`, `desktopState.ts`, `sessionLabels.ts`,
+  `storedDataTypes.ts`. Adding
   `fs` or `path` to one breaks the frontend build.
 - **Markdown is untrusted.** It's sanitized in
   `frontend/src/components/MarkdownViewer.tsx` (`rehype-sanitize`), and

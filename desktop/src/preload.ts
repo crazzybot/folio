@@ -79,6 +79,13 @@ contextBridge.exposeInMainWorld("markdownApi", {
       };
     },
   },
+  /** Settings → Stored data: what Folio keeps in ~/.folio, by folder (storedData.ts). */
+  stored: {
+    list: () => ipcRenderer.invoke("stored:list"),
+    remove: (rowId: string, part: string) => ipcRenderer.invoke("stored:remove", rowId, part),
+    locate: (rowId: string) => ipcRenderer.invoke("stored:locate", rowId),
+    reveal: () => ipcRenderer.invoke("stored:reveal"),
+  },
   /** Subscribe to Edit menu commands for the find bar and search; returns an unsubscribe function. */
   onFindCommand: (callback: (command: string) => void) => {
     const listener = (_event: IpcRendererEvent, command: string) => callback(command);

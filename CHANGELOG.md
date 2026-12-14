@@ -15,6 +15,12 @@ turns them into the next release's section.
 - **Messages** can show only the conversations about one document, with the
   filter button beside the search. It stays on that document when you open
   another.
+- **Settings → Stored data** shows what Folio keeps in `~/.folio`, folder
+  by folder: notes, read history and messages. Remove what you don't need,
+  for a whole folder or only its deleted documents. It goes to the Trash, or
+  is deleted for good if you choose that.
+- A folder you moved or renamed can get its notes, read history and messages
+  back: **Locate…** in **Settings → Stored data**.
 
 ### Changed
 

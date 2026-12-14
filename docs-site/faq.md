@@ -56,7 +56,13 @@ copied to someone else's computer.
 ## How do I back up my marks?
 
 Back up the `~/.folio` folder (`%USERPROFILE%\.folio` on Windows). It holds
-all your highlights, notes and bookmarks, for every folder you've opened.
+all your highlights, notes and bookmarks, your read history and your messages
+to agents, for every folder you've opened.
+
+## How do I remove what Folio keeps about an old project?
+
+In the desktop app, open **Settings → Stored data** and choose **Manage…**.
+See [Stored data](./reference/settings#stored-data).
 
 ## Where do I report a bug or ask for a feature?
 

@@ -66,7 +66,8 @@ since, and which sections of a changed document changed.
 - A snapshot is written whenever a version is recorded as read: at the
   baseline and on Mark as Read. At launch the desktop app deletes snapshots
   that no read record (any version it holds) or review round
-  (the version sent, agent-integration.md) points at. Records made before
+  (the version sent, agent-integration.md) points at. Read history itself
+  is kept until the user removes it ([stored-data.md](stored-data.md)). Records made before
   snapshots existed have none; their banner says since when, not which
   sections.
 

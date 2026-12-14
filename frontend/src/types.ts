@@ -149,6 +149,9 @@ export type {
   Worktree as GitWorktree,
 } from "../../packages/core/src/desktopState";
 
+// What Folio keeps in ~/.folio, for Settings → Stored data (stored-data.md)
+export type { StoredCounts, StoredData, StoredMove, StoredPart, StoredRemoval, StoredRow } from "../../packages/core/src/storedDataTypes";
+
 // Messages sent to agents from Folio and their answers (request-answers.md)
 export type { MessageRequest, RequestState } from "../../packages/core/src/requestTypes";
 
