@@ -102,7 +102,6 @@
   font: inherit;
 }
 
-.headerBtn,
 .linkBtn {
   padding: 2px 6px;
   border: none;
@@ -114,12 +113,10 @@
   cursor: pointer;
 }
 
-.headerBtn:hover:not(:disabled),
 .linkBtn:hover:not(:disabled) {
   background: var(--color-hover-bg);
 }
 
-.headerBtn:disabled,
 .linkBtn:disabled {
   color: var(--color-text-subtle);
   cursor: default;
@@ -160,11 +157,192 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  /* Show earlier keeps the place itself */
+  overflow-anchor: none;
   /* The messages are selectable, to copy from */
   user-select: text;
 }
 
+/* ─── Search, and the filter on one document ─────────────────────────────── */
+
+.tools {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+}
+
+.header .tools {
+  flex: 0 1 320px;
+  padding: 0;
+}
+
+.search {
+  flex: 1;
+  min-width: 0;
+}
+
+/* No text-search toggle beside it, as the Documents list's has */
+.clearSearch {
+  right: 4px;
+}
+
+/* Over the list while it's filtered, as the Documents list's focused folder */
+.filterBar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+  margin: 0 var(--space-3) var(--space-2);
+  padding: 0 2px 0 7px;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-dim);
+  font-size: var(--text-sm);
+}
+
+.filterName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barClose {
+  flex-shrink: 0;
+  display: flex;
+  padding: 5px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.barClose:hover {
+  background: var(--color-hover-bg);
+  color: var(--color-text);
+}
+
+/* ─── The conversations ──────────────────────────────────────────────────── */
+
+.day h3 {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-subtle);
+}
+
+.earlier {
+  align-self: center;
+}
+
+/* Old conversations are a line each, close together */
+.collapsed {
+  position: relative;
+}
+
+.collapsed + .collapsed,
+.day + .collapsed {
+  margin-top: calc(var(--space-1) - var(--space-4));
+}
+
+.line {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 4px 22px 4px 4px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.line:hover {
+  background: var(--color-hover-bg);
+}
+
+.lineRow {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.lineTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.lineCommit {
+  color: var(--color-git-added);
+}
+
+.lineCount {
+  padding: 0 5px;
+  border-radius: 7px;
+  background: var(--color-hover-bg);
+}
+
+.found {
+  padding-left: 16px;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.collapsed .removeBtn {
+  position: absolute;
+  top: 5px;
+  right: 2px;
+}
+
+.collapsed:hover .removeBtn {
+  opacity: 1;
+}
+
+/* In the room at the left of the user's bubble */
+.collapse {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  display: flex;
+  padding: 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-subtle);
+  cursor: pointer;
+}
+
+.collapse:hover {
+  background: var(--color-hover-bg);
+  color: var(--color-text);
+}
+
+.line:focus-visible,
+.collapse:focus-visible,
+.barClose:focus-visible {
+  outline: 1px solid var(--color-accent);
+}
+
 .item {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;

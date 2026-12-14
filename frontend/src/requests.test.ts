@@ -7,7 +7,6 @@ import {
   defaultReply,
   documentRequest,
   lastCommitRequest,
-  newestThread,
   newsLine,
   recentSessions,
   stateText,
@@ -37,7 +36,14 @@ const answer = (text: string, at: string, extra: Record<string, unknown> = {}) =
   ...extra,
 });
 
-const session = (pid: number): AgentSession => ({ pid, location: "", root: "/ws", client: "Claude Code", state: "waiting" });
+const session = (pid: number, started?: string): AgentSession => ({
+  pid,
+  location: "",
+  root: "/ws",
+  client: "Claude Code",
+  state: "waiting",
+  ...(started === undefined ? {} : { started }),
+});
 
 describe("chatItems", () => {
   it("puts the user's answer to a question under the request, with what came back, in time order", () => {
@@ -60,20 +66,17 @@ describe("chatItems", () => {
     expect(items[0]?.latest.id).toBe("b");
   });
 
+  it("puts the conversation with the latest activity last, whenever it started", () => {
+    const first = request("a", "2026-12-11T10:00:00Z");
+    const second = request("b", "2026-12-11T10:05:00Z");
+    const ids = (requests: MessageRequest[]) => chatItems(requests).map((i) => i.request.id);
+    expect(ids([first, second])).toEqual(["a", "b"]);
+    expect(ids([{ ...first, answers: [answer("Done.", "2026-12-11T10:06:00Z")] }, second])).toEqual(["b", "a"]);
+    expect(ids([first, second, request("c", "2026-12-12T10:00:00Z", { inReplyTo: "a" })])).toEqual(["b", "a"]);
+  });
+
   it("starts an item with a follow-up whose request was removed", () => {
     expect(chatItems([request("b", "2026-12-11T10:00:00Z", { inReplyTo: "gone" })]).map((i) => i.request.id)).toEqual(["b"]);
-  });
-});
-
-describe("newestThread", () => {
-  const first = request("a", "2026-12-11T10:00:00Z");
-  const second = request("b", "2026-12-11T10:05:00Z");
-
-  it("is the last one, until an answer comes in one above it", () => {
-    expect(newestThread([])).toBeUndefined();
-    expect(newestThread(chatItems([first, second]))?.request.id).toBe("b");
-    const answered = { ...first, answers: [answer("Done.", "2026-12-11T10:06:00Z")] };
-    expect(newestThread(chatItems([answered, second]))?.request.id).toBe("a");
   });
 });
 
@@ -109,11 +112,10 @@ describe("words", () => {
 });
 
 describe("defaultReply", () => {
-  const spec = { path: "/ws/docs/spec.md", location: "docs/spec.md" };
   const answered = (id: string, at: string, extra: Partial<MessageRequest> = {}) =>
     request(id, at, { state: "answered", answers: [answer("Done.", at.replace(":00Z", ":30Z"))], ...extra });
-  const reply = (requests: MessageRequest[], open: typeof spec | null = spec, shown: string | null = null, live = [session(1)]) =>
-    defaultReply(chatItems(requests), live, open, shown)?.id ?? null;
+  const reply = (requests: MessageRequest[], shown: string | null = null, live = [session(1)]) =>
+    defaultReply(chatItems(requests), live, shown)?.id ?? null;
 
   it("answers the thread at the foot when the agent had the last word, by its latest request", () => {
     const first = answered("a", "2026-12-11T10:00:00Z");
@@ -126,30 +128,15 @@ describe("defaultReply", () => {
     expect(reply([])).toBeNull();
     expect(reply([first, request("b", "2026-12-11T10:05:00Z")])).toBeNull();
     expect(reply([first, request("b", "2026-12-11T10:05:00Z", { inReplyTo: "a" })])).toBeNull();
-    expect(reply([first], spec, null, [session(2)])).toBeNull();
-  });
-
-  it("starts a new message when the thread is about another document than the one open", () => {
-    const about = (kind: "document" | "folder", path: string) => [answered("a", "2026-12-11T10:00:00Z", { about: { kind, path } })];
-    expect(reply(about("document", "/ws/docs/spec.md"))).toBe("a");
-    expect(reply(about("document", "/ws/docs/plan.md"))).toBeNull();
-    expect(reply(about("document", "/ws/docs/plan.md"), null)).toBe("a");
-    expect(reply(about("folder", "/ws/docs/"))).toBe("a");
-    expect(reply(about("folder", "/ws/doc/"))).toBeNull();
-    const notes = (documents: string[]) => [answered("a", "2026-12-11T10:00:00Z", { notes: { count: 2, documents } })];
-    expect(reply(notes(["docs/plan.md", "docs/spec.md"]))).toBe("a");
-    expect(reply(notes(["docs/plan.md"]))).toBeNull();
-  });
-
-  it("goes by the first request's document, as a follow-up in the thread has no choice of its own", () => {
-    const first = answered("a", "2026-12-11T10:00:00Z", { about: { kind: "document", path: "/ws/docs/plan.md" } });
-    expect(reply([first, answered("b", "2026-12-11T10:05:00Z", { inReplyTo: "a" })])).toBeNull();
+    expect(reply([first], null, [session(2)])).toBeNull();
+    // A later session with the same process id knows nothing of it
+    expect(reply([first], null, [session(1, "2026-12-12T09:00:00Z")])).toBeNull();
   });
 
   it("answers the thread a card opened the panel on, before the one at the foot", () => {
-    expect(reply([answered("a", "2026-12-11T10:00:00Z"), answered("b", "2026-12-11T10:05:00Z")], spec, "a")).toBe("a");
+    expect(reply([answered("a", "2026-12-11T10:00:00Z"), answered("b", "2026-12-11T10:05:00Z")], "a")).toBe("a");
     const followed = [answered("a", "2026-12-11T10:00:00Z"), answered("c", "2026-12-11T10:02:00Z", { inReplyTo: "a" }), answered("b", "2026-12-11T10:05:00Z")];
-    expect(reply(followed, spec, "c")).toBe("c");
+    expect(reply(followed, "c")).toBe("c");
   });
 });
 

@@ -181,12 +181,12 @@ export async function messagesFor(dataDir: string, pid: number, { take = false }
   return found.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 }
 
-/** Whether message `id` still waits in a mailbox, for any session. */
-export async function messageWaiting(dataDir: string, id: string): Promise<boolean> {
+/** The ids of the messages still waiting in a mailbox, for any session. */
+export async function waitingMessages(dataDir: string): Promise<Set<string>> {
   try {
-    return (await fs.readdir(agentsFolder(dataDir))).some((name) => MESSAGE.exec(name)?.[2] === id);
+    return new Set((await fs.readdir(agentsFolder(dataDir))).flatMap((name) => MESSAGE.exec(name)?.[2] ?? []));
   } catch {
-    return false;
+    return new Set();
   }
 }
 

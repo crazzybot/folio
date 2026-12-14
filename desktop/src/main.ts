@@ -879,14 +879,26 @@ function registerIpcHandlers(): void {
     if (!Array.isArray(ids)) throw new Error("Expected request ids");
     await requests.seen(ids.filter((id): id is string => typeof id === "string"));
   });
-  ipcMain.handle("requests:remove", async (event, id: unknown): Promise<void> => {
+  // Delete Conversation: its requests. There's no undo, so it asks first,
+  // unless there's only a message nobody answered
+  ipcMain.handle("requests:remove", async (event, value: unknown): Promise<void> => {
     assertTrustedSender(event);
-    if (typeof id !== "string") throw new Error("Expected a request id");
-    await requests.remove(id);
-  });
-  ipcMain.handle("requests:clear", async (event): Promise<void> => {
-    assertTrustedSender(event);
-    await requests.clear();
+    if (!Array.isArray(value)) throw new Error("Expected request ids");
+    const ids = value.filter((id): id is string => typeof id === "string");
+    const known = requests.current().filter((r) => ids.includes(r.id));
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win !== null && (known.length > 1 || known.some((r) => r.answers.length > 0))) {
+      const { response } = await dialog.showMessageBox(win, {
+        type: "warning",
+        message: "Delete this conversation?",
+        detail: "Your messages and the agent's answers in it are removed from Folio. This can't be undone.",
+        buttons: ["Delete", "Cancel"],
+        defaultId: 1,
+        cancelId: 1,
+      });
+      if (response !== 0) return;
+    }
+    await requests.remove(ids);
   });
 
   // Agents waiting for notes on the workspace; later changes are pushed (see agents.ts)

@@ -8,6 +8,28 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Added
+
+- Search in **Messages**: your messages, the agent's answers, document
+  names and commits. Each match shows the passage found.
+- **Messages** can show only the conversations about one document, with the
+  filter button beside the search. It stays on that document when you open
+  another.
+
+### Changed
+
+- **Messages** are kept until you delete them, not for 30 days. Old
+  conversations are collapsed to a line each, under the day of their last
+  message, and a reply in an old one moves it to the bottom.
+- Deleting in **Messages** removes the whole conversation, your replies
+  included, and asks first when there are answers or replies in it.
+- The box in **Messages** keeps replying to the same conversation when you
+  open another document.
+
+### Removed
+
+- **Clear Messages**: delete conversations one at a time instead.
+
 ## [0.20.0] — 2026-12-13
 
 ### Added

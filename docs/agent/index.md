@@ -25,7 +25,7 @@ names still exist.
 | The review loop and the MCP server | `packages/mcp/src/folio.ts`, `packages/core/src/reviewNotes.ts`, `packages/core/src/agents.ts`, `plugins/folio/skills/` |
 | Links in messages, paths in inline code, the editor at a line | `frontend/src/messageLinks.ts`, `frontend/src/components/MessageText.tsx`, `frontend/src/components/CodeReference.tsx`, `frontend/src/sourceLines.ts`, `desktop/src/editorCommand.ts` |
 | The agent panel | `desktop/src/agentPanel.ts`, `frontend/src/agent/main.ts` |
-| Messages: requests sent to agents and their answers, a tab of the agent panel | `packages/core/src/requests.ts`, `desktop/src/requests.ts`, `frontend/src/requests.ts`, `frontend/src/components/MessagesPanel.tsx` (drawn by the page in the panel's room: `PanelTab` in `desktop/src/agentPanel.ts`) |
+| Messages: requests sent to agents and their answers, a tab of the agent panel | `packages/core/src/requests.ts`, `desktop/src/requests.ts`, `frontend/src/requests.ts`, `frontend/src/conversations.ts` (the list: collapsed, filtered, searched), `frontend/src/components/MessagesPanel.tsx` (drawn by the page in the panel's room: `PanelTab` in `desktop/src/agentPanel.ts`) |
 | The app's shell, menus, settings | `frontend/src/App.tsx`, `buildMenu` in `desktop/src/main.ts`, `desktop/src/settings.ts` |
 
 Each feature's design doc is in `docs/design/`, named after it.

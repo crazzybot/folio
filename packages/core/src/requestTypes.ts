@@ -98,6 +98,16 @@ export function shortRequestId(id: string): string {
   return id.replace(/-/g, "").slice(0, 8);
 }
 
+/**
+ * Whether `session` is one that request was sent to. The system reuses
+ * process ids and requests are kept for good, so one whose loop started
+ * after the request isn't; an older server doesn't say when it did.
+ */
+export function wentTo(request: Pick<RequestRecord, "at" | "to">, session: { pid: number; started?: string }): boolean {
+  if (!request.to.some((t) => t.pid === session.pid)) return false;
+  return session.started === undefined || !(Date.parse(session.started) > Date.parse(request.at));
+}
+
 /** Whether the agent's latest answer asks the user something: in words, or with options. */
 export function requestAsks(answers: readonly Reply[]): boolean {
   const last = answers[answers.length - 1];

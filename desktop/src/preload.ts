@@ -221,8 +221,8 @@ contextBridge.exposeInMainWorld("markdownApi", {
     /** A message from the Messages panel; `inReplyTo`: the request it answers. */
     send: (message: { text: string; to: number[]; inReplyTo?: string; choice?: number; about?: { kind: "document" | "folder"; path: string } }) => ipcRenderer.invoke("requests:send", message),
     seen: (ids: string[]) => ipcRenderer.invoke("requests:seen", ids),
-    remove: (id: string) => ipcRenderer.invoke("requests:remove", id),
-    clear: () => ipcRenderer.invoke("requests:clear"),
+    /** Delete a conversation: its requests. */
+    remove: (ids: string[]) => ipcRenderer.invoke("requests:remove", ids),
     /** Subscribe to requests sent, taken and answered; returns an unsubscribe function. */
     onChange: (callback: (requests: unknown) => void) => {
       const listener = (_event: IpcRendererEvent, requests: unknown) => callback(requests);

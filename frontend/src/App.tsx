@@ -82,7 +82,9 @@ import { branchSentence, changesById, folderName, isOnBase, repositoryOf, status
 import { commitRequest, committer, decisionsSince } from "./round";
 import RoundDialog from "./components/RoundDialog";
 import MessagesPanel from "./components/MessagesPanel";
-import { commitRequestText, documentRequest, lastCommitRequest, newsLine, recentSessions, recipientsText, stateText, useRequests } from "./requests";
+import { isAboutDocument, itemHasNews, requestsOf } from "./conversations";
+import { chatItems, commitRequestText, documentRequest, lastCommitRequest, newsLine, recentSessions, recipientsText, stateText, useRequests } from "./requests";
+import type { ChatItem } from "./requests";
 import type { OutgoingMessage } from "./types";
 import type { AgentPanelTabState } from "./desktop";
 import { panelPlace } from "./viewport";
@@ -277,6 +279,8 @@ function AppInner(): React.ReactElement {
   // Read once at first, as the panel's room may be set before the page listens
   const [agentPlace, setAgentPlace] = useState<"bottom" | "right" | null>(panelPlace);
   const [messagesFocus, setMessagesFocus] = useState<{ id: string } | null>(null);
+  // The document Messages is filtered on (messages-history.md §4): kept here, as the panel comes and goes
+  const [messagesFilter, setMessagesFilter] = useState<DocumentMeta | null>(null);
   const openMessages = useCallback((focusId: string | null = null) => {
     setMessagesFocus(focusId === null ? null : { id: focusId });
     void window.markdownApi?.agentPanel.show("messages");
@@ -296,21 +300,43 @@ function AppInner(): React.ReactElement {
       offLayout();
     };
   }, []);
-  useEffect(() => window.markdownApi?.requests.onShow(() => openMessages()), [openMessages]);
+  // Messages opened for something the filter hides: every conversation shows
+  const showHidden = useCallback(
+    (wanted: (item: ChatItem) => boolean) =>
+      setMessagesFilter((filter) => {
+        if (filter === null) return null;
+        const api = window.markdownApi;
+        const doc = { path: reviewPath(filter.location, api?.workspacePath, api?.platform), location: filter.location };
+        return chatItems(requests).some((item) => wanted(item) && !isAboutDocument(item, doc)) ? null : filter;
+      }),
+    [requests],
+  );
+  const openNews = useCallback(() => {
+    showHidden(itemHasNews);
+    openMessages();
+  }, [showHidden, openMessages]);
+  const openConversation = useCallback(
+    (id: string) => {
+      showHidden((item) => requestsOf(item).some((r) => r.id === id));
+      openMessages(id);
+    },
+    [showHidden, openMessages],
+  );
+  useEffect(() => window.markdownApi?.requests.onShow(openNews), [openNews]);
   // The sessions the user chose since the window opened, latest first, then
   // those notes and messages went to: where Send starts with several in a
   // loop (review-loop.md)
   const [usedSessions, setUsedSessions] = useState<readonly number[]>([]);
   const chooseSession = useCallback((pid: number) => setUsedSessions((prev) => [pid, ...prev.filter((p) => p !== pid)]), []);
-  const sendFromMessages = useCallback(async (message: OutgoingMessage): Promise<boolean> => {
+  const sendFromMessages = useCallback(async (message: OutgoingMessage): Promise<string | null> => {
     const api = window.markdownApi;
-    if (!api) return false;
+    if (!api) return null;
     try {
-      const sent = (await api.requests.send(message)) !== null;
-      if (sent && message.to[0] !== undefined) chooseSession(message.to[0]);
-      return sent;
+      const sent = await api.requests.send(message);
+      if (sent !== null && message.to[0] !== undefined) chooseSession(message.to[0]);
+      return sent?.id ?? null;
     } catch {
-      return false;
+      return null;
     }
   }, [chooseSession]);
   const seeRequests = useCallback((ids: string[]) => void window.markdownApi?.requests.seen(ids).catch(() => {}), []);
@@ -800,9 +826,9 @@ function AppInner(): React.ReactElement {
         : {
             // The state first: the line is cut at the column's width
             text: `${recipientsText(shownRequest)}: ${stateText(shownRequest)} · You asked: ${shownRequest.text.split("\n")[0] ?? ""}`,
-            onOpen: () => openMessages(shownRequest.id),
+            onOpen: () => openConversation(shownRequest.id),
           },
-    [shownRequest, openMessages],
+    [shownRequest, openConversation],
   );
   const recentAgents = useMemo(
     () => [...usedSessions, ...recentSessions(requests, [...marks.byDoc.values()].flatMap((m) => m.rounds ?? []))],
@@ -1804,8 +1830,9 @@ function AppInner(): React.ReactElement {
       sessions={agents}
       onSend={sendFromMessages}
       onSeen={seeRequests}
-      onRemove={(id) => void window.markdownApi?.requests.remove(id)}
-      onClear={() => void window.markdownApi?.requests.clear()}
+      onRemove={(ids) => void window.markdownApi?.requests.remove(ids)}
+      filter={messagesFilter}
+      onFilter={setMessagesFilter}
       onClose={() => void window.markdownApi?.agentPanel.hide()}
       agent={agentTab.agent}
       onShowAgent={() => void window.markdownApi?.agentPanel.show("agent")}
@@ -2144,7 +2171,7 @@ function AppInner(): React.ReactElement {
               ? undefined
               : () => {
                   setRoundLocation(null);
-                  openMessages(roundLastRequest.id);
+                  openConversation(roundLastRequest.id);
                 }
           }
         />
@@ -2330,7 +2357,7 @@ function AppInner(): React.ReactElement {
         )}
         {requestNews !== null && !messagesOpen && (
           <span className={styles.statusItem} aria-live="polite">
-            <button type="button" className={styles.statusAction} onClick={() => openMessages()} title="Open Messages">
+            <button type="button" className={styles.statusAction} onClick={openNews} title="Open Messages">
               {requestNews}
             </button>
           </span>

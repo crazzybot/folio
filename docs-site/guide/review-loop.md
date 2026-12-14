@@ -231,7 +231,22 @@ agent session, so you can use it with an agent in your own terminal.
 
 - **What's in it.** A message from **Send** (with "4 notes on spec.md"
   when notes went with it), and **Commit this round** from **This
-  Round…**. The newest is at the bottom.
+  Round…**. Conversations are under the day of their last message, the
+  newest at the bottom. A reply in an old one moves it there.
+- **Old conversations.** Each takes one line: its first words, how it
+  ended and when, or its commit. Click the line to open it, and the arrow
+  beside an open one to collapse it. The last one is open, and so are those
+  with a new answer, a question for you, or work in progress. **Show
+  earlier** at the top brings older ones.
+- **Search.** **Search messages…** looks in your messages, the agent's
+  answers, document names and commits. Each match shows the passage found;
+  click it to open the conversation there.
+- **Only one document.** The filter button beside the search shows only the
+  conversations about the document you're reading, or sent with notes on
+  it. It stays on that document when you open another, so the conversation
+  you're in doesn't disappear. Click **×** on the bar over the list to see
+  them all again. The bar also says when there's a new answer in another
+  conversation.
 - **Where each one is.** **Sent**: the agent hasn't read it yet.
   **Taken by Claude Code**: it's working on it. **Done**: it did what
   you asked. **Not taken**: the loop ended before the agent read it.
@@ -246,22 +261,23 @@ agent session, so you can use it with an agent in your own terminal.
   beside the thread marks it. To reply in another thread, click
   **Reply…** under its answer.
 - **Start a new message.** Click **New message** in that bar. The box
-  starts one by itself while the agent is still working on your last one,
-  and when you're reading another document than the thread is about. It goes
+  starts one by itself while the agent is still working on your last one.
+  Opening another document doesn't change what you're replying to. It goes
   to the agent your last message went to. With more than one agent Live, choose
   which one under the box. With none, the box is off. Only the new
   message is sent: the agent already has the rest in its session.
   `⌘↩` / `Ctrl+Enter` sends.
 - **About.** Above the box, **About** says what a new message is about, so
   "implement it" reaches the agent with the document it means. It starts
-  on the document you're reading; pick one of its folders or **whole
+  on the document you're reading, or the one the list is filtered on; pick one of its folders or **whole
   workspace** instead.
 - **On the document.** A message about a document also shows as a card
   at the top of its notes column, such as "Claude Code: Done · You
   asked: Implement it". Click it to open the message in **Messages**.
-- **Clearing.** Messages are kept for 30 days. Point at one and click
-  **×** to remove it, or use **Clear Messages** at the top to remove them
-  all. A message the agent hasn't read yet still reaches it.
+- **Deleting.** Messages are kept until you delete them. Point at a
+  conversation and click **×** to delete all of it. Folio asks first when
+  it has answers or replies. A message the agent hasn't read yet still
+  reaches it.
 
 ### Know when the agent replied
 
