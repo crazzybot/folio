@@ -7,6 +7,7 @@ import {
   defaultReply,
   documentRequest,
   lastCommitRequest,
+  newestThread,
   newsLine,
   recentSessions,
   stateText,
@@ -61,6 +62,18 @@ describe("chatItems", () => {
 
   it("starts an item with a follow-up whose request was removed", () => {
     expect(chatItems([request("b", "2026-12-11T10:00:00Z", { inReplyTo: "gone" })]).map((i) => i.request.id)).toEqual(["b"]);
+  });
+});
+
+describe("newestThread", () => {
+  const first = request("a", "2026-12-11T10:00:00Z");
+  const second = request("b", "2026-12-11T10:05:00Z");
+
+  it("is the last one, until an answer comes in one above it", () => {
+    expect(newestThread([])).toBeUndefined();
+    expect(newestThread(chatItems([first, second]))?.request.id).toBe("b");
+    const answered = { ...first, answers: [answer("Done.", "2026-12-11T10:06:00Z")] };
+    expect(newestThread(chatItems([answered, second]))?.request.id).toBe("a");
   });
 });
 

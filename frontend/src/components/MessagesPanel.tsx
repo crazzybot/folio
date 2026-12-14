@@ -13,7 +13,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sessionLabels } from "../agents";
-import { aboutText, chatItems, defaultRecipient, defaultReply, hasNews, recipientsText, stateText, threadWith } from "../requests";
+import { aboutText, chatItems, defaultRecipient, defaultReply, hasNews, newestThread, recipientsText, stateText, threadWith } from "../requests";
 import type { ChatItem, ThreadEntry } from "../requests";
 import { panelAboutChoices } from "../sending";
 import type { AboutChoice } from "../sending";
@@ -46,8 +46,8 @@ interface MessagesPanelProps {
   onResize: (side: "width" | "height", size: number) => void;
   /** Open a document the request is about, by the path the agent was given. */
   onOpenPath?: ((path: string) => void) | undefined;
-  /** The request to show first (a card or This Round… opened the panel on it). */
-  focus?: string | null;
+  /** The request a card or This Round… opened the panel on: a new object each time, so the same one can be asked for again. */
+  focus?: { id: string } | null;
   /** The document open beside the panel: a new message can be about it or a folder holding it. */
   doc?: DocumentMeta | null;
   /** A choice of **About** as the agent is given it; undefined for the whole workspace. */
@@ -87,8 +87,8 @@ export default function MessagesPanel({
   // another document opened, doesn't change it under their hands
   const [held, setHeld] = useState<Writing | null>(null);
   // The thread a card opened the panel on, until the user writes elsewhere
-  const [left, setLeft] = useState<string | null>(null);
-  const shown = focus === left ? null : (threadWith(items, focus)?.request.id ?? null);
+  const [left, setLeft] = useState<{ id: string } | null>(null);
+  const shown = focus === null || focus === left ? null : (threadWith(items, focus.id)?.request.id ?? null);
   const [recipient, setRecipient] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [aboutKey, setAboutKey] = useState<string | null>(null);
@@ -126,14 +126,23 @@ export default function MessagesPanel({
   // without adding an item, and must scroll into view too
   const entries = items.reduce((n, item) => n + 1 + item.thread.length, 0);
 
-  // The newest at the foot, as a chat reads; or the request asked for
+  const newest = newestThread(items)?.request.id ?? null;
+  const atFoot = newest === items[items.length - 1]?.request.id;
+  // The focus already scrolled to: once there, the list follows what's new
+  const reached = useRef<{ id: string } | null>(null);
+
+  // The request asked for, once; then the newest bubble, which is at the
+  // foot unless it came in an earlier thread
   useEffect(() => {
     const list = listRef.current;
     if (list === null) return;
-    const target = shown === null ? null : list.querySelector<HTMLElement>(`[data-request="${CSS.escape(shown)}"]`);
-    if (target !== null) target.scrollIntoView({ block: "nearest" });
-    else list.scrollTop = list.scrollHeight;
-  }, [entries, shown]);
+    const thread = (id: string | null) => (id === null ? null : list.querySelector<HTMLElement>(`[data-request="${CSS.escape(id)}"]`));
+    if (shown !== null && reached.current !== focus) {
+      reached.current = focus;
+      thread(shown)?.scrollIntoView({ block: "nearest" });
+    } else if (atFoot) list.scrollTop = list.scrollHeight;
+    else thread(newest)?.scrollIntoView({ block: "end" });
+  }, [entries, shown, focus, newest, atFoot]);
 
   async function send(message: OutgoingMessage): Promise<void> {
     setSending(true);

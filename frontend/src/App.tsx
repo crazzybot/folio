@@ -271,9 +271,9 @@ function AppInner(): React.ReactElement {
   const [agentTab, setAgentTab] = useState<AgentPanelTabState>({ tab: "agent", agent: "Claude Code" });
   // Read once at first, as the panel's room may be set before the page listens
   const [agentPlace, setAgentPlace] = useState<"bottom" | "right" | null>(panelPlace);
-  const [messagesFocus, setMessagesFocus] = useState<string | null>(null);
+  const [messagesFocus, setMessagesFocus] = useState<{ id: string } | null>(null);
   const openMessages = useCallback((focusId: string | null = null) => {
-    setMessagesFocus(focusId);
+    setMessagesFocus(focusId === null ? null : { id: focusId });
     void window.markdownApi?.agentPanel.show("messages");
   }, []);
   useEffect(() => {
@@ -1398,6 +1398,12 @@ function AppInner(): React.ReactElement {
   const [agentPanelShown, setAgentPanelShown] = useState(false);
   const messagesOpen = agentPanelShown && agentTab.tab === "messages";
   const agentShown = agentPanelShown && agentTab.tab === "agent";
+  // Opened again by its tab, Messages starts at the newest, not where a card
+  // or This Round… once opened it
+  useEffect(() => {
+    if (!messagesOpen) return;
+    return () => setMessagesFocus(null);
+  }, [messagesOpen]);
   const footerRef = useRef<HTMLElement>(null);
   const toggleAgentPanel = useCallback(() => void window.markdownApi?.agentPanel.toggle(), []);
   // The empty workspace's Start with Claude Code: shows the agent's tab, never hides it
