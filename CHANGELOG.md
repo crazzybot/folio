@@ -8,6 +8,8 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+## [0.21.0] — 2026-12-14
+
 ### Added
 
 - Search in **Messages**: your messages, the agent's answers, document
@@ -1015,6 +1017,7 @@ the `folio-data` volume.
 First release: signed and notarized macOS builds (Apple Silicon and Intel),
 Windows and Linux builds, and in-app updates.
 
+[0.21.0]: https://github.com/crazzybot/folio/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/crazzybot/folio/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/crazzybot/folio/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/crazzybot/folio/compare/v0.17.0...v0.18.0
