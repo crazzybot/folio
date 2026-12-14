@@ -697,7 +697,18 @@ function AppInner(): React.ReactElement {
         const doc = byId.get(entry.docId);
         if (doc === undefined || doc.id === selectedId) return [];
         const slash = doc.location.lastIndexOf("/");
-        return [{ id: doc.id, title: doc.title, folder: slash < 0 ? "" : doc.location.slice(0, slash), section: entry.section, unread: reads.unreadIds.has(doc.id) }];
+        return [
+          {
+            id: doc.id,
+            title: doc.title,
+            folder: slash < 0 ? "" : doc.location.slice(0, slash),
+            filename: doc.filename,
+            status: doc.meta?.status ?? null,
+            section: entry.section,
+            readAt: entry.readAt,
+            unread: reads.unreadIds.has(doc.id),
+          },
+        ];
       })
       .slice(0, MAX_RECENT);
   }, [recent, documents, selectedId, reads.unreadIds]);

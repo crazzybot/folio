@@ -39,7 +39,8 @@ or at the heading. **✕** removes a bookmark. In the desktop app it's also
 To go back to a document you read earlier, open **Recent**: the clock
 beside **Back** and **Forward**, or `⌃Tab` / `Ctrl+Tab` (**Go → Recent
 Documents…**). It lists the last 15 documents you read, newest first, with
-the section you were in, and opens each one where you left it. A document
+each one's status icon, folder and file name, the section you were in and when you last
+read it, and opens each one where you left it. A document
 joins the list once it has been on screen for 3 seconds, as it does to count
 as read, so documents you only clicked through stay out. A dot means it
 changed since you read it. Press `⌃Tab` again to move down the list, and
