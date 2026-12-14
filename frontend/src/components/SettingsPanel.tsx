@@ -1,4 +1,5 @@
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { DesktopSettings } from "../desktop";
 import { DOC_STYLES, FONT_SIZES, READING_WIDTHS } from "../readerPrefs";
 import type { DocStyle, FontSize, ReadingWidth } from "../readerPrefs";
@@ -6,6 +7,9 @@ import { defaultIntro } from "../reviewNotes";
 import { PRESETS } from "../../../packages/core/src/presets";
 import type { FrameworkPreset } from "../../../packages/core/src/presets";
 import { copyText } from "./SendNotesDialog";
+import StoredDataPage from "./StoredDataPage";
+import { storedSummary, unusedLine } from "../storedData";
+import type { StoredData } from "../types";
 import { THEME_OPTIONS } from "../theme";
 import type { ThemePreference } from "../theme";
 import styles from "./SettingsPanel.module.css";
@@ -49,6 +53,23 @@ export default function SettingsPanel(props: SettingsPanelProps): React.ReactEle
   const { onClose } = props;
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  // Stored data is a page of its own in the dialog: its list can be long
+  const [page, setPage] = useState<"settings" | "stored">("settings");
+  const [stored, reloadStored] = useStoredData();
+  const manageRef = useRef<HTMLButtonElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  function showPage(next: "settings" | "stored") {
+    // At once, so the button to focus is there
+    flushSync(() => setPage(next));
+    if (next === "stored") {
+      bodyRef.current?.scrollTo(0, 0);
+      backRef.current?.focus();
+    } else {
+      manageRef.current?.focus();
+    }
+  }
 
   // Focus the dialog; give focus back to what opened it on close
   useEffect(() => {
@@ -70,7 +91,7 @@ export default function SettingsPanel(props: SettingsPanelProps): React.ReactEle
     if (e.key !== "Tab") return;
     const focusable = [
       ...(dialogRef.current?.querySelectorAll<HTMLElement>("button, input, [tabindex='0']") ?? []),
-    ].filter((el) => !el.hasAttribute("disabled"));
+    ].filter((el) => !el.hasAttribute("disabled") && el.getClientRects().length > 0); // Not the hidden page's
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     if (e.shiftKey && document.activeElement === first) {
@@ -93,8 +114,22 @@ export default function SettingsPanel(props: SettingsPanelProps): React.ReactEle
         onKeyDown={onKeyDown}
       >
         <header className={styles.header}>
+          {page === "stored" && (
+            <button
+              ref={backRef}
+              type="button"
+              className={styles.closeBtn}
+              onClick={() => showPage("settings")}
+              aria-label="Back to settings"
+              title="Back to settings"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+                <path d="M10 3L5 8l5 5" strokeWidth="1.3" />
+              </svg>
+            </button>
+          )}
           <h2 id={titleId} className={styles.title}>
-            Settings
+            {page === "stored" ? "Stored data" : "Settings"}
           </h2>
           <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close settings" title="Close (Escape)">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
@@ -103,67 +138,117 @@ export default function SettingsPanel(props: SettingsPanelProps): React.ReactEle
           </button>
         </header>
 
-        <div className={styles.body}>
-          <Section title="Appearance">
-            <Choice label="Theme" options={THEME_OPTIONS} value={props.theme} onChange={props.onThemeChange} />
-            <Choice label="Document style" options={DOC_STYLES} value={props.docStyle} onChange={props.onDocStyleChange} />
-            <Choice label="Reading width" options={READING_WIDTHS} value={props.readingWidth} onChange={props.onReadingWidthChange} />
-            <Choice label="Font size" options={FONT_SIZES} value={props.fontSize} onChange={props.onFontSizeChange} />
-            <Toggle
-              label="Smart values: a chip and a card for colours in code"
-              checked={props.smartValues}
-              onChange={props.onSmartValuesChange}
-            />
-          </Section>
+        <div ref={bodyRef} className={styles.body}>
+          {page === "stored" && <StoredDataPage data={stored} reload={reloadStored} />}
+          {/* Hidden, not unmounted: what's typed in a setting stays */}
+          <div hidden={page === "stored"}>
+            <Section title="Appearance">
+              <Choice label="Theme" options={THEME_OPTIONS} value={props.theme} onChange={props.onThemeChange} />
+              <Choice label="Document style" options={DOC_STYLES} value={props.docStyle} onChange={props.onDocStyleChange} />
+              <Choice label="Reading width" options={READING_WIDTHS} value={props.readingWidth} onChange={props.onReadingWidthChange} />
+              <Choice label="Font size" options={FONT_SIZES} value={props.fontSize} onChange={props.onFontSizeChange} />
+              <Toggle
+                label="Smart values: a chip and a card for colours in code"
+                checked={props.smartValues}
+                onChange={props.onSmartValuesChange}
+              />
+            </Section>
 
-          <Section title="Sidebar and outline">
-            <Toggle label="Group documents by folder" checked={props.groupByFolder} onChange={props.onGroupByFolderChange} />
-            <Toggle label="Pin the outline beside the document" checked={props.outlinePinned} onChange={props.onOutlinePinnedChange} />
-            <Toggle
-              label="Search document text, not just titles and headings"
-              hint={IS_MAC ? "Also ⇧⌘F" : "Also Ctrl+Shift+F"}
-              checked={props.searchDocumentText}
-              onChange={props.onSearchDocumentTextChange}
-            />
-          </Section>
+            <Section title="Sidebar and outline">
+              <Toggle label="Group documents by folder" checked={props.groupByFolder} onChange={props.onGroupByFolderChange} />
+              <Toggle label="Pin the outline beside the document" checked={props.outlinePinned} onChange={props.onOutlinePinnedChange} />
+              <Toggle
+                label="Search document text, not just titles and headings"
+                hint={IS_MAC ? "Also ⇧⌘F" : "Also Ctrl+Shift+F"}
+                checked={props.searchDocumentText}
+                onChange={props.onSearchDocumentTextChange}
+              />
+            </Section>
 
-          <Section title="Review notes">
-            <Toggle
-              label="Start copied review notes with instructions for the agent"
-              checked={props.reviewIntroOn}
-              onChange={props.onReviewIntroOnChange}
-            />
-            {props.reviewIntroOn && (
-              <TextSetting
-                label="Instructions"
-                hint="Empty for the default; {documents} is the file name or “3 documents”"
-                placeholder={defaultIntro([{ name: "{documents}" }])}
-                value={props.reviewIntro}
-                onCommit={props.onReviewIntroChange}
+            <Section title="Review notes">
+              <Toggle
+                label="Start copied review notes with instructions for the agent"
+                checked={props.reviewIntroOn}
+                onChange={props.onReviewIntroOnChange}
+              />
+              {props.reviewIntroOn && (
+                <TextSetting
+                  label="Instructions"
+                  hint="Empty for the default; {documents} is the file name or “3 documents”"
+                  placeholder={defaultIntro([{ name: "{documents}" }])}
+                  value={props.reviewIntro}
+                  onCommit={props.onReviewIntroChange}
+                />
+              )}
+            </Section>
+
+            {/* The demo keeps its marks in the page, where an agent can't reach them */}
+            {desktop && <AgentsSection />}
+            {desktop && (
+              <DesktopSettingsSections
+                frameworks={props.frameworks}
+                storedData={
+                  <Section title="Stored data">
+                    <div className={styles.row}>
+                      <span className={styles.label}>
+                        {stored.data === null ? (stored.error ?? "Reading…") : storedSummary(stored.data)}
+                        {stored.data !== null && stored.data.longUnused > 0 && (
+                          <span className={styles.hint}>{unusedLine(stored.data.longUnused)}</span>
+                        )}
+                      </span>
+                      <button ref={manageRef} type="button" className={styles.button} onClick={() => showPage("stored")}>
+                        Manage…
+                      </button>
+                    </div>
+                  </Section>
+                }
               />
             )}
-          </Section>
-
-          {/* The demo keeps its marks in the page, where an agent can't reach them */}
-          {desktop && <AgentsSection />}
-          {desktop && <DesktopSettingsSections frameworks={props.frameworks} />}
-          {/* The desktop app has them under Help → Third-Party Licenses */}
-          {!desktop && (
-            <footer className={styles.footer}>
-              <a
-                className={styles.linkBtn}
-                href={`${import.meta.env.BASE_URL}third-party-licenses.txt`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Third-party licenses
-              </a>
-            </footer>
-          )}
+            {/* The desktop app has them under Help → Third-Party Licenses */}
+            {!desktop && (
+              <footer className={styles.footer}>
+                <a
+                  className={styles.linkBtn}
+                  href={`${import.meta.env.BASE_URL}third-party-licenses.txt`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Third-party licenses
+                </a>
+              </footer>
+            )}
+          </div>
         </div>
       </div>
     </div>
   );
+}
+
+// ─── Desktop: stored data ────────────────────────────────────────────────────
+
+export interface StoredDataState {
+  data: StoredData | null;
+  error: string | null;
+}
+
+/** What Folio keeps in ~/.folio, read when the panel opens, and how to read it again. */
+function useStoredData(): [StoredDataState, () => Promise<void>] {
+  const [state, setState] = useState<StoredDataState>({ data: null, error: null });
+  // Reads can finish out of order: only the latest counts
+  const latest = useRef(0);
+  const reload = useCallback(async () => {
+    if (!desktop) return;
+    const read = ++latest.current;
+    const next = await desktop.stored.list().then(
+      (data) => ({ data, error: null }),
+      () => ({ data: null, error: "Folio couldn't read its data folder" }),
+    );
+    if (read === latest.current) setState(next);
+  }, []);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  return [state, reload];
 }
 
 // ─── Desktop: coding agents ──────────────────────────────────────────────────
@@ -317,7 +402,13 @@ function frameworksHint(found: readonly FrameworkPreset[]): string {
   return `Found: ${found.map((preset) => `${PRESETS[preset].name} (checked with ${PRESETS[preset].checkedVersion})`).join(", ")}`;
 }
 
-function DesktopSettingsSections({ frameworks }: { frameworks: readonly FrameworkPreset[] }): React.ReactElement | null {
+interface DesktopSectionsProps {
+  frameworks: readonly FrameworkPreset[];
+  /** Its section, last before the link to settings.json. */
+  storedData: React.ReactNode;
+}
+
+function DesktopSettingsSections({ frameworks, storedData }: DesktopSectionsProps): React.ReactElement | null {
   const [settings, setSettings] = useState<DesktopSettings | null>(null);
   const api = desktop?.settings;
 
@@ -382,6 +473,8 @@ function DesktopSettingsSections({ frameworks }: { frameworks: readonly Framewor
           </button>
         </div>
       </Section>
+
+      {storedData}
 
       <footer className={styles.footer}>
         <button type="button" className={styles.linkBtn} onClick={() => void api.openFile()}>

@@ -16,6 +16,10 @@ import type {
   SendDocument,
   SendMessage,
   SentRound,
+  StoredData,
+  StoredMove,
+  StoredPart,
+  StoredRemoval,
   WorkRound,
 } from "./types";
 
@@ -86,6 +90,16 @@ interface MarkdownDesktopApi {
     editCustomCss(): Promise<void>;
     onChange(callback: (settings: DesktopSettings) => void): () => void;
     onShow(callback: () => void): () => void;
+  };
+  /** Settings → Stored data: what Folio keeps in ~/.folio, by folder (packages/core/src/storedData.ts). */
+  stored: {
+    list(): Promise<StoredData>;
+    /** Asks first; resolves once it's done, or the user cancelled. */
+    remove(rowId: string, part: StoredPart): Promise<StoredRemoval>;
+    /** Asks where a folder that isn't found is now, and moves its data there. */
+    locate(rowId: string): Promise<StoredMove>;
+    /** Shows the data folder in the file manager. */
+    reveal(): Promise<void>;
   };
   /**
    * Subscribe to menu commands ("open", "next", "previous", "search-text",

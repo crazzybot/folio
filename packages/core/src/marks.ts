@@ -455,6 +455,17 @@ function isRecord(value: unknown): value is MarksRecord {
   );
 }
 
+/** A marks file's text as its record; null when it's damaged or another version's. */
+export function parseMarksRecord(text: string): MarksRecord | null {
+  try {
+    const record: unknown = JSON.parse(text);
+    if (!isRecord(record) || record.version !== VERSION || typeof record.path !== "string") return null;
+    return { ...record, bookmarks: record.bookmarks ?? [] };
+  } catch {
+    return null;
+  }
+}
+
 function now(): string {
   return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 }
@@ -654,14 +665,9 @@ export class MarksStore {
     }
     const found: [string, MarksRecord][] = [];
     for (const name of names) {
-      try {
-        const record: unknown = JSON.parse(await fs.readFile(path.join(this.folder, name), "utf8"));
-        if (isRecord(record) && record.version === VERSION && typeof record.path === "string") {
-          found.push([name.slice(0, -".json".length), { ...record, bookmarks: record.bookmarks ?? [] }]);
-        }
-      } catch {
-        // Unreadable: skipped
-      }
+      // Unreadable: skipped
+      const record = parseMarksRecord(await fs.readFile(path.join(this.folder, name), "utf8").catch(() => ""));
+      if (record !== null) found.push([name.slice(0, -".json".length), record]);
     }
     return found;
   }
@@ -1071,6 +1077,25 @@ export class MarksStore {
 
   /** Move record `id`'s marks to the document at `file`, merged with any it has. */
   relink(id: string, file: string): Promise<void> {
+    return this.moveTo(id, file, (record) => refreshed(record, file));
+  }
+
+  /**
+   * `relink` for a document whose folder moved (stored-data.md §7), which
+   * may not be at `file`: it was deleted or renamed too. Its fingerprint is
+   * then kept as it was, to find it by its content later.
+   */
+  relocate(id: string, file: string): Promise<void> {
+    return this.moveTo(id, file, async (record, source) =>
+      refreshed(record, file).catch(() => ({ ...record, path: realPath(file), fingerprint: source.fingerprint })),
+    );
+  }
+
+  private moveTo(
+    id: string,
+    file: string,
+    placed: (record: MarksRecord, source: MarksRecord) => Promise<MarksRecord>,
+  ): Promise<void> {
     checkRecordId(id);
     const target = recordId(file);
     return this.serially(async () => {
@@ -1090,8 +1115,22 @@ export class MarksStore {
       const rounds = [...(dest.rounds ?? []), ...(source.rounds ?? [])].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
       if (rounds.length > 0) merged.rounds = rounds.slice(-MAX_ROUNDS);
       const note = mergedNote(storedNote(dest.documentNote), storedNote(source.documentNote));
-      await this.write(target, await refreshed(withNote(merged, note), file));
+      await this.write(target, await placed(withNote(merged, note), source));
       await this.remove(id);
+    });
+  }
+
+  /**
+   * Run `move`, which takes record `id`'s file out of the folder (Stored
+   * data, docs/design/stored-data.md), between this store's own changes.
+   * It resolves to whether the file went.
+   */
+  takeOut(id: string, move: () => Promise<boolean>): Promise<boolean> {
+    checkRecordId(id);
+    return this.serially(async () => {
+      const gone = await move();
+      if (gone) this.written.set(id, null);
+      return gone;
     });
   }
 

@@ -70,7 +70,7 @@ import { readRound } from "./round";
 import type { WorkRound } from "./round";
 import { chooseBase, chosenBase } from "./gitBases";
 import { classifyPath, fileInWorkspace, folderInWorkspace, freeName, locationInWorkspace, pathsFromArgv } from "./openPaths";
-import { messageAbout } from "../../packages/core/src/agents";
+import { liveAgents, messageAbout } from "../../packages/core/src/agents";
 import { sessionLabels } from "../../packages/core/src/sessionLabels";
 import { filesOnOtherBranches } from "../../packages/core/src/git";
 import { defaultDataDir, listMarks, MarkError, MarksStore, newRoundId, realPath } from "../../packages/core/src/marks";
@@ -81,6 +81,9 @@ import type { DocumentRead } from "../../packages/core/src/reads";
 import type { MessageAbout } from "../../packages/core/src/reviewNotes";
 import { installSample } from "../../packages/core/src/sample";
 import type { SampleSource } from "../../packages/core/src/sample";
+import { planMove, scanStoredData, storedDataView } from "../../packages/core/src/storedData";
+import type { ScannedRow, StoredScan } from "../../packages/core/src/storedData";
+import type { StoredData, StoredMove, StoredPart, StoredRemoval } from "../../packages/core/src/storedDataTypes";
 import { findDocument, scanAttachments, scanWorkspace, stableId } from "../../packages/core/src/scanner";
 import { searchWorkspace } from "./search";
 import type { SearchResult } from "./search";
@@ -101,6 +104,16 @@ import { checkForUpdatesNow, initUpdater } from "./updater";
 import { alertText, ReplyAlerts, unseenNotes } from "./replyAlerts";
 import { newsText, RequestTracker } from "./requests";
 import type { MessageRequest } from "./requests";
+import {
+  collectSnapshots,
+  confirmation,
+  finishRemovals,
+  forGoodConfirmation,
+  moveConfirmation,
+  moveStored,
+  RemovalError,
+  removeStored,
+} from "./storedData";
 import { watchMarks, watchWorkspace } from "./watcher";
 import { DEFAULT_SIZE, loadWindowState, trackWindowState } from "./windowState";
 
@@ -330,16 +343,66 @@ function sendList(value: unknown): { docId: string; highlightIds: unknown; docum
 // Which version of each document was last read, in ~/.folio/reads; see reads.ts
 const reads = new ReadsStore(defaultDataDir());
 
-/**
- * Delete snapshots nothing points at any more: not a read record (any
- * version it remembers), nor a review round (the version sent).
- */
-async function collectSnapshots(): Promise<void> {
-  const keep = await reads.versions();
-  for (const [, record] of await marks.records()) {
-    for (const round of record.rounds ?? []) keep.add(round.sha1);
+// Settings → Stored data: what Folio keeps, by folder, and removing it (storedData.ts)
+const stores = { dataDir: defaultDataDir(), marks, reads };
+const TRASH = process.platform === "win32" ? "Recycle Bin" : "Trash";
+const moveToTrash = (folder: string) => shell.trashItem(folder);
+let changingStored = false;
+
+async function scanStored(): Promise<StoredScan> {
+  return scanStoredData(stores.dataDir, {
+    open: settings.workspace === null ? null : realPath(settings.workspace),
+    agents: (await liveAgents(stores.dataDir)).map(({ root, client }) => ({ root: realPath(root), client })),
+    onOtherBranches: filesOnOtherBranches,
+    home: realPath(os.homedir()),
+  });
+}
+
+/** A row's part that can be removed now, or why not, in words for the user. */
+function removable(scan: StoredScan, rowId: string, part: StoredPart): ScannedRow | string {
+  const row = scan.rows.find((r) => r.id === rowId);
+  if (row === undefined) return "Folio has no data for it any more.";
+  if (part === "deleted") return row.deletedItems.length > 0 ? row : "It has no data of deleted documents any more.";
+  if (row.blocked?.kind === "agent") return `${row.blocked.client} is in a review loop there.`;
+  return row.blocked === null ? row : "It's in the open folder. Open another folder first.";
+}
+
+/** Remove `part` of row `rowId` once the user confirms, as it is then and not as the page showed it. */
+async function removeStoredRow(win: BrowserWindow, rowId: string, part: StoredPart): Promise<StoredRemoval> {
+  const confirmed = removable(await scanStored(), rowId, part);
+  if (typeof confirmed === "string") return { status: "failed", message: confirmed };
+  const { response } = await dialog.showMessageBox(win, {
+    type: "warning",
+    ...confirmation(confirmed, part, TRASH),
+    buttons: [`Move to ${TRASH}`, "Cancel", "Delete for Good…"],
+    defaultId: 1,
+    cancelId: 1,
+  });
+  if (response === 1) return { status: "cancelled" };
+  if (response === 2) {
+    const again = await dialog.showMessageBox(win, {
+      type: "warning",
+      ...forGoodConfirmation(confirmed, part),
+      buttons: ["Delete for Good", "Cancel"],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (again.response !== 0) return { status: "cancelled" };
   }
-  await reads.snapshots.collect(keep);
+  // The dialogs can stay open for long: what's in use or changed since is seen now
+  const current = removable(await scanStored(), rowId, part);
+  if (typeof current === "string") return { status: "failed", message: current };
+  try {
+    const { kept } = await removeStored(stores, confirmed, current, part, response === 2 ? "for-good" : { trash: moveToTrash });
+    return { status: "removed", kept };
+  } catch (err) {
+    if (!(err instanceof RemovalError)) throw err;
+    return { status: "failed", message: `Nothing was removed: ${err.message}` };
+  } finally {
+    notifyMarksChanged();
+    notifyReadsChanged();
+    void requests.refresh();
+  }
 }
 
 /** Tell every window that read records changed, so markers repaint. */
@@ -382,6 +445,64 @@ async function checkReplies(): Promise<void> {
     win.webContents.send("replies:show");
   });
   notification.show();
+}
+
+/** **Locate…** on a folder that isn't found: the user picks where it is now, and its data moves there. */
+async function locateStoredRow(win: BrowserWindow, rowId: string): Promise<StoredMove> {
+  const row = (await scanStored()).rows.find((r) => r.id === rowId);
+  if (row === undefined || row.root === null) return { status: "failed", message: "Folio has no data for it any more." };
+  // The closest folder above it that's still there
+  let near = path.dirname(row.root);
+  while (!existsSync(near) && path.dirname(near) !== near) near = path.dirname(near);
+  const picked = await dialog.showOpenDialog(win, {
+    title: `Where is ${row.name ?? "the folder"} now?`,
+    message: `Where is ${row.name ?? "the folder"} now?`,
+    buttonLabel: "Choose",
+    defaultPath: near,
+    properties: ["openDirectory"],
+  });
+  const folder = picked.filePaths[0];
+  if (picked.canceled || folder === undefined) return { status: "cancelled" };
+  const plan = async () => {
+    const scan = await scanStored();
+    const now = scan.rows.find((r) => r.id === rowId);
+    return now === undefined || now.blocked !== null ? null : planMove(scan, now, realPath(folder));
+  };
+  const failed: StoredMove = { status: "failed", message: `Nothing was moved: ${row.name ?? "the folder"} is back, or in use.` };
+  const confirmed = await plan();
+  if (confirmed === null) return failed;
+  const { response } = await dialog.showMessageBox(win, {
+    type: confirmed.documents > 0 && confirmed.found === 0 ? "warning" : "question",
+    ...moveConfirmation(confirmed),
+    buttons: ["Move Data", "Cancel"],
+    // Merged data can't be told apart again: not by a hasty Return on the wrong folder
+    defaultId: confirmed.documents > 0 && confirmed.found === 0 ? 1 : 0,
+    cancelId: 1,
+  });
+  if (response !== 0) return { status: "cancelled" };
+  // Again: the dialog can stay open for long
+  const current = await plan();
+  if (current === null) return failed;
+  try {
+    const { kept } = await moveStored(stores, current);
+    return { status: "moved", to: path.basename(current.to), kept };
+  } finally {
+    notifyMarksChanged();
+    notifyReadsChanged();
+    void requests.refresh();
+  }
+}
+
+/** Ask in one window at a time: a second click while the dialog opens does nothing. */
+async function oneStoredChange<T>(event: IpcMainInvokeEvent, change: (win: BrowserWindow) => Promise<T>): Promise<T | { status: "cancelled" }> {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (win === null || changingStored) return { status: "cancelled" };
+  changingStored = true;
+  try {
+    return await change(win);
+  } finally {
+    changingStored = false;
+  }
 }
 
 function registerIpcHandlers(): void {
@@ -616,6 +737,27 @@ function registerIpcHandlers(): void {
     await assertMissingRecord(recordId);
     await marks.forget(recordId as string);
     notifyMarksChanged();
+  });
+
+  // Settings → Stored data. The page names a row, never a path or a file
+  ipcMain.handle("stored:list", async (event): Promise<StoredData> => {
+    assertTrustedSender(event);
+    return storedDataView(await scanStored());
+  });
+  ipcMain.handle("stored:remove", async (event, rowId: unknown, part: unknown): Promise<StoredRemoval> => {
+    assertTrustedSender(event);
+    if (typeof rowId !== "string") throw new Error("Row id must be a string");
+    if (part !== "all" && part !== "deleted") throw new Error("Part must be all or deleted");
+    return oneStoredChange(event, (win) => removeStoredRow(win, rowId, part));
+  });
+  ipcMain.handle("stored:locate", async (event, rowId: unknown): Promise<StoredMove> => {
+    assertTrustedSender(event);
+    if (typeof rowId !== "string") throw new Error("Row id must be a string");
+    return oneStoredChange(event, (win) => locateStoredRow(win, rowId));
+  });
+  ipcMain.handle("stored:reveal", async (event): Promise<void> => {
+    assertTrustedSender(event);
+    await shell.openPath(stores.dataDir);
   });
 
   // The settings panel: read, change, and the actions it offers
@@ -2335,7 +2477,10 @@ void app.whenReady().then(() => {
   restartWatcher();
   watchMarks(marks.folder, (id) => marks.changedOutside(id), notifyMarksChanged);
   void checkReplies().catch(() => {});
-  void collectSnapshots().catch(() => {});
+  // First what a removal cut short left: its records point at snapshots too
+  void finishRemovals(stores.dataDir, moveToTrash)
+    .then(() => collectSnapshots(stores))
+    .catch(() => {});
   // Coming back to the window: a branch made or checked out elsewhere shows
   app.on("browser-window-focus", () => void refreshGit());
   Menu.setApplicationMenu(buildMenu());

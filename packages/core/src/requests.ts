@@ -196,6 +196,16 @@ export function setCommitted(dataDir: string, id: string, committed: RequestComm
   return updateRequest(dataDir, id, (r) => (r.committed === undefined ? { ...r, committed } : r));
 }
 
+/** The folder a request was sent from moved: `rebase` gives a path's new place, or the path itself outside it. */
+export function relocateRequest(dataDir: string, id: string, rebase: (p: string) => string): Promise<boolean> {
+  return updateRequest(dataDir, id, (r) => ({
+    ...r,
+    workspace: rebase(r.workspace),
+    ...(r.about === undefined ? {} : { about: { ...r.about, path: rebase(r.about.path) } }),
+    ...(r.round === undefined ? {} : { round: { ...r.round, repository: rebase(r.round.repository) } }),
+  }));
+}
+
 /** The user saw a request's answers, up to `at`. */
 export function markRequestSeen(dataDir: string, id: string, at: string): Promise<boolean> {
   return updateRequest(dataDir, id, (r) => ({ ...r, seen: at }));

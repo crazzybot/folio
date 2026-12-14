@@ -76,6 +76,7 @@ folio/
 │   ├── headings.ts, sections.ts  # headings, and which sections changed
 │   ├── marks.ts, markTypes.ts    # highlights, notes and bookmarks in ~/.folio
 │   ├── reads.ts, snapshots.ts    # which version of each document was read
+│   ├── storedData.ts             # what's in ~/.folio, by folder
 │   ├── reviewNotes.ts            # notes as Markdown for an agent
 │   ├── sourceMap.ts              # where a highlighted quote is in the source
 │   ├── git.ts                    # read-only git: finding it, files on other branches
@@ -98,6 +99,7 @@ folio/
 │       ├── search.ts, images.ts, files.ts   # full-text search, served images and linked files
 │       ├── settings.ts, viewState.ts, windowState.ts, recent.ts
 │       ├── editor.ts, editorCommand.ts, cli.ts, openPaths.ts  # Open in Editor, the folio command, Open With
+│       ├── storedData.ts         # removing what's in ~/.folio, to the Trash or for good
 │       ├── customCss.ts          # custom.css
 │       └── updater.ts            # updates from GitHub Releases
 │

@@ -5,7 +5,7 @@ Settings…** on Windows and Linux (`⌘,` / `Ctrl+,`), or with the gear at the
 start of the status bar. It has the appearance, document style,
 reading width, font size, smart values (colour chips in code), the sidebar and whether the outline is pinned. In the desktop app it
 also has the workspace folder, skipped folders, scan depth, your editor,
-custom CSS, review notes and coding agents.
+custom CSS, review notes, coding agents and [stored data](#stored-data).
 
 ## settings.json
 
@@ -67,6 +67,37 @@ editor. Folio creates it from a commented template the first time. It
 applies on top of the chosen document style, and changes show as soon as you
 save. Target the document with `.folio-document`; to change only one style,
 use `[data-doc-style="book"] .folio-document` (or `default`, `compact`).
+
+## Stored data
+
+In the desktop app, Folio keeps your notes, read history and messages to
+agents in its own folder, `~/.folio` (`%USERPROFILE%\.folio` on Windows).
+The read history includes the text of the versions you read, so that Folio
+can show what changed. It stays there after a document or a whole project is
+deleted, until you remove it.
+
+**Settings → Stored data** shows how much there is. When a folder can't be
+found and you haven't used it for 90 days, it says that too. **Manage…**
+lists the data by folder:
+
+- **Locate…**, on a folder that isn't found, is for one you moved or
+  renamed: choose where it is now, and its notes, read history and messages
+  move there. They're added to what Folio already has for that folder.
+- **Remove…** removes everything Folio keeps about a folder. If you open the
+  folder again, it starts as a new one, without your notes.
+- **Remove deleted…** removes only the data of documents that were deleted
+  from a folder, your notes on them included. A document on another git
+  branch doesn't count as deleted.
+
+Folio asks first, and says how many notes would go. **Move to Trash** (the
+Recycle Bin on Windows) puts the data there in one folder. To put it back,
+quit Folio and copy what's in that folder into `~/.folio`. **Delete for
+Good…** skips the Trash and can't be undone. Your documents are never
+touched.
+
+You can't remove all the data of the open
+folder, or of one where an agent is in a review loop: open another folder,
+or end the loop, first.
 
 ## What Folio remembers
 

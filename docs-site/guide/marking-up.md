@@ -185,6 +185,11 @@ With a folder focused, only that folder's missing documents are listed; a
 line under them says how many are in other folders, with **Show All
 Documents**.
 
+If you moved or renamed the whole folder you open in Folio, its marks are
+still with the old place. In the desktop app, open **Settings → Stored
+data**, choose **Manage…**, then **Locate…** on the folder
+([Stored data](../reference/settings#stored-data)).
+
 After you switch git branches, a document that exists only on another branch
 is listed under **On other branches** instead, with the branch's name. Its
 marks stay as they are, and they're back when you switch back.

@@ -118,8 +118,18 @@ function isReadRecord(value: unknown): value is ReadRecord {
   );
 }
 
+/** A read record's text as its record; null when it's damaged or another version's. */
+export function parseReadRecord(text: string): ReadRecord | null {
+  try {
+    const record: unknown = JSON.parse(text);
+    return isReadRecord(record) ? record : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The versions a record holds, the last read first; the baseline's is flagged wherever it is. */
-function versionsOf(record: ReadRecord): EarlierVersion[] {
+export function versionsOf(record: ReadRecord): EarlierVersion[] {
   const read: EarlierVersion = record.baseline ? { ...record.read, baseline: true } : record.read;
   return [read, ...(record.previous ? [record.previous] : []), ...(record.earlier ?? [])];
 }
@@ -165,7 +175,7 @@ export class ReadsStore {
   }
 
   /** The workspaces listed before (real paths), with when they were first seen. */
-  private async seenWorkspaces(): Promise<Record<string, string>> {
+  async workspacesSeen(): Promise<Record<string, string>> {
     try {
       const seen: unknown = JSON.parse(await fs.readFile(this.workspacesFile, "utf8"));
       return typeof seen === "object" && seen !== null && !Array.isArray(seen) ? (seen as Record<string, string>) : {};
@@ -223,7 +233,7 @@ export class ReadsStore {
         }
         listed.push({ docId: doc.id, sha1, read: record?.read ?? null, baseline: record?.baseline ?? false, file });
       }
-      const seen = await this.seenWorkspaces();
+      const seen = await this.workspacesSeen();
       const root = realPath(workspace);
       if (seen[root] === undefined) {
         const at = new Date().toISOString();
@@ -300,6 +310,51 @@ export class ReadsStore {
       for (const version of versionsOf(record)) versions.add(version.sha1);
     }
     return versions;
+  }
+
+  /**
+   * Run `work` between this store's own changes: for taking records and
+   * snapshots out (Stored data, docs/design/stored-data.md). Reading a
+   * document saves its snapshot before the record that points at it, so
+   * only here is an unused snapshot sure to be unused.
+   */
+  exclusively<T>(work: () => Promise<T>): Promise<T> {
+    return this.serially(work);
+  }
+
+  /** Forget that these folders were listed (keys as stored): opened again, each gets a new baseline. Only inside `exclusively`. */
+  async forgetWorkspaces(roots: readonly string[]): Promise<Record<string, string>> {
+    const seen = await this.workspacesSeen();
+    const gone = Object.fromEntries(Object.entries(seen).filter(([root]) => roots.includes(root)));
+    if (Object.keys(gone).length > 0) {
+      await this.writeJson(this.workspacesFile, Object.fromEntries(Object.entries(seen).filter(([root]) => !roots.includes(root))));
+    }
+    return gone;
+  }
+
+  /**
+   * Move record `id` to the document at `file`, whose folder moved
+   * (stored-data.md §7). Merged with what was read there since: the latest
+   * read counts. A version only recorded as `file`'s baseline doesn't: it
+   * would hide what changed since the last real read.
+   */
+  relocate(id: string, file: string): Promise<void> {
+    return this.serially(async () => {
+      const target = recordId(file);
+      const source = await this.read(id);
+      if (source === null || target === id) return;
+      const there = await this.read(target);
+      const since = there === null ? [] : versionsOf(there).filter((v) => v.baseline !== true);
+      const versions = [...since, ...versionsOf(source)].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+      const record = recordOf(realPath(file), versions);
+      if (record !== null) await this.write(target, record);
+      await fs.rm(this.file(id), { force: true });
+    });
+  }
+
+  /** Undo `forgetWorkspaces`, with what it returned. Only inside `exclusively`. */
+  async rememberWorkspaces(gone: Readonly<Record<string, string>>): Promise<void> {
+    if (Object.keys(gone).length > 0) await this.writeJson(this.workspacesFile, { ...gone, ...(await this.workspacesSeen()) });
   }
 
   /** Mark each of `files` read at its current version. */
