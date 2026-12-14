@@ -1,6 +1,9 @@
 import React, { useEffect, useLayoutEffect, useState } from "react";
+import { replyTime } from "../threads";
+import MarkdownIcon from "./MarkdownIcon";
 import menuStyles from "./Menu.module.css";
 import styles from "./RecentMenu.module.css";
+import StatusIcon from "./StatusIcon";
 import { useMenuButton } from "./useMenuButton";
 
 export interface RecentItem {
@@ -8,8 +11,14 @@ export interface RecentItem {
   title: string;
   /** The folder it's in, "" at the workspace's top. */
   folder: string;
+  /** Its file's name, with the extension. */
+  filename: string;
+  /** Its status, which gives the row its icon, as in the document list. */
+  status: string | null;
   /** The heading of the section the reader left it in, if any. */
   section: string | null;
+  /** When it was last read (ISO-8601); null when that isn't known. */
+  readAt: string | null;
   /** Changed since it was read. */
   unread: boolean;
 }
@@ -25,7 +34,7 @@ interface RecentMenuProps {
   buttonClassName?: string | undefined;
 }
 
-const MENU_WIDTH = 340;
+const MENU_WIDTH = 400;
 /** The least space between the menu and the window's edge. */
 const EDGE = 8;
 
@@ -108,25 +117,39 @@ export default function RecentMenu({ items, onOpen, onRemove, shortcut, buttonCl
           </div>
           {items.length === 0 && <div className={styles.empty}>Documents you read show here, to come back to where you were.</div>}
           {items.map((item) => (
-            <div key={item.id} role="group" aria-label={item.title} className={styles.row}>
+            <div key={item.id} role="group" aria-label={item.title} className={`${styles.row} ${styles.entry}`}>
               <button
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
                 className={`${menuStyles.item} ${styles.open}`}
-                title={item.folder === "" ? item.title : `${item.folder}/ · ${item.title}`}
+                title={`${item.title}\n${item.folder === "" ? "" : `${item.folder}/`}${item.filename}`}
                 onClick={() => {
                   close(false);
                   onOpen(item.id);
                 }}
               >
+                <span className={styles.icon}>{item.status === null ? <MarkdownIcon /> : <StatusIcon status={item.status} />}</span>
                 <span className={styles.text}>
                   <span className={styles.titleLine}>
                     <span className={styles.title}>{item.title}</span>
                     {item.unread && <span className={styles.unread} title="Changed since you read it" aria-label="changed" />}
-                    {item.folder !== "" && <span className={styles.folder}>{item.folder}</span>}
+                    {item.readAt !== null && (
+                      <span className={styles.time} title={`Read ${new Date(item.readAt).toLocaleString()}`}>
+                        {replyTime(item.readAt)}
+                      </span>
+                    )}
                   </span>
-                  {item.section !== null && <span className={styles.section}>§ {item.section}</span>}
+                  <span className={styles.place}>
+                    <span className={styles.path}>
+                      {item.folder !== "" && <span className={styles.in}>{item.folder}</span>}
+                      <span className={styles.file}>
+                        {item.folder !== "" && "/"}
+                        {item.filename}
+                      </span>
+                    </span>
+                    {item.section !== null && <span className={styles.in}>§ {item.section}</span>}
+                  </span>
                 </span>
               </button>
               <button
