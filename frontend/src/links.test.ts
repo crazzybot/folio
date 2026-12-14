@@ -25,6 +25,9 @@ describe("resolveLink", () => {
     ["page.html", "README.md", { kind: "file", location: "page.html", openable: false }],
     ["docs/no-extension", "README.md", { kind: "missing", location: "docs/no-extension" }],
     [".gitignore", "README.md", { kind: "missing", location: ".gitignore" }],
+    ["../src/board.ts#L41-L48", "docs/guide.md", { kind: "file", location: "src/board.ts", openable: false, lines: { start: 41, end: 48 } }],
+    ["../src/board.ts:41", "docs/guide.md", { kind: "file", location: "src/board.ts", openable: false, lines: { start: 41, end: 41 } }],
+    ["./guide.md:4-8", "docs/setup.markdown", { kind: "document", id: "guide", anchor: null, lines: { start: 4, end: 8 } }],
     ["../../escape.md", "docs/guide.md", { kind: "missing", location: "../../escape.md" }],
   ])("%s from %s", (href, from, target) => {
     expect(resolveLink(href, from, ids)).toEqual(target);

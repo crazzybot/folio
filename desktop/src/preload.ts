@@ -99,8 +99,12 @@ contextBridge.exposeInMainWorld("markdownApi", {
   },
   /** The editor File → Open in Editor uses, by name; null for the default app. */
   getEditorName: () => ipcRenderer.invoke("editor:name"),
-  /** Open the shown document in that editor. */
-  openInEditor: () => ipcRenderer.invoke("editor:open"),
+  /** Open the shown document in that editor, at a line of its source (1-based) when it can. */
+  openInEditor: (line?: number) => ipcRenderer.invoke("editor:open", line),
+  /** The absolute path of a file in the workspace a message or document names, or null when there's none. */
+  findCode: (location: string) => ipcRenderer.invoke("editor:find-code", location),
+  /** Open that file in the editor, at `line` when it can. */
+  openCode: (location: string, line?: number) => ipcRenderer.invoke("editor:open-code", location, line),
   /** Subscribe to changes of the editor setting; returns an unsubscribe function. */
   onEditorChange: (callback: (name: string | null) => void) => {
     const listener = (_event: IpcRendererEvent, name: string | null) => callback(name);

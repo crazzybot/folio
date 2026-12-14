@@ -66,6 +66,12 @@ pick them up as they arrive.
      recorded in the document counts as a change: set `addressed: true`, and
      say what you changed, never that the note is resolved (the user
      resolves notes in Folio).
+   - Link the places you name, so the user can click them in Folio:
+     `[your question](docs/spec.md#note-1a2b3c4d)` for a passage with a
+     note (its id), `docs/spec.md:42-48` as inline code for any other
+     passage, with its lines after your edits, and `src/board.ts:41-48` as
+     inline code for code. Paths are relative to the project. In
+     an answer to a message, link each passage you changed.
    - Then say in one line what you changed, and wait again as in step 1,
      with the `since` the notes came with.
 4. A message from the user doesn't end the loop. When they ask for

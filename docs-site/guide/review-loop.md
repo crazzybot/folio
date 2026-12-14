@@ -279,10 +279,20 @@ how many notes have replies or questions you haven't read yet.
 The agent's answers show under each note: in the popover when you click a
 highlight, and under the note on the document. Each reply has its author and
 when it was written, in a box of its own; yours are tinted. Messages show
-their Markdown formatting, such as bold, lists and code. Links show their
-address when you point at them, but don't open, and images show only their
-description.
+their Markdown formatting, such as bold, lists and code. Images show only
+their description.
 
+- **Links to documents.** Click a link to a document in the workspace to
+  open it in Folio, at the heading, the note or the lines it names. Folio
+  marks the lines for a moment. **Back** (`⌘[` / `Alt+Left`) returns to where you
+  were. This works in **Messages** too.
+- **Links to code** (desktop). Click a file and line, such as
+  `src/board.ts:41-48`, to open the file there in your editor; a small
+  arrow icon marks these. On Windows
+  and Linux, choose the editor in **Settings** first; until then, a click
+  copies the file's path.
+- **Other links**, such as web pages, don't open: point at one to see its
+  address.
 - **New replies.** A note with replies you haven't read has a dot on its
   margin icon, and a **New reply** label in the **Marks** view. The status
   bar says who replied, such as "Claude Code replied to 3 notes"; click it to
@@ -407,6 +417,8 @@ plan's tasks in order:
 - **Statuses.** With the first tick, the plan and the specs it builds
   become `in-progress`; with the last, `implemented`. ADRs stay
   `accepted`. Revising an implemented spec later sets it back to `draft`.
+- **Code it quotes.** Click the file and line above the code, such as
+  `src/board.ts:41-48`, to open it there in your editor (desktop).
 - **Questions on the documents.** A question that comes up goes on the
   task in the plan, or on the passage of the spec or ADR it's about, as
   the agent's other notes do. When it's about code, a test or another

@@ -52,6 +52,23 @@ export async function folderInWorkspace(workspace: string, location: string): Pr
 }
 
 /**
+ * The absolute path of the regular file at `location` ("src/board.ts") in
+ * `workspace`, or null when there isn't one inside it: an absolute path,
+ * ".." and a symlink pointing out are refused. The location comes from a
+ * message or a document, which are untrusted.
+ */
+export async function fileInWorkspace(workspace: string, location: string): Promise<string | null> {
+  if (location.split("/").some((part) => part === "" || part === "." || part === ".." || part.includes("\\") || part.includes("\0"))) return null;
+  const file = path.join(workspace, ...location.split("/"));
+  if ((await locationInWorkspace(file, workspace)) === null) return null;
+  try {
+    return (await fs.stat(file)).isFile() ? file : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The workspace-relative location ("docs/guide.md") of `file`, or null when
  * it isn't inside `workspace`. Symlinks are resolved on both sides.
  */

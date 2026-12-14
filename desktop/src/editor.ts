@@ -17,6 +17,7 @@ import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { editorCommand } from "./editorCommand";
 
 // Checked in order when no editor is set (macOS)
 const MAC_EDITORS = [
@@ -59,17 +60,10 @@ function run(command: string, args: string[]): Promise<void> {
   });
 }
 
-/** Start `command file` without waiting for it (an editor keeps running). */
-function launch(command: string, file: string): Promise<void> {
+/** Start a command without waiting for it (an editor keeps running). */
+function start(command: string, args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
-    // Windows commands like `code` are .cmd scripts, which need a shell; the
-    // shell then needs the path quoted
-    const isWindows = process.platform === "win32";
-    const child = spawn(command, [isWindows ? `"${file}"` : file], {
-      detached: true,
-      stdio: "ignore",
-      shell: isWindows,
-    });
+    const child = spawn(command, args, { detached: true, stdio: "ignore" });
     child.once("error", (error) => reject(new Error(`Couldn't run "${command}": ${error.message}`)));
     child.once("spawn", () => {
       child.unref();
@@ -78,18 +72,21 @@ function launch(command: string, file: string): Promise<void> {
   });
 }
 
-/** Open `file` in the editor; rejects with a message for the user. */
-export async function openInEditor(file: string, setting: string | null): Promise<void> {
-  if (process.platform === "darwin") {
-    const app = editorName(setting);
-    // -t: the default text editor
-    await run("open", app === null ? ["-t", file] : ["-a", app, file]);
-    return;
-  }
-  if (setting !== null) {
-    await launch(setting, file);
-    return;
-  }
-  const error = await shell.openPath(file);
-  if (error) throw new Error(error);
+/**
+ * Open `file` in the editor, at `line` (1-based) when the editor can take
+ * one (editorCommand.ts); rejects with a message for the user.
+ */
+export async function openInEditor(file: string, setting: string | null, line?: number): Promise<void> {
+  const command = editorCommand(editorName(setting), file, line, {
+    platform: process.platform,
+    home: os.homedir(),
+    exists: existsSync,
+    env: { PATH: process.env["PATH"] },
+  });
+  if (command === null) {
+    const error = await shell.openPath(file);
+    if (error) throw new Error(error);
+  } else if (command.kind === "url") await shell.openExternal(command.url);
+  else if (command.kind === "run") await run(command.command, command.args);
+  else await start(command.command, command.args);
 }

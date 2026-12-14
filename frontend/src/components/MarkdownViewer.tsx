@@ -1,6 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { UnitApproval } from "../frameworks";
-import { useHref } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -16,7 +15,8 @@ import { fullWindowCaption } from "../fullWindowCaption";
 
 const desktopApi = window.markdownApi;
 import { resolveImageSrc, resolveLink } from "../links";
-import type { ImageSource, LinkTarget } from "../links";
+import { documentInlinePath } from "../messageLinks";
+import { MessageLinksContext } from "../messageLinksContext";
 import { onHistoryLeave, readingPositionOf, rememberReadingPosition, restoreReadingPosition } from "../readingPosition";
 import type { ReadingPosition } from "../readingPosition";
 import { restoreViewAnchor, viewAnchor } from "../viewAnchor";
@@ -24,6 +24,8 @@ import type { ViewAnchor } from "../viewAnchor";
 import rehypeHeadingIds from "../headingIds";
 import rehypeSmartValues from "../smartValues/rehypeSmartValues";
 import MarkdownCode from "./SmartValue";
+import MarkdownLink, { LinkContext } from "./MarkdownLink";
+import type { LinkHandlers } from "./MarkdownLink";
 import { clearMatches, findMatches, showMatches } from "../searchHighlight";
 import type { HeadCard } from "./NotesColumn";
 import MarksLayer from "./MarksLayer";
@@ -204,169 +206,6 @@ export interface SearchFocus {
   docId: string;
   occurrence: number;
   nonce: number;
-}
-
-// ---------------------------------------------------------------------------
-// Links
-// Every <a> (markdown or raw HTML) is classified when rendered: anchors scroll
-// within the document, workspace links open that document, external links
-// get an icon and open in the browser, unresolvable ones are marked.
-// ---------------------------------------------------------------------------
-
-interface LinkHandlers {
-  resolve: (href: string) => LinkTarget | null;
-  resolveImage: (src: string) => ImageSource | null;
-  onAnchor: (anchor: string) => void;
-  onOpenDocument: (id: string, anchor: string | null) => void;
-}
-
-const LinkContext = createContext<LinkHandlers | null>(null);
-
-/** Let the browser handle modified clicks (new tab / window / download). */
-function isPlainClick(e: React.MouseEvent): boolean {
-  return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
-}
-
-function MarkdownLink({
-  href,
-  children,
-  node: _node,
-  ...rest
-}: React.AnchorHTMLAttributes<HTMLAnchorElement> & ExtraProps): React.ReactElement {
-  const handlers = useContext(LinkContext);
-  const target = href !== undefined && handlers ? handlers.resolve(href) : null;
-  // A document's app URL, as the router writes it ("#/doc/…" in the live demo)
-  const documentHref = useHref(
-    target?.kind === "document"
-      ? `/doc/${encodeURIComponent(target.id)}${target.anchor ? `#${target.anchor}` : ""}`
-      : "/",
-  );
-
-  if (target === null || handlers === null) {
-    return <a href={href} {...rest}>{children}</a>;
-  }
-
-  switch (target.kind) {
-    case "external":
-      return (
-        <a
-          {...rest}
-          href={target.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={rest.title ?? target.href}
-        >
-          {children}
-          <ExternalLinkIcon />
-        </a>
-      );
-
-    case "anchor":
-      return (
-        <a
-          {...rest}
-          href={`#${target.anchor}`}
-          onClick={(e) => {
-            e.preventDefault();
-            handlers.onAnchor(target.anchor);
-          }}
-        >
-          {children}
-        </a>
-      );
-
-    case "document":
-      return (
-        <a
-          {...rest}
-          // A real app URL, so modified clicks and "copy link" still work
-          href={documentHref}
-          onClick={(e) => {
-            if (!isPlainClick(e)) return;
-            e.preventDefault();
-            handlers.onOpenDocument(target.id, target.anchor);
-          }}
-        >
-          {children}
-        </a>
-      );
-
-    case "file": {
-      const name = target.location.slice(target.location.lastIndexOf("/") + 1);
-      if (!target.openable) {
-        return (
-          <a
-            {...rest}
-            className={styles.missingLink}
-            title={`Folio doesn't open ${name.slice(name.lastIndexOf("."))} files from documents: ${target.location}`}
-            aria-disabled="true"
-            onClick={(e) => e.preventDefault()}
-          >
-            {children}
-          </a>
-        );
-      }
-      // Desktop: the main process opens it in its default app (safe types
-      // only). Live demo: the demo's bundle serves it, in a new tab.
-      if (desktopApi) {
-        return (
-          <a
-            {...rest}
-            href={`#${encodeURIComponent(target.location)}`}
-            title={rest.title ?? `Open ${name}`}
-            onClick={(e) => {
-              e.preventDefault();
-              void desktopApi.openLinkedFile(target.location);
-            }}
-          >
-            {children}
-            <ExternalLinkIcon label="(opens in another app)" />
-          </a>
-        );
-      }
-      return (
-        <a {...rest} href={workspaceFileUrl(target.location)} target="_blank" rel="noopener noreferrer" title={rest.title ?? `Open ${name}`}>
-          {children}
-          <ExternalLinkIcon label="(opens in a new tab)" />
-        </a>
-      );
-    }
-
-    case "missing":
-      return (
-        <a
-          {...rest}
-          className={styles.missingLink}
-          title={`Not found in workspace: ${target.location}`}
-          aria-disabled="true"
-          onClick={(e) => e.preventDefault()}
-        >
-          {children}
-        </a>
-      );
-  }
-}
-
-function ExternalLinkIcon({ label = "(opens in browser)" }: { label?: string }): React.ReactElement {
-  return (
-    <svg
-      className={styles.externalIcon}
-      width="10"
-      height="10"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-label={label}
-      role="img"
-    >
-      <path d="M12 9v4.5a1 1 0 0 1-1 1H2.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1H7" />
-      <path d="M10 1.5h4.5V6" />
-      <path d="M14.5 1.5L7 9" />
-    </svg>
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1311,6 +1150,7 @@ export default function MarkdownViewer({
     findAnchorTarget(anchorId)?.scrollIntoView({ behavior: "auto", block: "start" });
   }, []);
 
+  const openLines = useContext(MessageLinksContext)?.onOpenDocument;
   const linkHandlers = useMemo<LinkHandlers>(
     () => ({
       resolve: (href) => resolveLink(href, currentLocation, idsByLocation),
@@ -1323,9 +1163,13 @@ export default function MarkdownViewer({
         scrollToAnchor(anchorId);
         onAnchorClick?.(anchorId);
       },
-      onOpenDocument: (id, anchorId) => onOpenDocument?.(id, anchorId),
+      onOpenDocument: (id, anchorId, lines) => {
+        if (lines === undefined) onOpenDocument?.(id, anchorId);
+        else openLines?.(id, anchorId, lines);
+      },
+      inlinePath: (text) => documentInlinePath(text, currentLocation, idsByLocation),
     }),
-    [currentLocation, idsByLocation, remember, scrollToAnchor, onAnchorClick, onOpenDocument],
+    [currentLocation, idsByLocation, remember, scrollToAnchor, onAnchorClick, onOpenDocument, openLines],
   );
 
   // ── Highlights found in the text (MarksLayer), for the outline and the
@@ -1606,6 +1450,7 @@ export default function MarkdownViewer({
                 ready={ready}
                 docKey={contentId}
                 renderKey={content}
+                source={content}
                 inlineNotes={notesInline}
                 notesColumn={notesColumn}
                 requestCard={requestCard}

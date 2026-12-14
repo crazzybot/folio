@@ -53,5 +53,28 @@ headings get numbered anchors: the second `## Added` is `#added-1`.
   Hover an image and click its expand button, or double-click it, to view
   it in the whole window with zoom and pan, as for a diagram. Small images,
   such as badges, and images inside links don't open.
-- Links to other files, such as `[data](report.pdf)`, open in their app.
-  Links to scripts, executables and HTML are shown as unavailable.
+- Links to PDFs, data, office files, images and media, such as
+  `[data](report.pdf)`, open in their app.
+- Links to any other file in the workspace, such as
+  `[board](../src/board.ts)`, open it in your editor (desktop), at the line
+  for `board.ts#L41` or `board.ts:41`. Folio never runs a file. On Windows
+  and Linux, choose the editor in **Settings** first; until then, a click
+  copies the file's path.
+
+## Paths in inline code
+
+A path in inline code is a link when the file is in the workspace:
+
+| Written as | A click |
+|---|---|
+| `` `docs/design.md` `` | Opens the document in Folio |
+| `` `docs/design.md:42-48` `` | Opens it at those lines |
+| `` `src/board.ts` `` | Opens the file in your editor (desktop) |
+| `` `src/board.ts:41` `` | Opens it at the line, if your editor can |
+
+Paths are looked up from the workspace's folder first, then from the
+document's; `./` and `../` start from the document's folder. Paths with
+spaces, and paths in code blocks, stay plain.
+
+A small arrow icon after a path or link means it opens outside Folio: in
+your editor, the browser or another app.

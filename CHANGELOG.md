@@ -8,8 +8,29 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Added
+
+- Links in messages open. In a note, a reply or **Messages**, a link to a
+  document goes to it in Folio: to a heading, a note, or the lines it
+  names. Code an agent names by line, such as `src/board.ts:41`, opens
+  there in your editor. Only files in the workspace, and only on a click;
+  web links still don't open.
+- Paths in documents open too. A path in inline code, such as
+  `docs/design.md` or `src/board.ts:41`, opens the document in Folio, or
+  the file in your editor. So do links to source files, such as
+  `[board](../src/board.ts#L41)`, which didn't open before. An icon marks
+  those that open in your editor.
+
 ### Changed
 
+- **Open in Editor** opens the document at the section you're reading, in
+  VS Code, Cursor, Windsurf, VSCodium, Zed, Sublime Text, BBEdit and
+  JetBrains IDEs. On Windows, VS Code and its forks may ask once before
+  they open a file from Folio.
+- On Windows, **Open in Editor** no longer runs an editor command that is a
+  script (`.cmd` or `.bat`), such as JetBrains Toolbox's `idea`: set the
+  editor's `.exe` in **Settings**. VS Code, Cursor, Windsurf and VSCodium
+  aren't affected.
 - The box in **Messages** replies to the agent's last answer, so typing
   under it stays in its thread. **New message** above the box starts
   another, as Folio does by itself when you're reading another document.

@@ -246,7 +246,8 @@ body {
 }
 
 ::highlight(folio-search-current),
-::highlight(folio-find-current) {
+::highlight(folio-find-current),
+::highlight(folio-passage-current) {
   background-color: var(--color-search-current);
   color: var(--color-text-strong);
 }

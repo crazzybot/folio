@@ -69,7 +69,7 @@ import type { GitState, LastCommit, Repository } from "./git";
 import { readRound } from "./round";
 import type { WorkRound } from "./round";
 import { chooseBase, chosenBase } from "./gitBases";
-import { classifyPath, folderInWorkspace, freeName, locationInWorkspace, pathsFromArgv } from "./openPaths";
+import { classifyPath, fileInWorkspace, folderInWorkspace, freeName, locationInWorkspace, pathsFromArgv } from "./openPaths";
 import { messageAbout } from "../../packages/core/src/agents";
 import { sessionLabels } from "../../packages/core/src/sessionLabels";
 import { filesOnOtherBranches } from "../../packages/core/src/git";
@@ -823,10 +823,28 @@ function registerIpcHandlers(): void {
     assertTrustedSender(event);
     return editorName(settings.editor);
   });
-  ipcMain.handle("editor:open", async (event): Promise<void> => {
+  // The page gives the line of the section being read
+  ipcMain.handle("editor:open", async (event, line: unknown): Promise<void> => {
     assertTrustedSender(event);
     const win = BrowserWindow.fromWebContents(event.sender);
-    if (win !== null) await openCurrentInEditor(win);
+    if (win !== null) await openCurrentInEditor(win, lineNumber(line));
+  });
+  // Code a message or a document names (handoffs.md): whether it's a file of the
+  // workspace, and opening it, which checks again. Never in the default app
+  // on Windows and Linux: it could run a script
+  ipcMain.handle("editor:find-code", async (event, location: unknown): Promise<string | null> => {
+    assertTrustedSender(event);
+    if (typeof location !== "string") throw new Error("Location must be a string");
+    return settings.workspace === null ? null : fileInWorkspace(settings.workspace, location);
+  });
+  ipcMain.handle("editor:open-code", async (event, location: unknown, line: unknown): Promise<void> => {
+    assertTrustedSender(event);
+    if (typeof location !== "string") throw new Error("Location must be a string");
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win === null || settings.workspace === null) return;
+    if (process.platform !== "darwin" && settings.editor === null) return;
+    const file = await fileInWorkspace(settings.workspace, location);
+    if (file !== null) await openFileInEditor(win, file, lineNumber(line));
   });
 
   // Requests (request-answers.md): the messages sent from this workspace and
@@ -1620,21 +1638,26 @@ function revealLabel(): string {
   return process.platform === "darwin" ? "Reveal in Finder" : "Show in Folder";
 }
 
-/** File → Open in Editor (and the header button). */
-async function openCurrentInEditor(win: BrowserWindow): Promise<void> {
-  const file = await currentDocPath(win);
-  if (file !== null) await openFileInEditor(win, file);
+/** A 1-based line the page sent, or undefined when it isn't one. */
+function lineNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1 ? value : undefined;
 }
 
-/** Open a document's file in the editor, or say why it couldn't. */
-async function openFileInEditor(win: BrowserWindow, file: string): Promise<void> {
+/** Open the document shown in the editor, at the section being read. */
+async function openCurrentInEditor(win: BrowserWindow, line: number | undefined): Promise<void> {
+  const file = await currentDocPath(win);
+  if (file !== null) await openFileInEditor(win, file, line);
+}
+
+/** Open a file in the editor, at `line` if it can, or say why it couldn't. */
+async function openFileInEditor(win: BrowserWindow, file: string, line?: number): Promise<void> {
   try {
-    await openInEditor(file, settings.editor);
+    await openInEditor(file, settings.editor, line);
   } catch (error) {
     const name = editorName(settings.editor);
     await dialog.showMessageBox(win, {
       type: "warning",
-      message: name === null ? "Couldn't open the document in an editor" : `Couldn't open the document in ${name}`,
+      message: name === null ? "Couldn't open the file in an editor" : `Couldn't open the file in ${name}`,
       detail:
         `${error instanceof Error ? error.message : String(error)}\n\n` +
         `Choose the editor with "editor" in settings.json (Settings…): ` +
@@ -1793,7 +1816,8 @@ function buildMenu(): Menu {
         {
           label: editorLabel(),
           accelerator: "CmdOrCtrl+E",
-          click: withWindow(openCurrentInEditor),
+          // Through the page, which knows the section being read
+          click: withWindow((win) => win.webContents.send("find:command", "open-in-editor")),
         },
         {
           label: revealLabel(),

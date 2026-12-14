@@ -97,7 +97,7 @@ folio/
 │       ├── watcher.ts            # watches the workspace and ~/.folio for live reload
 │       ├── search.ts, images.ts, files.ts   # full-text search, served images and linked files
 │       ├── settings.ts, viewState.ts, windowState.ts, recent.ts
-│       ├── editor.ts, cli.ts, openPaths.ts  # Open in Editor, the folio command, Open With
+│       ├── editor.ts, editorCommand.ts, cli.ts, openPaths.ts  # Open in Editor, the folio command, Open With
 │       ├── customCss.ts          # custom.css
 │       └── updater.ts            # updates from GitHub Releases
 │

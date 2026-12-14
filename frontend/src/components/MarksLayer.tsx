@@ -11,6 +11,9 @@ import type { InlineNote, InlineNotesWatch } from "../inlineNotes";
 import { NOTE_ICON_LABELS } from "../noteIcons";
 import type { NoteIconKind } from "../noteIcons";
 import { agentNoteLabel, latestShown, noteText, agentProgress, type AgentProgress, answeredBy, openOptions, optionsBefore, pickedOption, isPrivate, lastSent, loopKind, pickedUpBy, stateOf, UNRESOLVE_TITLE, unplacedFirst } from "../sending";
+import { clearMatches, showMatches } from "../searchHighlight";
+import { headingIdAtLine, passageOnLines } from "../sourceLines";
+import type { LineRange } from "../sourceLines";
 import { buildTextModel } from "../textModel";
 import { locateSection, sameSection, sectionPath } from "../sectionAnchor";
 import { canReply, newsOf } from "../threads";
@@ -171,10 +174,13 @@ function scrollToRect(container: HTMLElement, rect: DOMRect): void {
   container.scrollTop += rect.top - container.getBoundingClientRect().top - container.clientHeight / 3;
 }
 
+/** How long the passage a link went to stays marked. */
+const PASSAGE_SHOWN_MS = 3000;
+
 /** A mark to scroll to once the document is shown; a new `nonce` asks again. */
 export interface MarkFocus {
   /** top: the document's top, its header in view (the note on the document opens there). */
-  target: { highlight: string } | { heading: BookmarkHeading } | { top: true };
+  target: { highlight: string } | { heading: BookmarkHeading } | { lines: LineRange } | { top: true };
   /**
    * A highlight's popover opens too, with its thread (the status bar's new
    * replies). One not found in the text always opens, from its chip.
@@ -212,6 +218,8 @@ interface MarksLayerProps {
   docKey: unknown;
   /** Changes whenever the rendered document does (another document, a reload). */
   renderKey: unknown;
+  /** The document's Markdown, to find the passage on given lines. */
+  source: string | null;
   /** Show notes in the text under their passages (inlineNotes.ts), besides the margin icons. */
   inlineNotes?: boolean;
   /** Show notes as cards in a column beside the text, in place of their margin icons (NotesColumn). */
@@ -279,6 +287,7 @@ export default function MarksLayer({
   ready,
   docKey,
   renderKey,
+  source,
   inlineNotes = false,
   notesColumn = false,
   requestCard = null,
@@ -799,6 +808,8 @@ export default function MarksLayer({
     [containerRef, resetDrag, openEditors],
   );
 
+  const passageTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
   // ── Scroll to a mark (Marks view) ──────────────────────────────────────────
   useEffect(() => {
     const container = containerRef.current;
@@ -850,6 +861,25 @@ export default function MarksLayer({
         return;
       }
       handledFocus.current = nonce;
+      if ("lines" in target) {
+        if (source === null) return;
+        const model = buildTextModel(article);
+        const passage = passageOnLines(source, model.text, target.lines);
+        if (passage !== null) {
+          const range = model.range(passage.start, passage.end);
+          scrollToRect(container, range.getBoundingClientRect());
+          showMatches("passage", [], range);
+          clearTimeout(passageTimer.current);
+          passageTimer.current = setTimeout(() => clearMatches("passage"), PASSAGE_SHOWN_MS);
+          return;
+        }
+        // Not in the text as such (a diagram, or the lines moved): its section
+        const id = headingIdAtLine(source, target.lines.start);
+        const heading = id === null ? null : article.querySelector(`[id="${CSS.escape(id)}"]`);
+        if (heading === null) container.scrollTop = 0;
+        else container.scrollTop += heading.getBoundingClientRect().top - container.getBoundingClientRect().top - 16;
+        return;
+      }
       const elements = [...article.querySelectorAll<HTMLElement>(HEADINGS)];
       const identities = headingIdentities(elements.map(headingOf));
       const element = elements[identities.findIndex((h) => sameHeading(h, target.heading))];
@@ -858,7 +888,14 @@ export default function MarksLayer({
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [articleRef, containerRef, ready, focus, renderKey, highlights, openPopover, unplacedIds, sectionIds, allUnplaced]);
+  }, [articleRef, containerRef, ready, focus, renderKey, source, highlights, openPopover, unplacedIds, sectionIds, allUnplaced]);
+  useEffect(
+    () => () => {
+      clearTimeout(passageTimer.current);
+      clearMatches("passage");
+    },
+    [docKey],
+  );
 
   // Another document: nothing of the previous one stays open. A reload of
   // the same one keeps the open highlight's popover, and its note being
@@ -1101,7 +1138,7 @@ export default function MarksLayer({
     function onClick(e: MouseEvent) {
       if (window.getSelection()?.isCollapsed === false) return;
       // Links and buttons inside a highlight keep working
-      if (e.target instanceof Element && e.target.closest("a, button")) return;
+      if (e.target instanceof Element && e.target.closest("a, button, [role='link']")) return;
       // An inline note: the highlight's popover, by the note
       const inline = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-highlight]") : null;
       if (inline?.dataset.highlight !== undefined) {
