@@ -13,6 +13,9 @@ turns them into the next release's section.
 - The box in **Messages** replies to the agent's last answer, so typing
   under it stays in its thread. **New message** above the box starts
   another, as Folio does by itself when you're reading another document.
+- **Recent** is easier to scan: each document has its icon, as in the
+  Documents list, and when you last read it, with its folder, file
+  name and section on a second line and a thin line between documents.
 
 ### Fixed
 

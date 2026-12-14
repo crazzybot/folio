@@ -13,16 +13,41 @@
   align-items: stretch;
 }
 
+/* A document in Recent: two lines, with a rule between documents. The
+   Bookmarks menu shares .row without it */
+.entry + .entry {
+  border-top: 1px solid var(--color-border);
+}
+
+.entry .open {
+  align-items: flex-start;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
 .open {
   flex: 1;
   min-width: 0;
 }
 
+/* The document's icon, level with its title */
+.icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 1.4em;
+  color: var(--color-icon-markdown);
+}
+
 .text {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: 1px;
+  gap: 2px;
+  line-height: 1.4;
 }
 
 .titleLine {
@@ -39,7 +64,8 @@
 }
 
 .folder,
-.section {
+.time,
+.place {
   font-size: var(--text-xs);
   color: var(--color-text-muted);
   overflow: hidden;
@@ -53,10 +79,57 @@
   text-align: right;
 }
 
+/* When it was read, at the row's end; the title gives way to it */
+.time {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The file's path, then the section: each shortened when both don't fit */
+.place {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.path {
+  display: flex;
+  min-width: 0;
+}
+
+/* Beside a section, the path keeps most of the line */
+.path:not(:last-child) {
+  flex-shrink: 0;
+  max-width: 65%;
+}
+
+.in,
+.file {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* In the path, the folder gives way to the file's name, down to its "…" */
+.path .in {
+  min-width: 1.5em;
+}
+
+.file {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.in + .file {
+  max-width: calc(100% - 1.5em);
+}
+
 .open:hover .folder,
 .open:focus-visible .folder,
-.open:hover .section,
-.open:focus-visible .section {
+.open:hover .time,
+.open:focus-visible .time,
+.open:hover .place,
+.open:focus-visible .place {
   color: inherit;
   opacity: 0.8;
 }
