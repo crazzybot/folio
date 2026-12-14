@@ -27,6 +27,9 @@ turns them into the next release's section.
 - An open note stays where it is on screen when the agent's answers or
   edits change the text around it, also after you drag it. It used to jump
   up or down, or out of view when its passage was rewritten.
+- **Messages** scrolls to each new message and answer. After you opened it
+  on a message from **This Round…** or a notes card, it went back to that
+  message every time.
 
 ## [0.19.0] — 2026-12-12
 

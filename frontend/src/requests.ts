@@ -175,6 +175,12 @@ export function threadWith(items: readonly ChatItem[], id: string | null): ChatI
   return items.find((i) => i.request.id === id || i.thread.some((e) => e.kind === "user" && e.request.id === id));
 }
 
+/** The thread with the newest bubble: an answer can come in one above the foot of the chat. */
+export function newestThread(items: readonly ChatItem[]): ChatItem | undefined {
+  const lastAt = ({ request, thread }: ChatItem) => thread[thread.length - 1]?.at ?? request.at;
+  return items.reduce<ChatItem | undefined>((newest, item) => (newest === undefined || lastAt(item) >= lastAt(newest) ? item : newest), undefined);
+}
+
 /**
  * The request the box in Messages answers unless the user says otherwise:
  * what they read there, they answer by typing (request-answers.md §4). It's

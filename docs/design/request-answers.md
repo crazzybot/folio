@@ -146,6 +146,10 @@ and the user reads them beside the document they're about.
   panel when its tab already shows. ⌘J / Ctrl+J opens the tab used
   last. The announcement, the notification, a notes-column card and
   **This Round…** open **Messages**.
+- **Where it scrolls.** A card or **This Round…** scrolls the chat to its
+  request once. After that a new message or answer scrolls into view, as
+  it does otherwise: at the foot, or in its thread further up. Opened
+  again by its tab, **Messages** starts at the newest.
 - **News on the other tab.** An answer or a question arriving while the
   terminal shows doesn't switch tabs: the user may be typing in it, and
   the answer is in the terminal too. The **Messages** tab gets a dot,
