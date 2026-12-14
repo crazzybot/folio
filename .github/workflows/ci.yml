@@ -93,8 +93,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.core == 'true'
     # Linux: macOS runners can queue for many minutes. The marks store's
-    # case-insensitive paths (macOS, Windows) are still run by the desktop
-    # job, on macOS, which runs whenever the core's source changes
+    # case-insensitive paths (macOS, Windows) are still run on macOS by
+    # desktop-macos, after the merge, whenever the core's source changes
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -152,15 +152,17 @@ jobs:
       - name: Licenses of production dependencies
         run: node scripts/check-licenses.mjs
 
+  # Linux on pull requests: macOS runners can queue for half an hour or
+  # more, and this is a required check. desktop-macos runs the same steps
+  # on macOS after the merge
   desktop:
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    # macOS, like most users: the tests cover file watching and symlinks
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: desktop
-    steps:
+    steps: &desktop-steps
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -172,6 +174,19 @@ jobs:
       - run: npm test
       - name: Licenses of production dependencies
         run: node ../frontend/scripts/check-licenses.mjs
+
+  # macOS, like most users: file watching, symlinks and case-insensitive
+  # paths behave there as they do for them. On pushes to main only, so a
+  # queued macOS runner never holds up a pull request
+  desktop-macos:
+    needs: changes
+    if: github.event_name == 'push' && needs.changes.outputs.desktop == 'true'
+    # Like the package job's macOS row
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: desktop
+    steps: *desktop-steps
 
   # The live demo (docs/design/live-demo.md) still builds: its bundle, with
   # every seed mark found in its document, and the demo app. The Pages
@@ -212,7 +227,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # macos-15, not macos-latest (macos-26) as the release uses: the
+          # newest image's pool often runs short of runners
+          - os: macos-15
             # Both architectures, like the release: native modules are
             # rebuilt for each
             target: --mac --x64 --arm64
