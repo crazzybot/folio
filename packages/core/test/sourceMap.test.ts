@@ -115,6 +115,15 @@ describe("findPassage", () => {
     expect(findPassage("Version 2. Ten users.", "1. Ten users.")).not.toBeNull();
     expect(findPassage("Ten users.", "Version 2. Ten users.")).toBeNull();
   });
+
+  it("finds a numbered heading copied from the source", () => {
+    const text = 'Ideas\n1. Sell the outcome, not the tool ("service as software")\nBody';
+    const span = findPassage(text, '### 1. Sell the outcome, not the tool ("service as software")');
+    expect(span === null ? null : text.slice(span.start, span.end)).toBe('Sell the outcome, not the tool ("service as software")');
+    const source = '## Ideas\n\n### 1. Sell the outcome, not the tool ("service as software")\n';
+    expect(findPassage(source, "1. Sell the outcome")).not.toBeNull();
+    expect(locateInSource(source, { quote: { exact: "1. Sell the outcome", prefix: "", suffix: "" }, position: { start: 6, end: 25 } })?.startLine).toBe(3);
+  });
 });
 
 describe("sectionAt", () => {

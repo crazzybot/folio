@@ -8,6 +8,11 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Fixed
+
+- An agent's note on a numbered heading, such as `### 1. Ideas`, is placed on
+  that heading, not kept aside as not found in the text.
+
 ## [0.21.0] — 2026-12-14
 
 ### Added
