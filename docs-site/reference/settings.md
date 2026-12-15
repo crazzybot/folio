@@ -28,7 +28,8 @@ as you save the file.
   "editor": null,
   "reviewIntroOn": true,
   "reviewIntro": "",
-  "frameworks": true
+  "frameworks": true,
+  "agentPanelReviewLoop": false
 }
 ```
 
@@ -40,6 +41,7 @@ as you save the file.
 | `theme` | `"system"`, `"light"` or `"dark"`. The **Aa** menu sets the same value. |
 | `editor` | The editor for **Open in Editor**. On macOS, an app name such as `"Visual Studio Code"` or `"Cursor"`; on Windows and Linux, a command on the `PATH`, such as `"code"`. VS Code, Cursor, Windsurf, VSCodium, Zed, Sublime Text, BBEdit and JetBrains IDEs open at the section or line; others open the file. On Windows, a command that is a script (`.cmd` or `.bat`) doesn't work, except for VS Code and its forks: give the path of the editor's `.exe`. |
 | `reviewIntroOn`, `reviewIntro` | **Settings → Review notes**: whether review notes start with instructions for the agent, and their wording. `""` uses the default; `{documents}` stands for the file name or "3 documents". Folio's MCP server reads them too. |
+| `agentPanelReviewLoop` | **Settings → Coding agents**: whether each new Claude Code session in the agent panel starts in the review loop, once Folio's plugin is installed. Off by default. |
 | `frameworks` | **Settings → Workspace**: whether spec-kit features and OpenSpec changes show as units ([spec-kit and OpenSpec](../guide/spec-kit-and-openspec)). Folio's MCP server reads it too. |
 
 ### Skipped folders

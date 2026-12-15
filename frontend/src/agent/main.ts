@@ -88,7 +88,6 @@ function strokeIcon(...paths: string[]): SVGSVGElement {
   return svg;
 }
 
-const COPY_ICON = ["M4.5 4.5V2.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-2", "M2.5 5.5h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"];
 const COPIED_ICON = ["M2.5 7.5l3 3 6-7"];
 const RESTART_ICON = ["M11.5 7a4.5 4.5 0 1 1-1.3-3.2", "M11 1.5v2.8H8.2"];
 const MENU_ICON = ["M4 5.5 7 8.5l3-3"];
@@ -147,40 +146,26 @@ function header(api: AgentApi, terminal: Terminal): Header {
   loop.setAttribute("aria-label", "End Review Loop");
   loop.hidden = true;
   loop.addEventListener("click", () => api.endLoop());
-  // Off: the command that starts it, to copy and paste into the session.
-  // Folio doesn't send it: only the user's keys go in
-  const offer = document.createElement("span");
-  offer.className = "loopOffer";
-  offer.hidden = true;
-  offer.title = "Paste it in the panel and press Enter: Claude waits for the notes you send from Folio.";
-  const command = document.createElement("code");
-  // Icon buttons, so the header doesn't read as more of the title bar's
-  // controls beside it (document-bar.md §5)
-  const copy = document.createElement("button");
-  copy.className = "icon";
-  copy.title = "Copy";
-  copy.append(strokeIcon(...COPY_ICON));
-  let copied: number | undefined;
-  copy.addEventListener("click", () => {
-    api.copyReviewLoopCommand();
-    copy.replaceChildren(strokeIcon(...COPIED_ICON));
-    copy.title = "Copied";
-    window.clearTimeout(copied);
-    copied = window.setTimeout(() => {
-      copy.replaceChildren(strokeIcon(...COPY_ICON));
-      copy.title = "Copy";
-    }, 2000);
-    // Ready for ⌘V / Ctrl+V and Enter
+  // Off: Start Review Loop. Claude Code starts again on this conversation
+  // with the loop's command as its first prompt (start-review-loop.md);
+  // Folio never types into the session. A pill like the loop's, its dot
+  // hollow
+  const start = document.createElement("button");
+  start.className = "loopStart";
+  start.textContent = "Start review loop";
+  start.setAttribute("aria-label", "Start Review Loop");
+  start.hidden = true;
+  start.addEventListener("click", () => {
+    api.startReviewLoop();
     terminal.focus();
   });
-  offer.append(command, copy);
   // The review loop's row: in the header at the bottom; on the right, where
   // the header is narrow, a row of its own under it, with the state in words
   const loopBar = document.createElement("div");
   loopBar.className = "loopBar";
   const loopState = document.createElement("span");
   loopState.className = "loopState";
-  loopBar.append(loopState, loop, offer);
+  loopBar.append(loopState, loop, start);
   const restart = document.createElement("button");
   restart.className = "icon";
   restart.append(strokeIcon(...RESTART_ICON));
@@ -211,9 +196,8 @@ function header(api: AgentApi, terminal: Terminal): Header {
   });
 
   const setLoop = (state: LoopState, loopCommand: string | null) => {
-    offer.hidden = loopCommand === null || state !== "off";
-    command.textContent = loopCommand ?? "";
-    copy.setAttribute("aria-label", `Copy ${loopCommand ?? ""}`);
+    start.hidden = loopCommand === null || state !== "off";
+    start.title = `Restart Claude Code on this conversation with ${loopCommand ?? ""}: it waits for the notes you send from Folio.`;
     loop.hidden = state === "off";
     loop.dataset["state"] = state;
     loopState.textContent = LOOP_STATES[state];
@@ -261,7 +245,7 @@ interface SetupStrip {
  * left before a review loop, each step ticked when Folio finds it done in
  * Claude Code's files. It copies, never types: only the user's keys go in
  * the session. It goes once Claude Code runs and the plugin is installed,
- * and the header's offer of /folio:review-loop shows in its place.
+ * and the header's Start Review Loop shows in its place.
  */
 function setupStrip(api: AgentApi, terminal: Terminal, restartSession: () => void): SetupStrip {
   const root = document.createElement("section");
@@ -323,7 +307,7 @@ function setupStrip(api: AgentApi, terminal: Terminal, restartSession: () => voi
   const update = (setup: AgentSetup) => {
     const open = !(setup.claude && setup.plugin && !setup.restart);
     root.hidden = !open;
-    // The header's offer of /folio:review-loop waits for the plugin (agent.css)
+    // The header's Start Review Loop waits for the plugin (agent.css)
     if (open) document.documentElement.dataset["setup"] = "open";
     else delete document.documentElement.dataset["setup"];
     claude.item.dataset["done"] = String(setup.claude);
@@ -441,6 +425,7 @@ function start(api: AgentApi): void {
   });
   api.onSetup((setup) => strip.update(setup));
   api.onFocus(() => terminal.focus());
+  api.onClear(() => terminal.reset());
   api.onPlace(({ position, rightFits }) => bar.setPlace(position, rightFits));
   api.onMessagesNews((news) => bar.setMessagesNews(news));
 

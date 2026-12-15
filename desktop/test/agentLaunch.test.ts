@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentEnv, agentLaunch, CLAUDE_INSTALL_URL, isClaudeCommand, missingAgent } from "../src/agentLaunch";
+import { agentEnv, agentLaunch, CLAUDE_INSTALL_URL, isClaudeCommand, missingAgent, sessionCommand } from "../src/agentLaunch";
 
 describe("agentLaunch", () => {
   it("runs the agent through the user's login shell, replacing it", () => {
@@ -43,6 +43,18 @@ describe("agentEnv", () => {
     const env = agentEnv({ CLAUDE_CODE_SSE_PORT: "49996", ENABLE_IDE_INTEGRATION: "true" }, "s1");
     expect(env).not.toHaveProperty("CLAUDE_CODE_SSE_PORT");
     expect(env).not.toHaveProperty("ENABLE_IDE_INTEGRATION");
+  });
+});
+
+describe("sessionCommand", () => {
+  it("names Claude Code's conversation, and starts or resumes it into the review loop", () => {
+    expect(sessionCommand("claude", "id-1", "new")).toBe("claude --session-id id-1");
+    expect(sessionCommand("claude", "id-1", "loop")).toBe('claude --session-id id-1 "/folio:review-loop"');
+    expect(sessionCommand("/opt/bin/claude", "id-1", "resume-loop")).toBe('/opt/bin/claude --resume id-1 "/folio:review-loop"');
+  });
+
+  it("runs other agents as they are", () => {
+    expect(sessionCommand("codex", "id-1", "resume-loop")).toBe("codex");
   });
 });
 

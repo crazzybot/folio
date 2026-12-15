@@ -268,9 +268,19 @@ const MCP_SERVERS_SETUP = `{
 
 /** How to connect an agent to Folio's MCP server, to copy into the agent. */
 function AgentsSection(): React.ReactElement {
+  const [settings, setSettings] = useDesktopSettings();
+  const api = desktop?.settings;
   return (
     <Section title="Coding agents">
       <ClaudeCodeSteps />
+      {api && settings !== null && (
+        <Toggle
+          label="Start the agent panel's Claude Code in the review loop"
+          hint="Each new session waits for the notes you send, once Folio's plugin is installed. Stop review loop ends it for that session"
+          checked={settings.agentPanelReviewLoop}
+          onChange={(on) => void api.set({ agentPanelReviewLoop: on }).then(setSettings)}
+        />
+      )}
       <Snippet
         label="Other agents"
         hint="Cursor, Codex and other MCP clients: add to their MCP settings. Needs Node 20.19 or later"
@@ -408,10 +418,10 @@ interface DesktopSectionsProps {
   storedData: React.ReactNode;
 }
 
-function DesktopSettingsSections({ frameworks, storedData }: DesktopSectionsProps): React.ReactElement | null {
+/** The desktop settings, following changes made elsewhere: settings.json, Open Folder…, another section. */
+function useDesktopSettings(): [DesktopSettings | null, (settings: DesktopSettings) => void] {
   const [settings, setSettings] = useState<DesktopSettings | null>(null);
   const api = desktop?.settings;
-
   useEffect(() => {
     if (!api) return;
     let cancelled = false;
@@ -425,6 +435,12 @@ function DesktopSettingsSections({ frameworks, storedData }: DesktopSectionsProp
       unsubscribe();
     };
   }, [api]);
+  return [settings, setSettings];
+}
+
+function DesktopSettingsSections({ frameworks, storedData }: DesktopSectionsProps): React.ReactElement | null {
+  const [settings, setSettings] = useDesktopSettings();
+  const api = desktop?.settings;
 
   if (!api || settings === null) return null;
   const update = (patch: Parameters<typeof api.set>[0]) => void api.set(patch).then(setSettings);

@@ -8,7 +8,7 @@ export interface AgentApi {
   /** End the session and start a new one. */
   restart(): void;
   /** Put the review loop's command on the clipboard, for the user to paste into the session. */
-  copyReviewLoopCommand(): void;
+  startReviewLoop(): void;
   /** End the session's review loop, as End Review Loop does. */
   endLoop(): void;
   /** Put the setup strip's text on the clipboard: the plugin's commands, or the permission rule. */
@@ -41,6 +41,8 @@ export interface AgentApi {
   onSetup(callback: (setup: AgentSetup) => void): () => void;
   /** The panel was shown: take the keyboard. */
   onFocus(callback: () => void): () => void;
+  /** The session restarts into the review loop: clear the terminal, as Restart does. */
+  onClear(callback: () => void): () => void;
   /** Where the panel shows, and whether the window has room for it on the right. */
   onPlace(callback: (place: { position: PanelPosition; rightFits: boolean }) => void): () => void;
 }

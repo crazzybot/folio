@@ -167,7 +167,8 @@ setup isn't done: three steps, each ticked when Folio finds it done.
 | No prompt each round (optional) | `~/.claude/settings.json` allows `Bash(~/.folio/bin/folio-wait *)` | **Copy** the rule, and the line "Paste it in /permissions → Allow" |
 
 When the first two are ticked, the strip becomes the panel's offer of
-today, `/folio:draft` or `/folio:review-loop` to copy, and the strip goes.
+today: `/folio:draft` to copy, or **Start Review Loop**
+([start-review-loop.md](start-review-loop.md)), and the strip goes.
 It can't be dismissed before then: it shows until the plugin is installed.
 
 - Folio reads those two files, never writes them, and checks again when

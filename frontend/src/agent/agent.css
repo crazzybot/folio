@@ -160,14 +160,15 @@ body {
 }
 
 /* Nothing to show: no command for this agent, or setup comes first */
-:root[data-position="right"] .loopBar:has(> .loop[hidden]):has(> .loopOffer[hidden]),
+:root[data-position="right"] .loopBar:has(> .loop[hidden]):has(> .loopStart[hidden]),
 :root[data-position="right"][data-setup="open"] .loopBar:has(> .loop[hidden]) {
   display: none;
 }
 
 /* The review loop: a pill as the status bar's Live one, its dot the state,
-   that stops the loop */
-.loopBar .loop {
+   that stops the loop; off, the same pill with a hollow dot starts it */
+.loopBar .loop,
+.loopBar .loopStart {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -180,7 +181,8 @@ body {
   white-space: nowrap;
 }
 
-.loop::before {
+.loop::before,
+.loopStart::before {
   content: "";
   width: 6px;
   height: 6px;
@@ -192,26 +194,14 @@ body {
   background: var(--color-git-modified);
 }
 
-/* Off: the command to paste, and Copy */
-.loopOffer {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  text-transform: none;
-  letter-spacing: normal;
-}
-
-.loopOffer code {
-  padding: 1px var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--color-inline-code-bg);
-  color: var(--color-text);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+.loopStart::before {
+  box-sizing: border-box;
+  background: transparent;
+  border: 1px solid var(--color-text-muted);
 }
 
 .loop[hidden],
-.loopOffer[hidden],
+.loopStart[hidden],
 .bar button[hidden],
 .loopBar button[hidden] {
   display: none;
@@ -354,6 +344,6 @@ body {
 }
 
 /* While setup isn't done, /folio:review-loop wouldn't work yet */
-:root[data-setup="open"] .loopOffer {
+:root[data-setup="open"] .loopStart {
   display: none;
 }

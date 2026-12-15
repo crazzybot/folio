@@ -35,8 +35,9 @@ first, or seeing something run while the specs are written.
 
 The page copies the request rather than typing it into the session: the
 document page can show and hide the panel but never reach the session
-(`desktop/src/agentPanel.ts`), and Folio never types into it. This is
-how the review loop's command reaches the panel too. If the clipboard
+(`desktop/src/agentPanel.ts`), and Folio never types into it. The
+review loop's command reaches it as Claude Code's first prompt instead,
+on **Start Review Loop** ([start-review-loop.md](start-review-loop.md)). If the clipboard
 can't be written, the hint says what to type instead.
 
 The live demo has no agent panel, and its workspace is never empty: the

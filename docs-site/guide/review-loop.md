@@ -124,9 +124,21 @@ then takes notes only from that folder's documents.
   the header, which says in words whether Claude is waiting or working. If
   the window is too narrow for the panel beside
   your documents, it shows at the bottom until you make the window wider.
-- **The review loop.** The header shows `/folio:review-loop` with a
-  **Copy** button beside it: paste it in the panel and press Enter, and Claude waits
-  for the notes you send from Folio. Folio never types into the session.
+- **The review loop.** Click **Start review loop** in the header, and
+  Claude waits for the notes you send from Folio. Folio restarts Claude
+  Code on the same conversation with `/folio:review-loop` as its first
+  prompt; it never types into the session. Once you've said something in
+  the session, or have a message you haven't sent, Folio asks first: the
+  restart stops Claude if it's working, and ends what lives in the
+  session, such as approvals you gave for it. You can still type
+  `/folio:review-loop` yourself.
+- **Start in the loop.** To skip the click, turn on **Start the agent
+  panel's Claude Code in the review loop** in **Settings → Coding agents**.
+  Each new session the panel starts then waits for your notes from its
+  first prompt, so nothing is lost to a restart later: opening the panel,
+  **Restart** and **Open Agent Here** alike. **Stop review loop** ends it
+  for that session only. It waits for Folio's plugin: until it's
+  installed, sessions start as usual.
   The header then shows **Stop review loop**, its dot pulsing while
   Claude waits for your notes; point at it to see whether it's waiting or
   working on them, and click it to end the loop. To ask Claude for
@@ -144,7 +156,7 @@ then takes notes only from that folder's documents.
 
 Rather than going back to the agent after each round, you can leave it
 waiting for your notes. In Claude Code, with Folio's plugin, run
-`/folio:review-loop`. Other agents can do the same: ask them to wait for
+`/folio:review-loop`, or click **Start review loop** in the agent panel. Other agents can do the same: ask them to wait for
 your review notes with `folio_wait_for_review`, address them, and keep going
 until you stop them. The agent only takes notes on documents in the folder
 it works in.

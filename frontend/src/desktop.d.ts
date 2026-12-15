@@ -35,6 +35,8 @@ export interface DesktopSettings {
   reviewIntroOn: boolean;
   /** Their wording; "" for the default. */
   reviewIntro: string;
+  /** The agent panel's Claude Code sessions start in the review loop. */
+  agentPanelReviewLoop: boolean;
   defaultSkipDirs: string[];
   /** The editor used when `editor` is null, if one is installed (macOS). */
   detectedEditor: string | null;
@@ -79,7 +81,7 @@ interface MarkdownDesktopApi {
   settings: {
     get(): Promise<DesktopSettings>;
     set(
-      patch: Partial<Pick<DesktopSettings, "skipDirs" | "maxDepth" | "frameworks" | "editor" | "reviewIntroOn" | "reviewIntro">>,
+      patch: Partial<Pick<DesktopSettings, "skipDirs" | "maxDepth" | "frameworks" | "editor" | "reviewIntroOn" | "reviewIntro" | "agentPanelReviewLoop">>,
     ): Promise<DesktopSettings>;
     chooseWorkspace(): Promise<void>;
     /** Names a new project and makes its empty folder, then opens it with the agent panel shown. */

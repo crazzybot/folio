@@ -8,6 +8,20 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Added
+
+- **Settings → Coding agents → Start the agent panel's Claude Code in the
+  review loop**: each new session in the panel waits for your notes from
+  the start. Off by default.
+
+### Changed
+
+- **Start review loop** in the agent panel's header starts the review loop
+  on one click, in place of copying `/folio:review-loop` and pasting it.
+  Claude Code restarts on the same conversation with the command as its
+  first prompt. Folio asks first once there's something the restart
+  would stop or discard.
+
 ### Fixed
 
 - An agent's note on a numbered heading, such as `### 1. Ideas`, is placed on

@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { claudeConfigDir, pluginInstalled, readClaudeFiles, waitAllowed } from "../src/agentSetup";
+import { claudeConfigDir, hasConversation, pluginInstalled, pluginInstalledNow, readClaudeFiles, waitAllowed } from "../src/agentSetup";
 import { setupDone } from "../src/agentPanel";
 
 // agentPanel imports Electron, whose module fetches the app's binary when
@@ -60,6 +60,27 @@ describe("readClaudeFiles", () => {
 
   it("ticks nothing when the folder is missing", async () => {
     expect(await readClaudeFiles("/w", path.join(os.tmpdir(), "folio-no-such-dir"))).toEqual({ plugin: false, waitAllowed: false });
+  });
+});
+
+describe("pluginInstalledNow", () => {
+  it("reads installed_plugins.json at once, and is false without it", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "folio-claude-"));
+    expect(pluginInstalledNow("/work/repo", dir)).toBe(false);
+    mkdirSync(path.join(dir, "plugins"));
+    writeFileSync(path.join(dir, "plugins", "installed_plugins.json"), JSON.stringify({ plugins: { "folio@folio": [{ scope: "user" }] } }));
+    expect(pluginInstalledNow("/work/repo", dir)).toBe(true);
+  });
+});
+
+describe("hasConversation", () => {
+  it("finds the conversation's transcript in any project folder", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "folio-claude-"));
+    mkdirSync(path.join(dir, "projects", "-work-repo"), { recursive: true });
+    writeFileSync(path.join(dir, "projects", "-work-repo", "abc.jsonl"), "{}\n");
+    expect(await hasConversation("abc", dir)).toBe(true);
+    expect(await hasConversation("def", dir)).toBe(false);
+    expect(await hasConversation("abc", path.join(dir, "missing"))).toBe(false);
   });
 });
 
