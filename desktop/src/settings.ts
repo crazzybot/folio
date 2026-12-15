@@ -44,6 +44,8 @@ export interface Settings {
   reviewIntroOn: boolean;
   /** Their wording; "" for the default. {documents} is the file name or "3 documents". */
   reviewIntro: string;
+  /** The agent panel's Claude Code sessions start in the review loop (start-review-loop.md). */
+  agentPanelReviewLoop: boolean;
 }
 
 // Shared with the MCP server, which scans the same folders
@@ -58,6 +60,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   editor: null,
   reviewIntroOn: true,
   reviewIntro: "",
+  agentPanelReviewLoop: false,
 };
 
 export function settingsPath(): string {
@@ -81,6 +84,8 @@ export function normalizeSettings(raw: Partial<Record<keyof Settings, unknown>>)
     editor,
     reviewIntroOn: reviewIntroOnSetting(raw.reviewIntroOn),
     reviewIntro: reviewIntroTextSetting(raw.reviewIntro),
+    // Off unless the user turned it on: Folio then sends the loop's command with each new session
+    agentPanelReviewLoop: raw.agentPanelReviewLoop === true,
   };
 }
 

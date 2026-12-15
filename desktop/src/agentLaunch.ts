@@ -33,6 +33,23 @@ export function isClaudeCommand(command: string): boolean {
   return commandProgram(command).split(/[\\/]/).pop() === "claude";
 }
 
+/**
+ * How a panel session starts (start-review-loop.md). Claude Code sessions
+ * carry Folio's own conversation id (`--session-id`), so Start Review Loop
+ * can resume exactly this conversation: `--continue` would take the
+ * folder's latest, which may be another terminal's. "loop" starts a
+ * conversation with the review loop as its first prompt; "resume-loop" goes
+ * on with one, into the loop. Both are Claude Code's own command line, on
+ * the user's click: Folio never types into the session. Other agents run as
+ * they are. `id` is a UUID Folio made, never text from a document.
+ */
+export function sessionCommand(command: string, id: string, mode: "new" | "loop" | "resume-loop"): string {
+  if (!isClaudeCommand(command)) return command;
+  if (mode === "new") return `${command} --session-id ${id}`;
+  if (mode === "loop") return `${command} --session-id ${id} "${REVIEW_LOOP_COMMAND}"`;
+  return `${command} --resume ${id} "${REVIEW_LOOP_COMMAND}"`;
+}
+
 /** The agent's program wasn't found: what to tell the user, and Claude Code's install guide when it's the one missing. */
 export interface MissingAgent {
   program: string;

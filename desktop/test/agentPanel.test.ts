@@ -123,6 +123,14 @@ function setup(
     /** The folder picked in the header's menu, by index. */
     pick?: number | null;
     tab?: "agent" | "messages";
+    /** Whether Claude Code saved the conversation (Start Review Loop resumes it). */
+    saved?: boolean;
+    /** The user's answer to Start Review Loop's question. */
+    restart?: boolean;
+    /** The setting: new sessions start in the review loop. */
+    startInLoop?: boolean;
+    /** Whether the plugin is installed (for the setting). */
+    plugin?: boolean;
   } = {},
 ) {
   let current: string | null = workspace;
@@ -131,6 +139,7 @@ function setup(
   const sizes: { width: number; height: number }[] = [];
   const endedLoops: number[] = [];
   const asked: { message: string; detail: string; button: string }[] = [];
+  const restarts: string[] = [];
   const menus: { choices: unknown[]; at: { x: number; y: number } }[] = [];
   const tabs: string[] = [];
   const shown: boolean[] = [];
@@ -160,6 +169,13 @@ function setup(
       menus.push({ choices: [...choices], at });
       return Promise.resolve(options.pick ?? null);
     },
+    confirmLoopRestart: (reason) => {
+      restarts.push(reason);
+      return Promise.resolve(options.restart ?? true);
+    },
+    hasConversation: () => Promise.resolve(options.saved ?? false),
+    startInLoop: () => options.startInLoop ?? false,
+    pluginNow: () => options.plugin ?? true,
   });
   /** The panel's page: what it was sent, and its view's place. */
   const page = () =>
@@ -174,6 +190,7 @@ function setup(
     sizes,
     endedLoops,
     asked,
+    restarts,
     menus,
     tabs,
     shown,
@@ -451,6 +468,87 @@ describe("AgentPanel review loop", () => {
   });
 });
 
+describe("AgentPanel Start Review Loop", () => {
+  /** The command line the session's shell runs. */
+  const commandOf = (pty: FakePty) => pty.args.at(-1) ?? "";
+
+  it("starts Claude Code with Folio's conversation id", () => {
+    const { panel } = setup();
+    const pty = open(panel);
+    expect(commandOf(pty)).toMatch(/claude --session-id [0-9a-f-]{36}$/);
+  });
+
+  it("resumes the same conversation into the loop, never typing into the session", async () => {
+    const { panel, restarts, sent } = setup({ saved: true });
+    const first = open(panel);
+    const id = /--session-id (\S+)/.exec(commandOf(first))?.[1];
+    await panel.startReviewLoop();
+    expect(restarts).toEqual(["conversation"]);
+    expect(first.killed).toBe(true);
+    expect(first.written).toEqual([]);
+    expect(sent("agent:clear")).toHaveLength(1);
+    expect(commandOf(ptys.at(-1) as FakePty)).toBe(`exec claude --resume ${id} "/folio:review-loop"`);
+  });
+
+  it("starts the loop in the conversation when nothing was sent or typed yet, without asking", async () => {
+    const { panel, restarts } = setup({ saved: false });
+    const first = open(panel);
+    const id = /--session-id (\S+)/.exec(commandOf(first))?.[1];
+    first.data("Claude Code's welcome");
+    await panel.startReviewLoop();
+    expect(restarts).toEqual([]);
+    expect(commandOf(ptys.at(-1) as FakePty)).toBe(`exec claude --session-id ${id} "/folio:review-loop"`);
+  });
+
+  it("asks when a message is half typed, and keeps the session and its screen on Cancel", async () => {
+    const { panel, restarts, sent } = setup({ restart: false });
+    const pty = open(panel);
+    panel.input("half a messa");
+    await panel.startReviewLoop();
+    panel.input("ge\r");
+    await panel.startReviewLoop();
+    expect(restarts).toEqual(["draft"]);
+    expect(ptys).toHaveLength(2);
+    expect(pty.killed).toBe(true);
+    expect(sent("agent:clear")).toHaveLength(1);
+  });
+
+  it("starts each new session in the loop with the setting, once the plugin is installed", () => {
+    const on = setup({ startInLoop: true });
+    const first = open(on.panel);
+    expect(commandOf(first)).toMatch(/claude --session-id [0-9a-f-]{36} "\/folio:review-loop"$/);
+    on.panel.restart();
+    expect(commandOf(ptys.at(-1) as FakePty)).toMatch(/"\/folio:review-loop"$/);
+
+    const noPlugin = setup({ startInLoop: true, plugin: false });
+    expect(commandOf(open(noPlugin.panel))).toMatch(/--session-id [0-9a-f-]{36}$/);
+    const other = setup({ startInLoop: true, command: "codex" });
+    expect(commandOf(open(other.panel))).toBe("exec codex");
+  });
+
+  it("starts a new conversation with Restart", async () => {
+    const { panel } = setup();
+    const first = open(panel);
+    panel.restart();
+    const id = (pty: FakePty) => /--session-id (\S+)/.exec(commandOf(pty))?.[1];
+    expect(id(ptys.at(-1) as FakePty)).not.toBe(id(first));
+  });
+
+  it("is only for Claude Code, and not while a loop runs", async () => {
+    const other = setup({ command: "codex" });
+    const pty = open(other.panel);
+    expect(commandOf(pty)).toBe("exec codex");
+    await other.panel.startReviewLoop();
+    expect(ptys).toHaveLength(1);
+
+    const { panel } = setup();
+    const session = open(panel);
+    await panel.updateLoop([{ pid: 2, state: "waiting", panelSession: session.env["FOLIO_AGENT_SESSION"] }]);
+    await panel.startReviewLoop();
+    expect(session.killed).toBe(false);
+  });
+});
+
 describe("AgentPanel ending a session at work", () => {
   /** A session whose review loop works on notes sent from Folio. */
   async function working(options: { answer?: boolean } = {}) {
@@ -625,6 +723,8 @@ describe("registerAgentIpc", () => {
     const input = ipcHandlers.get("agent:input");
     const height = ipcHandlers.get("agent:height");
     const position = ipcHandlers.get("agent:position");
+    expect(ipcHandlers.has("agent:start-review-loop")).toBe(true);
+    expect(ipcHandlers.has("agent:copy-review-loop")).toBe(false);
     if (input === undefined || height === undefined || position === undefined) throw new Error("Not registered");
     input({ sender: page()?.webContents }, "y");
     input({ sender: {} }, "rm -rf ~\r"); // the document view, say

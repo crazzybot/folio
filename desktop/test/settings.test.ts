@@ -36,6 +36,14 @@ describe("skipDirs", () => {
   });
 });
 
+describe("agentPanelReviewLoop", () => {
+  it("is off unless turned on", () => {
+    expect(withSaved({}).agentPanelReviewLoop).toBe(false);
+    expect(withSaved({ agentPanelReviewLoop: "yes" }).agentPanelReviewLoop).toBe(false);
+    expect(withSaved({ agentPanelReviewLoop: true }).agentPanelReviewLoop).toBe(true);
+  });
+});
+
 describe("frameworks", () => {
   it("reads spec-kit and OpenSpec layouts unless turned off", () => {
     expect(withSaved({}).frameworks).toBe(true);

@@ -57,7 +57,7 @@ import { canInstallCommand, installCommand } from "./cli";
 import { ensureCustomCss, readCustomCss, watchCustomCss } from "./customCss";
 import { AgentTracker } from "./agents";
 import { AgentPanel, isPanelPosition, isPanelTab, panelSize, registerAgentIpc } from "./agentPanel";
-import type { AgentSetup, SessionEnd } from "./agentPanel";
+import type { AgentSetup, RestartReason, SessionEnd } from "./agentPanel";
 import { readClaudeFiles } from "./agentSetup";
 import type { PanelLayout, PanelPosition, PanelSize, PanelTab, PanelTabState } from "./agentPanel";
 import { DEFAULT_AGENT_COMMAND } from "./agentLaunch";
@@ -1681,6 +1681,7 @@ interface SettingsView {
   editor: string | null;
   reviewIntroOn: boolean;
   reviewIntro: string;
+  agentPanelReviewLoop: boolean;
   defaultSkipDirs: readonly string[];
   /** The editor used when `editor` is null, if one is installed (macOS). */
   detectedEditor: string | null;
@@ -1695,6 +1696,7 @@ function settingsView(): SettingsView {
     editor: settings.editor,
     reviewIntroOn: settings.reviewIntroOn,
     reviewIntro: settings.reviewIntro,
+    agentPanelReviewLoop: settings.agentPanelReviewLoop,
     defaultSkipDirs: DEFAULT_SKIP_DIRS,
     detectedEditor: editorName(null),
   };
@@ -1718,7 +1720,9 @@ function applySettings(next: Settings): void {
   const themeChanged = next.theme !== settings.theme;
   const editorChanged = next.editor !== settings.editor;
   const introChanged = next.reviewIntroOn !== settings.reviewIntroOn || next.reviewIntro !== settings.reviewIntro;
-  if (!workspaceChanged && !scanChanged && !themeChanged && !editorChanged && !introChanged) return;
+  // Read when the panel's next session starts: nothing to do now but tell the settings panels
+  const loopChanged = next.agentPanelReviewLoop !== settings.agentPanelReviewLoop;
+  if (!workspaceChanged && !scanChanged && !themeChanged && !editorChanged && !introChanged && !loopChanged) return;
 
   settings = next;
   if (themeChanged) applyTheme();
@@ -1751,7 +1755,9 @@ function applySettings(next: Settings): void {
 function updateSettings(patch: unknown): SettingsView {
   if (patch === null || typeof patch !== "object") return settingsView();
   const changes = patch as Record<string, unknown>;
-  const editable = ["skipDirs", "maxDepth", "frameworks", "editor", "reviewIntroOn", "reviewIntro"].filter((key) => key in changes);
+  const editable = ["skipDirs", "maxDepth", "frameworks", "editor", "reviewIntroOn", "reviewIntro", "agentPanelReviewLoop"].filter(
+    (key) => key in changes,
+  );
   const next = normalizeSettings({ ...settings, ...Object.fromEntries(editable.map((key) => [key, changes[key]])) });
   saveSettings(next);
   applySettings(next);
@@ -2243,6 +2249,36 @@ function setAgentPanelPosition(position: PanelPosition): void {
   Menu.setApplicationMenu(buildMenu());
 }
 
+/**
+ * Start Review Loop restarts Claude Code on the same conversation. Asked
+ * each time there's something to lose: Folio can't tell from the terminal
+ * whether Claude is working, so no Don't Ask Again.
+ */
+async function confirmLoopRestart(win: BrowserWindow, reason: RestartReason): Promise<boolean> {
+  const lost = "A restart also ends what lives in the session: approvals you gave for it, its permission mode, and commands Claude started.";
+  const text = {
+    draft: {
+      message: "You have a message in the agent panel you haven't sent",
+      detail: `Restarting Claude Code into the review loop discards it. The conversation stays.\n\n${lost}`,
+      button: "Restart Anyway",
+    },
+    conversation: {
+      message: "Restart Claude Code into the review loop?",
+      detail: `It goes on with this conversation and waits for the notes you send from Folio. If Claude is working, the restart stops it.\n\n${lost}`,
+      button: "Restart",
+    },
+  }[reason];
+  const { response } = await dialog.showMessageBox(win, {
+    type: reason === "draft" ? "warning" : "question",
+    message: text.message,
+    detail: text.detail,
+    buttons: [text.button, "Cancel"],
+    defaultId: reason === "draft" ? 1 : 0,
+    cancelId: 1,
+  });
+  return response === 0;
+}
+
 function createAgentPanel(win: BrowserWindow): AgentPanel {
   win.webContents.on("dom-ready", () => reserveAgentPanel(win, agentPanelLayout, true));
   return new AgentPanel(win, {
@@ -2272,6 +2308,8 @@ function createAgentPanel(win: BrowserWindow): AgentPanel {
     backgroundColor: windowBackgroundColor,
     loops: () => agents.current(),
     endLoop: (pid) => void agents.endLoop(pid),
+    confirmLoopRestart: (reason) => confirmLoopRestart(win, reason),
+    startInLoop: () => settings.agentPanelReviewLoop,
     chooseFolder: (choices, at) => popupChoice(win, choices.map((c, i) => ({ label: c.label, choice: i, checked: c.current })), at),
     ask: async (message, detail, button) => {
       const { response } = await dialog.showMessageBox(win, {

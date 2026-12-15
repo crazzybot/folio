@@ -11,7 +11,10 @@
  * way to the session.
  *
  * The session is the user's own: Folio starts it only when the panel is
- * opened, and never types into it on its own. Hiding the panel keeps it
+ * opened, and never types into it. Start Review Loop starts it again on the
+ * same conversation with the review loop as its first prompt, Claude Code's
+ * own command line, on the user's click; with the user's setting, each new
+ * session starts that way (start-review-loop.md). Hiding the panel keeps it
  * running; Restart, closing the window or quitting ends it. While its review
  * loop works on notes sent from Folio, each of those asks first
  * (confirmEnd): the work the agent started would be lost.
@@ -46,8 +49,8 @@ import type { IPty } from "node-pty";
 import { randomUUID } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { agentEnv, agentLaunch, isClaudeCommand, missingAgent, REVIEW_LOOP_COMMAND } from "./agentLaunch";
-import { MARKETPLACE_COMMAND, PLUGIN_INSTALL_COMMAND, readClaudeFiles, WAIT_PERMISSION_RULE } from "./agentSetup";
+import { agentEnv, agentLaunch, isClaudeCommand, missingAgent, REVIEW_LOOP_COMMAND, sessionCommand } from "./agentLaunch";
+import { hasConversation, MARKETPLACE_COMMAND, PLUGIN_INSTALL_COMMAND, pluginInstalledNow, readClaudeFiles, WAIT_PERMISSION_RULE } from "./agentSetup";
 import type { ClaudeFiles } from "./agentSetup";
 import { isDescendant, readProcessTable } from "./processTree";
 
@@ -63,11 +66,11 @@ const MIN_WIDTH = 360;
 const MIN_DOCUMENTS_WIDTH = 520;
 // Output kept for the page to replay when it reloads
 const REPLAY_LIMIT = 512 * 1024;
-// After the review loop's command is copied, look for the loop this often
-// until it shows, for as long as pasting it might take: a Presence change
-// can be missed (the process table read while it changes)
+// After a session starts into the loop, look for the loop this often until it
+// shows, for as long as Claude Code might take to start: a Presence change can be
+// missed (the process table read while it changes)
 const LOOP_POLL_MS = 2000;
-const LOOP_POLL_FOR_MS = 120_000;
+const LOOP_POLL_FOR_MS = 60_000;
 // While setup isn't done and the panel shows: read Claude Code's files this
 // often, so a step is ticked soon after the user does it in the session
 const SETUP_POLL_MS = 3000;
@@ -141,6 +144,13 @@ export interface AgentSetup extends ClaudeFiles {
 export function setupDone(setup: AgentSetup): boolean {
   return setup.claude && setup.plugin && !setup.restart;
 }
+
+/**
+ * Why Start Review Loop asks before restarting a running session: a message
+ * half typed, or a conversation (Claude may be working in it: Folio can't
+ * tell from the terminal, so it always asks).
+ */
+export type RestartReason = "draft" | "conversation";
 
 /** What would end the session, for the question asked before it does (confirmEnd). */
 export type SessionEnd = "restart" | "move" | "widen" | "workspace" | "close" | "quit" | "update";
@@ -217,6 +227,10 @@ export interface AgentPanelOptions {
   loops: () => readonly RunningLoop[];
   /** End the review loop of session `pid`, as End Review Loop does. */
   endLoop: (pid: number) => void;
+  /** Ask before Start Review Loop restarts a running session; true to go ahead. */
+  confirmLoopRestart: (reason: RestartReason) => Promise<boolean>;
+  /** Whether new Claude Code sessions start in the review loop (the user's setting). */
+  startInLoop?: () => boolean;
   /** Ask the user a warning's question: true when they press `button`, false for Cancel. */
   ask: (message: string, detail: string, button: string) => Promise<boolean>;
   /**
@@ -226,6 +240,10 @@ export interface AgentPanelOptions {
   chooseFolder: (choices: readonly FolderChoice[], at: { x: number; y: number }) => Promise<number | null>;
   /** Reads Claude Code's files for the setup strip; readClaudeFiles unless a test replaces it. */
   claudeFiles?: (folder: string) => Promise<ClaudeFiles>;
+  /** Whether Claude Code saved a conversation; hasConversation unless a test replaces it. */
+  hasConversation?: (id: string) => Promise<boolean>;
+  /** Whether the plugin is installed for a folder now; pluginInstalledNow unless a test replaces it. */
+  pluginNow?: (folder: string) => boolean;
 }
 
 export class AgentPanel {
@@ -234,6 +252,10 @@ export class AgentPanel {
   /** The running session's FOLIO_AGENT_SESSION, which its review loop's Presence file names. */
   private session: string | null = null;
   private sessionFolder: string | null = null;
+  /** The conversation's id (Claude Code's --session-id): kept by Start Review Loop, new with Restart. */
+  private conversation = randomUUID();
+  /** Keys typed since the last Enter: a message not sent yet. */
+  private draft = false;
   /** The folder asked for, or null for the workspace. */
   private requestedFolder: string | null = null;
   /** The page's status bar below the panel, in the window's units. */
@@ -263,7 +285,7 @@ export class AgentPanel {
   private pluginAtStart: boolean | null = null;
   private setup: AgentSetup | null = null;
   private setupTimer: NodeJS.Timeout | null = null;
-  /** confirmEnd's question is showing. */
+  /** A question before the session ends is showing (confirmEnd, Start Review Loop). */
   private asking = false;
 
   constructor(
@@ -477,7 +499,16 @@ export class AgentPanel {
 
   /** The user's keys: the only thing that goes into the session. */
   input(data: string): void {
-    this.pty?.write(data);
+    if (this.pty === null) return;
+    this.pty.write(data);
+    // Whether a message is half typed, for Start Review Loop's question.
+    // Enter sends it; Ctrl+C and Ctrl+U clear the input
+    if (data.includes("\r") || data === "\x03" || data === "\x15") {
+      this.draft = false;
+    } else if (data.startsWith("\x1b[200~") || (!data.startsWith("\x1b") && /[^\x00-\x1f\x7f]/.test(data))) {
+      // Typed text, or a paste; not arrows, Esc or other keys' sequences
+      this.draft = true;
+    }
   }
 
   resize(cols: number, rows: number): void {
@@ -485,8 +516,10 @@ export class AgentPanel {
     this.pty?.resize(cols, rows);
   }
 
+  /** A new session, in a new conversation. */
   restart(): void {
     this.end();
+    this.conversation = randomUUID();
     this.start();
   }
 
@@ -501,18 +534,44 @@ export class AgentPanel {
   }
 
   /**
-   * Copy the review loop's command for the user to paste into the session.
-   * Folio never types into it, nor starts it with a prompt of its own: the
-   * user sends the command, so no prompt reaches Claude without them. Then
-   * watch for the loop, so the header shows it once it's waiting.
+   * Start Review Loop: Claude Code again on this conversation, with the
+   * review loop as its first prompt, or a new conversation in the loop when
+   * nothing was sent in this one yet. A running session is ended first,
+   * which stops a turn in progress and drops what lives in the process
+   * (session approvals, the permission mode, shells Claude started): the
+   * user is asked before that, unless nothing was sent or typed. Then watch for the loop, so the header shows
+   * it once it's waiting.
    */
-  copyReviewLoopCommand(): void {
-    if (!isClaudeCommand(this.options.command)) return;
-    clipboard.writeText(REVIEW_LOOP_COMMAND);
+  async startReviewLoop(): Promise<void> {
+    if (!isClaudeCommand(this.options.command) || this.loop !== "off" || this.asking) return;
     const pty = this.pty;
+    const conversation = this.conversation;
+    const saved = await (this.options.hasConversation ?? ((id: string) => hasConversation(id)))(conversation);
+    // A session where nothing was sent or typed loses nothing: no question
+    const reason: RestartReason | null = this.draft ? "draft" : saved ? "conversation" : null;
+    if (pty !== null && reason !== null) {
+      this.asking = true;
+      try {
+        if (!(await this.options.confirmLoopRestart(reason))) return;
+      } finally {
+        this.asking = false;
+      }
+    }
+    // Restarted or moved meanwhile: that session stays
+    if (conversation !== this.conversation || (this.pty !== pty && this.pty !== null)) return;
+    this.end();
+    // The page clears its terminal, as for Restart: a resumed conversation is printed again
+    this.send("agent:clear", null);
+    this.start(saved ? "resume-loop" : "loop");
+    this.view?.webContents.focus();
+  }
+
+  /** A session started into the loop: watch for it, so the header shows it once it's waiting. */
+  private watchForLoop(): void {
+    const started = this.pty;
     const until = Date.now() + LOOP_POLL_FOR_MS;
     const poll = async () => {
-      if (this.pty !== pty || pty === null || this.loop !== "off" || Date.now() > until) return;
+      if (this.pty !== started || started === null || this.loop !== "off" || Date.now() > until) return;
       await this.updateLoop(this.options.loops());
       setTimeout(() => void poll(), LOOP_POLL_MS);
     };
@@ -615,6 +674,7 @@ export class AgentPanel {
     this.pty = null;
     this.session = null;
     this.replay = "";
+    this.draft = false;
     this.loopPid = null;
     this.pluginAtStart = null;
     this.setLoop("off");
@@ -644,9 +704,14 @@ export class AgentPanel {
     return workspace !== null && requested !== null && (requested === workspace || requested.startsWith(workspace + path.sep));
   }
 
-  private start(): void {
+  private start(mode: "new" | "loop" | "resume-loop" = "new"): void {
     const folder = this.folder();
-    const launch = agentLaunch(this.options.command, process.platform, process.env);
+    // The user's setting: a new conversation starts in the loop, once the plugin has the command
+    if (mode === "new" && isClaudeCommand(this.options.command) && this.options.startInLoop?.() === true) {
+      if ((this.options.pluginNow ?? ((f: string) => pluginInstalledNow(f)))(folder)) mode = "loop";
+    }
+    const command = sessionCommand(this.options.command, this.conversation, mode);
+    const launch = agentLaunch(command, process.platform, process.env);
     const session = randomUUID();
     const pty = spawn(launch.file, launch.args, {
       name: "xterm-256color",
@@ -678,6 +743,7 @@ export class AgentPanel {
     });
     this.sendInfo();
     void this.checkSetup();
+    if (mode !== "new") this.watchForLoop();
   }
 
   private sendInfo(): void {
@@ -687,7 +753,7 @@ export class AgentPanel {
       folder: path.basename(this.sessionFolder ?? this.folder()),
       // In a folder of the workspace: the folder is a menu to move it (folderMenu)
       narrowed: this.folderChoices().length > 0,
-      // The command the header offers to copy; none for other agents
+      // The command Start Review Loop sends as the first prompt; none for other agents
       reviewLoop: claude ? REVIEW_LOOP_COMMAND : null,
     });
   }
@@ -786,7 +852,7 @@ export function registerAgentIpc(find: (sender: WebContents) => AgentPanel | nul
     if (isSize(cols) && isSize(rows)) panel.resize(cols, rows);
   });
   on("agent:restart", (panel) => void panel.requestRestart());
-  on("agent:copy-review-loop", (panel) => panel.copyReviewLoopCommand());
+  on("agent:start-review-loop", (panel) => void panel.startReviewLoop());
   on("agent:end-loop", (panel) => panel.endLoop());
   on("agent:copy-setup", (panel, what) => {
     if (isSetupCopy(what)) panel.copySetup(what);

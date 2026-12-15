@@ -5,7 +5,7 @@
  * Code's files to tick each step, and never writes them.
  */
 
-import { promises as fs } from "node:fs";
+import { promises as fs, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -74,6 +74,39 @@ export async function readClaudeFiles(folder: string | null, configDir: string =
     readJson(path.join(configDir, "settings.json")),
   ]);
   return { plugin: pluginInstalled(plugins, folder), waitAllowed: waitAllowed(settings) };
+}
+
+/**
+ * Whether the plugin is installed for `folder` now, read before a session
+ * starts: its first prompt can be the plugin's command only if it is.
+ */
+export function pluginInstalledNow(folder: string, configDir: string = claudeConfigDir()): boolean {
+  try {
+    return pluginInstalled(JSON.parse(readFileSync(path.join(configDir, "plugins", "installed_plugins.json"), "utf8")), folder);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether Claude Code saved conversation `id`, so `--resume` finds it: its
+ * transcript, `projects/<folder>/<id>.jsonl`. It's written once something
+ * was sent; until then the loop starts the conversation instead. Each
+ * project folder is looked in, rather than guessing how Claude Code names
+ * them.
+ */
+export async function hasConversation(id: string, configDir: string = claudeConfigDir()): Promise<boolean> {
+  const projects = path.join(configDir, "projects");
+  const folders = await fs.readdir(projects).catch(() => [] as string[]);
+  const found = await Promise.all(
+    folders.map((folder) =>
+      fs.stat(path.join(projects, folder, `${id}.jsonl`)).then(
+        (stat) => stat.isFile(),
+        () => false,
+      ),
+    ),
+  );
+  return found.includes(true);
 }
 
 async function readJson(file: string): Promise<unknown> {
