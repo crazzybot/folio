@@ -25,7 +25,9 @@ const MARKUP = /[\s*_`~#<>|[\]\\-]/;
 
 // A list item's marker at the start of a line: rendered as a bullet, a number
 // or a checkbox, never as text. With any indent and blockquote `>` before it.
-const LIST_MARKER = /[ \t>]*(?:\d{1,9}[.)]|[-*+])[ \t]+(?:\[[ xX]\](?=[ \t]))?/y;
+// A heading's `#`s may come first: a heading's own number, `### 1. Ideas`,
+// starts the rendered line, where it reads as a list marker and is left out.
+const LIST_MARKER = /[ \t>]*(?:#{1,6}[ \t]+)?(?:\d{1,9}[.)]|[-*+])[ \t]+(?:\[[ xX]\](?=[ \t]))?/y;
 
 /** Where a passage is in the source: 1-based lines, and the headings above it, outermost first. */
 export interface SourceLocation {
