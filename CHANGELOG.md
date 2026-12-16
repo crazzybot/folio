@@ -26,6 +26,9 @@ turns them into the next release's section.
 
 - An agent's note on a numbered heading, such as `### 1. Ideas`, is placed on
   that heading, not kept aside as not found in the text.
+- Closing a highlight's popover no longer opens it again while the text is
+  still selected. A selection that goes past a highlight stays selected, so
+  you can copy it.
 
 ## [0.21.0] — 2026-12-14
 

@@ -1027,15 +1027,26 @@ export default function MarksLayer({
 
   useEffect(() => {
     if (!ready) return;
+    // A click that starts in the popover or the toolbar (Close, a colour) isn't
+    // the end of a selection: with a selection over a highlight still there,
+    // it would open that highlight's popover again as soon as it closed
+    let inOwnUi = false;
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target;
+      inOwnUi = target instanceof Node && (popoverRef.current?.contains(target) === true || toolbarRef.current?.contains(target) === true);
+    };
     // Once a drag or Shift+arrows selection is finished, not while it changes
     const showForSelection = () => {
       setTimeout(() => {
         const container = containerRef.current;
         const selected = selectedAnchor();
-        // Highlights don't overlap: text already highlighted shows that
-        // highlight instead (to remove it first, for another)
+        // A selection inside a highlight shows that highlight. One that goes
+        // past it stays selected, to copy it: opening the popover would take
+        // the selection away. Its toolbar still won't add an overlapping
+        // highlight (highlightSelection opens the existing one instead)
         const existing = selected === null ? undefined : highlightAt(selected.start, selected.end);
-        if (selected !== null && existing !== undefined) {
+        const span = existing === undefined ? undefined : spans.current.get(existing);
+        if (selected !== null && existing !== undefined && span !== undefined && span.start <= selected.start && selected.end <= span.end) {
           setToolbar(null);
           openPopover(threadOn(existing), selected.range.getBoundingClientRect());
           return;
@@ -1053,11 +1064,17 @@ export default function MarksLayer({
     const onSelectionChange = () => {
       if (window.getSelection()?.isCollapsed !== false) setToolbar(null);
     };
-    document.addEventListener("mouseup", showForSelection);
+    const onMouseUp = () => {
+      if (inOwnUi) inOwnUi = false;
+      else showForSelection();
+    };
+    document.addEventListener("mousedown", onMouseDown, true);
+    document.addEventListener("mouseup", onMouseUp);
     document.addEventListener("keyup", onKeyUp);
     document.addEventListener("selectionchange", onSelectionChange);
     return () => {
-      document.removeEventListener("mouseup", showForSelection);
+      document.removeEventListener("mousedown", onMouseDown, true);
+      document.removeEventListener("mouseup", onMouseUp);
       document.removeEventListener("keyup", onKeyUp);
       document.removeEventListener("selectionchange", onSelectionChange);
     };
