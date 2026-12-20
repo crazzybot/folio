@@ -111,7 +111,7 @@ import {
 } from "../../packages/core/src/storedData";
 import { CONTENT_SECURITY_POLICY, MIME_TYPES } from "../../packages/core/src/csp";
 import { writeDesktopApp } from "../../packages/core/src/desktopApp";
-import { watchMarks } from "../../packages/core/src/watcher";
+import { watchRecords } from "../../packages/core/src/watcher";
 import { Workspace } from "../../packages/core/src/workspace";
 import type { SentRound } from "../../packages/core/src/workspace";
 import { DEFAULT_SIZE, loadWindowState, trackWindowState } from "./windowState";
@@ -2322,7 +2322,9 @@ void app.whenReady().then(() => {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send("custom-css:changed", css);
   });
   restartWatcher();
-  watchMarks(marks.folder, (id) => marks.changedOutside(id), notifyMarksChanged);
+  // Marks and reads written by another process (an MCP server, the Folio server's tabs)
+  watchRecords(marks.folder, (id) => marks.changedOutside(id), notifyMarksChanged);
+  watchRecords(reads.folder, (id) => reads.changedOutside(id), notifyReadsChanged);
   void checkReplies().catch(() => {});
   // First what a removal cut short left: its records point at snapshots too
   void finishRemovals(stores.dataDir, moveToTrash)

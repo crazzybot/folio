@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { MarksStore } from "../src/marks";
-import { watchMarks, watchWorkspace } from "../src/watcher";
+import { ReadsStore } from "../src/reads";
+import { watchRecords, watchWorkspace } from "../src/watcher";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -44,7 +46,7 @@ describe("watchWorkspace", () => {
   });
 });
 
-describe("watchMarks", () => {
+describe("watchRecords", () => {
   let dir = "";
   let stop = () => {};
   afterEach(() => {
@@ -59,7 +61,7 @@ describe("watchMarks", () => {
     const app = new MarksStore(path.join(dir, "data"));
     const agent = new MarksStore(path.join(dir, "data"));
     let calls = 0;
-    stop = watchMarks(app.folder, (id) => app.changedOutside(id), () => calls++);
+    stop = watchRecords(app.folder, (id) => app.changedOutside(id), () => calls++);
     await sleep(500);
     const body = { color: "yellow", quote: { exact: "No headings" }, position: { start: 0, end: 11 } };
 
@@ -76,6 +78,32 @@ describe("watchMarks", () => {
 
     // Removed by another process
     for (const h of (await agent.records())[0]?.[1].highlights ?? []) await agent.deleteHighlight(doc, h.id);
+    await sleep(400);
+    expect(calls).toBe(2);
+  });
+
+  it("reports reads marked by another process, not the app's own", async () => {
+    dir = mkdtempSync(path.join(os.tmpdir(), "folio-watch-reads-"));
+    const doc = path.join(dir, "doc.md");
+    writeFileSync(doc, "Read me.");
+    const sha1 = createHash("sha1").update("Read me.").digest("hex");
+    const app = new ReadsStore(path.join(dir, "data"));
+    const server = new ReadsStore(path.join(dir, "data"));
+    await app.mark(doc, sha1);
+    let calls = 0;
+    stop = watchRecords(app.folder, (id) => app.changedOutside(id), () => calls++);
+    await sleep(500);
+
+    await app.unmark(doc);
+    await app.mark(doc, sha1);
+    await sleep(400);
+    expect(calls).toBe(0);
+
+    // Marked unread in a browser tab, then read again there
+    await server.unmark(doc);
+    await sleep(400);
+    expect(calls).toBe(1);
+    await server.mark(doc, sha1);
     await sleep(400);
     expect(calls).toBe(2);
   });
