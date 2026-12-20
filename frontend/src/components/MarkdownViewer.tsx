@@ -9,6 +9,7 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Options as RehypeHighlightOptions } from "rehype-highlight";
 import type { Components, ExtraProps, Options as MarkdownOptions } from "react-markdown";
+import TaskCheckbox from "./TaskCheckbox";
 import type { Recipients } from "../agents";
 import { workspaceFileUrl } from "../api";
 import { fullWindowCaption } from "../fullWindowCaption";
@@ -377,6 +378,7 @@ const markdownComponents: Components = {
   pre: MarkdownPre,
   img: MarkdownImage,
   code: MarkdownCode,
+  input: TaskCheckbox,
 };
 
 // ---------------------------------------------------------------------------
