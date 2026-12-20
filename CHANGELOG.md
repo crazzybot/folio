@@ -26,6 +26,8 @@ turns them into the next release's section.
 
 ### Fixed
 
+- Open tasks could show as done after a document changed while it was open,
+  when a list of done tasks above them got shorter.
 - A change to your notes made by an agent, or by another Folio window,
   could sometimes not show until the next one.
 
