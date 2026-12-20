@@ -59,18 +59,18 @@ export function watchWorkspace(workspace: string, skipDirs: ReadonlySet<string>,
 }
 
 /**
- * Watch the marks folder (created if missing), calling `onChange`
- * (debounced) when a record was changed by another process.
- * `changedOutside` tells the app's own writes apart: the app reports those
- * itself. Returns a function that stops watching.
+ * Watch a folder of records by document (marks/, reads/; created if
+ * missing), calling `onChange` (debounced) when a record was changed by
+ * another process. `changedOutside` tells this process's own writes apart:
+ * it reports those itself. Returns a function that stops watching.
  */
-export function watchMarks(
+export function watchRecords(
   folder: string,
   changedOutside: (id: string) => Promise<boolean>,
   onChange: () => void,
 ): () => void {
-  let marksWatcher: fs.FSWatcher;
-  let marksTimer: NodeJS.Timeout | undefined;
+  let recordsWatcher: fs.FSWatcher;
+  let recordsTimer: NodeJS.Timeout | undefined;
   // Records with events since the last check; null: an event without a file name
   let pending = new Set<string | null>();
 
@@ -87,23 +87,23 @@ export function watchMarks(
 
   try {
     fs.mkdirSync(folder, { recursive: true });
-    marksWatcher = fs.watch(folder, (_event, filename) => {
+    recordsWatcher = fs.watch(folder, (_event, filename) => {
       // A record's file is its id and .json. A write goes through a temp file
       // (<id>.<hex>.tmp) and a rename, and macOS sometimes reports only the
       // temp name: it stands for its record, which check() reads
       const id = filename === null ? null : (/^(.+)\.(?:json|[0-9a-f]{8}\.tmp)$/.exec(filename)?.[1] ?? "");
       if (id !== null && !isRecordId(id)) return;
       pending.add(id);
-      clearTimeout(marksTimer);
-      marksTimer = setTimeout(() => void check(), DEBOUNCE_MS);
+      clearTimeout(recordsTimer);
+      recordsTimer = setTimeout(() => void check(), DEBOUNCE_MS);
     });
   } catch {
-    // An unwritable data folder: marks from other processes show on the next refresh
+    // An unwritable data folder: other processes' changes show on the next refresh
     return () => {};
   }
-  marksWatcher.on("error", () => marksWatcher.close());
+  recordsWatcher.on("error", () => recordsWatcher.close());
   return () => {
-    clearTimeout(marksTimer);
-    marksWatcher.close();
+    clearTimeout(recordsTimer);
+    recordsWatcher.close();
   };
 }

@@ -30,6 +30,8 @@ turns them into the next release's section.
   when a list of done tasks above them got shorter.
 - A change to your notes made by an agent, or by another Folio window,
   could sometimes not show until the next one.
+- A document marked read or unread in a browser tab shows so in the app at
+  once, and the other way round, rather than after a reload.
 
 ## [0.22.0] — 2026-12-15
 

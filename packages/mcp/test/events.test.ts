@@ -1,9 +1,13 @@
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { MarksStore } from "../../core/src/marks";
+import { writePresence } from "../../core/src/agents";
+import { MarksStore, realPath } from "../../core/src/marks";
+import { ReadsStore } from "../../core/src/reads";
+import { answerRequest, writeRequest } from "../../core/src/requests";
 import { stableId } from "../../core/src/scanner";
 import { callSocket } from "../src/serve/client";
 import { Daemon } from "../src/serve/daemon";
@@ -110,6 +114,41 @@ describe("events", () => {
     // As the desktop app or an MCP server writes it: its own store on the same folder
     await new MarksStore(dataDir).addHighlight(path.join(root, "docs", "plain.md"), highlight);
     expect(await until(tab.events, "marks:changed")).toBe(true);
+    tab.close();
+  });
+
+  // What an older MCP server or the desktop app writes beside the server (2.4)
+  it("tells reads another process marked", async () => {
+    const tab = await stream();
+    await sleep(300);
+    const file = path.join(root, "docs", "plain.md");
+    const sha1 = createHash("sha1").update(readFileSync(file)).digest("hex");
+    await new ReadsStore(dataDir).mark(file, sha1);
+    expect(await until(tab.events, "reads:changed")).toBe(true);
+    tab.close();
+  });
+
+  it("tells an agent that started its loop in another process", async () => {
+    const tab = await stream();
+    await sleep(300);
+    // This test's process stands in for the agent's MCP server: it's alive
+    await writePresence(dataDir, { pid: process.pid, root, client: "Claude Code", state: "waiting", since: new Date().toISOString(), until: new Date(Date.now() + 60_000).toISOString() });
+    expect(await until(tab.events, "agents:changed")).toBe(true);
+    tab.close();
+  });
+
+  it("tells a message another process sent, and its answer", async () => {
+    const tab = await stream();
+    await sleep(300);
+    const id = randomUUID();
+    // Sent from the desktop app
+    await writeRequest(dataDir, { id, at: new Date().toISOString(), kind: "message", text: "Hi", workspace: realPath(root), to: [{ pid: process.pid, client: "Claude Code" }] });
+    expect(await until(tab.events, "requests:changed")).toBe(true);
+    tab.events.length = 0;
+    // Answered by an MCP server
+    const answer = { id: randomUUID(), author: { kind: "agent" as const, name: "Claude Code" }, text: "Hello", at: new Date().toISOString() };
+    expect(await answerRequest(dataDir, id, answer, true)).toBe(true);
+    expect(await until(tab.events, "requests:changed")).toBe(true);
     tab.close();
   });
 

@@ -35,7 +35,7 @@ import {
   skipDirsSetting,
   writeSharedSettings,
 } from "../../../core/src/settings";
-import { watchMarks } from "../../../core/src/watcher";
+import { watchRecords } from "../../../core/src/watcher";
 import { Workspace } from "../../../core/src/workspace";
 import { API_VERSION, VERSION } from "../version";
 import { callSocket, findServer } from "./client";
@@ -180,7 +180,9 @@ export class Daemon {
    * user in an editor).
    */
   private watchShared(): void {
-    this.stopWatching.push(watchMarks(this.marks.folder, (id) => this.marks.changedOutside(id), () => this.events.sendAll("marks:changed")));
+    // Marks and reads written by another process: the desktop app, an MCP server
+    this.stopWatching.push(watchRecords(this.marks.folder, (id) => this.marks.changedOutside(id), () => this.events.sendAll("marks:changed")));
+    this.stopWatching.push(watchRecords(this.reads.folder, (id) => this.reads.changedOutside(id), () => this.events.sendAll("reads:changed")));
     const settings = sharedSettingsPath(this.options.dataDir);
     let watcher: FSWatcher | null = null;
     try {

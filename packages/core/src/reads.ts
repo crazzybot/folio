@@ -160,6 +160,9 @@ export class ReadsStore {
   readonly snapshots: SnapshotStore;
   // Changes are read–modify–write of one file: run them one at a time
   private queue: Promise<unknown> = Promise.resolve();
+  // What this store last wrote to each record (null: removed), so the watcher
+  // tells its own writes from another process's (changedOutside), as marks do
+  private readonly written = new Map<string, string | null>();
 
   constructor(dataDir: string) {
     this.folder = path.join(dataDir, "reads");
@@ -202,14 +205,40 @@ export class ReadsStore {
 
   /** Save atomically: a temp file, then rename. */
   private async write(id: string, record: ReadRecord): Promise<void> {
-    await this.writeJson(this.file(id), record);
+    this.written.set(id, await this.writeJson(this.file(id), record));
   }
 
-  private async writeJson(file: string, value: unknown): Promise<void> {
+  /** Remove record `id`, remembered as this store's own change. */
+  private async remove(id: string): Promise<void> {
+    await fs.rm(this.file(id), { force: true });
+    this.written.set(id, null);
+  }
+
+  /** Write `value` as JSON, atomically; resolves to the text written. */
+  private async writeJson(file: string, value: unknown): Promise<string> {
     await fs.mkdir(this.folder, { recursive: true });
+    const text = JSON.stringify(value, null, 2) + "\n";
     const tmp = `${file.slice(0, -".json".length)}.${randomBytes(4).toString("hex")}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(value, null, 2) + "\n", "utf8");
+    await fs.writeFile(tmp, text, "utf8");
     await fs.rename(tmp, file);
+    return text;
+  }
+
+  /**
+   * Whether record `id` differs from what this store last wrote: another
+   * process (the desktop app, the Folio server) changed it. For the
+   * watcher (watcher.ts watchRecords), which skips this store's own writes.
+   */
+  async changedOutside(id: string): Promise<boolean> {
+    let text: string | null;
+    try {
+      text = await fs.readFile(this.file(id), "utf8");
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") return true;
+      text = null;
+    }
+    // undefined (never changed here) differs from any text or null
+    return this.written.get(id) !== text;
   }
 
   /**
@@ -348,7 +377,7 @@ export class ReadsStore {
       const versions = [...since, ...versionsOf(source)].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
       const record = recordOf(realPath(file), versions);
       if (record !== null) await this.write(target, record);
-      await fs.rm(this.file(id), { force: true });
+      await this.remove(id);
     });
   }
 
@@ -376,7 +405,7 @@ export class ReadsStore {
       const id = recordId(file);
       const old = await this.read(id);
       const record = old === null ? null : recordOf(old.path, versionsOf(old).slice(1));
-      if (record === null) await fs.rm(this.file(id), { force: true });
+      if (record === null) await this.remove(id);
       else await this.write(id, record);
     });
   }
