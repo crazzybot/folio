@@ -38,13 +38,18 @@ export class ServerTooOld extends Error {
   }
 }
 
-/** A JSON request to the server's socket; rejects on an error status or no answer. */
+/**
+ * A JSON request to the server's socket; rejects when it doesn't answer
+ * within `timeoutMs` of silence, or `signal` aborts. A long-poll gives a
+ * timeout past its wait.
+ */
 export function callSocket<T>(
   socket: string,
   method: string,
   route: string,
   body?: unknown,
   timeoutMs = HEALTH_TIMEOUT_MS,
+  signal?: AbortSignal,
 ): Promise<{ status: number; body: T }> {
   return new Promise((resolve, reject) => {
     const payload = body === undefined ? undefined : JSON.stringify(body);
@@ -60,6 +65,7 @@ export function callSocket<T>(
           ...(payload === undefined ? {} : { "content-type": "application/json", "content-length": Buffer.byteLength(payload) }),
         },
         timeout: timeoutMs,
+        ...(signal === undefined ? {} : { signal }),
       },
       (response) => {
         const chunks: Buffer[] = [];

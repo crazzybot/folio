@@ -49,7 +49,55 @@ id is the first 16 hex digits of the path's SHA-256. Each one has a
 backend of its own, the core's `Workspace` class
 (`packages/core/src/workspace.ts`): the scan, its watcher, marks, reads,
 requests, agents and git, the same class the desktop app uses for its
-window. A workspace with no tab on it is closed after two minutes.
+window. A workspace with no tab and no agent's session on it is closed
+after two minutes.
+
+## Sessions
+
+A coding agent's MCP process is a **session** on the server
+(`packages/mcp/src/serve/sessions.ts`). On its first tool call it finds
+the server, starting it if none runs, and attaches over the socket
+(`POST /sessions`) with its process id, its project root, and where it
+runs (the agent panel's session, the entrypoint, the terminal). It holds
+that request open while it runs: the server counts it as a client, opens
+the root's workspace, and runs the session's `Folio`
+(`packages/mcp/src/folio.ts`), the class that did the work in the MCP
+process before. When the request closes, the process has gone: its
+presence file and the messages nobody took are removed, as the process
+did on exit.
+
+The tools call the session's routes, on the socket only:
+
+| Route under `/api/sessions/<pid>/` | Tool |
+|---|---|
+| `GET documents` | `folio_list_documents` |
+| `POST review-notes` | `folio_get_review_notes` |
+| `GET wait` | `folio_wait_for_review`: a long-poll |
+| `GET wait-send` | `folio-wait`, the background wait: a long-poll |
+| `POST replies` | `folio_reply` |
+| `POST notes` | `folio_add_notes` |
+
+The tools keep their names and arguments; the server checks the bodies
+with the tools' own schemas (`src/schemas.ts`). Folio's refusals (a note
+that isn't there) answer 422, and the agent is told them as before.
+
+- **The presence file stays.** The session's `Folio` still writes
+  `~/.folio/agents/<pid>.json`, which the desktop app reads.
+- **Without the server, the files.** When the server doesn't start, or
+  is from before sessions (it answers the attach with 404), the MCP
+  process works over the files in `~/.folio` as it did before
+  (`AgentFolio`, `src/remote.ts`), and says so once on stderr. MCP
+  processes from before sessions work over the files too; the server
+  watches what they write (`watchRecords`).
+- **A server that goes.** The held request closes; the session attaches
+  again, starting the newest server. A wait in progress returns empty,
+  and the agent waits again.
+- **`folio-wait`** keeps its command line. It long-polls the session's
+  `wait-send`, in turns of up to 30 minutes, each renewing the session's
+  presence; when the server has no such session, or goes, it waits over
+  the files.
+- **The waits still watch the files** for a send: the desktop app writes
+  marks itself until it becomes a shell over the server.
 
 ## The API
 
@@ -151,6 +199,8 @@ The plugin's command calls the `folio_open` tool
   stale files, idle exit, the security checks and versions; it runs on
   macOS and Windows in CI.
 - `api.test.ts`, `events.test.ts`, `ui.test.ts`, `workspaces.test.ts`,
-  `open.test.ts` in the same folder.
+  `open.test.ts` in the same folder; `sessions.test.ts`: attaching, two
+  sessions on a workspace, a process that dies, the tools and the waits
+  through the server, and the fall back to the files.
 - `frontend/e2e/`: Playwright against `serve --sample` (the sample opens,
   a note survives a reload, Messages sends a message, the settings page).
