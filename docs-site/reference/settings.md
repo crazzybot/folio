@@ -6,42 +6,51 @@ start of the status bar. It has the appearance, document style,
 reading width, font size, smart values (colour chips in code), the sidebar and whether the outline is pinned. In the desktop app it
 also has the workspace folder, skipped folders, scan depth, your editor,
 custom CSS, review notes, coding agents and [stored data](#stored-data).
+A browser tab has the folder, skipped folders, scan depth and review
+notes.
 
 ## settings.json
 
-The desktop app keeps its settings in `settings.json`. **Open settings.json**
-at the foot of the settings panel opens it. Folio applies a change as soon
-as you save the file.
+Folio keeps the settings its app and its MCP server share in
+`~/.folio/settings.json` (`%USERPROFILE%\.folio\settings.json` on
+Windows): skipped folders, scan depth, frameworks, review notes, the theme
+and the editor. **Open settings.json** at the foot of the settings panel
+opens it. Folio applies a change as soon as you save the file, in the app
+and in [browser tabs](../guide/review-loop#open-folio-from-the-agent).
 
-| Platform | Folder |
+The app keeps its own settings, the folder it opens and the agent panel's
+review loop, in its data folder. The first time, the shared settings are
+copied from there.
+
+| Platform | The app's folder |
 |---|---|
 | macOS | `~/Library/Application Support/Folio/` |
 | Windows | `%APPDATA%\Folio\` |
 | Linux | `~/.config/Folio/` |
 
+`~/.folio/settings.json`:
+
 ```json
 {
-  "workspace": "/Users/me/notes",
   "skipDirs": [".git", "node_modules", ".venv", "…"],
   "maxDepth": null,
   "theme": "system",
   "editor": null,
   "reviewIntroOn": true,
   "reviewIntro": "",
-  "frameworks": true,
-  "agentPanelReviewLoop": false
+  "frameworks": true
 }
 ```
 
 | Setting | What it does |
 |---|---|
-| `workspace` | The folder Folio opens. |
+| `workspace` | In the app's file: the folder Folio opens. |
 | `skipDirs` | Folder names skipped wherever they appear. |
 | `maxDepth` | How many folder levels below the workspace are scanned: `docs/guide.md` is depth 1. `null` scans every level. |
 | `theme` | `"system"`, `"light"` or `"dark"`. The **Aa** menu sets the same value. |
 | `editor` | The editor for **Open in Editor**. On macOS, an app name such as `"Visual Studio Code"` or `"Cursor"`; on Windows and Linux, a command on the `PATH`, such as `"code"`. VS Code, Cursor, Windsurf, VSCodium, Zed, Sublime Text, BBEdit and JetBrains IDEs open at the section or line; others open the file. On Windows, a command that is a script (`.cmd` or `.bat`) doesn't work, except for VS Code and its forks: give the path of the editor's `.exe`. |
 | `reviewIntroOn`, `reviewIntro` | **Settings → Review notes**: whether review notes start with instructions for the agent, and their wording. `""` uses the default; `{documents}` stands for the file name or "3 documents". Folio's MCP server reads them too. |
-| `agentPanelReviewLoop` | **Settings → Coding agents**: whether each new Claude Code session in the agent panel starts in the review loop, once Folio's plugin is installed. Off by default. |
+| `agentPanelReviewLoop` | In the app's file. **Settings → Coding agents**: whether each new Claude Code session in the agent panel starts in the review loop, once Folio's plugin is installed. Off by default. |
 | `frameworks` | **Settings → Workspace**: whether spec-kit features and OpenSpec changes show as units ([spec-kit and OpenSpec](../guide/spec-kit-and-openspec)). Folio's MCP server reads it too. |
 
 ### Skipped folders

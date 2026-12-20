@@ -17,7 +17,7 @@ import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { editorCommand } from "./editorCommand";
+import { editorCommand } from "../../packages/core/src/editorCommand";
 
 // Checked in order when no editor is set (macOS)
 const MAC_EDITORS = [

@@ -75,7 +75,7 @@ row gets no count of its own.
 
 ## 3. Live updates
 
-The watcher (`desktop/src/watcher.ts`) sends `workspace:changed` when a
+The watcher (`packages/core/src/watcher.ts`) sends `workspace:changed` when a
 Markdown file changes, and the page rescans. The new count comes with the
 scan, so the ring fills as the agent ticks a task, with no work of its own.
 The open document re-renders as it does today, its checkboxes included.

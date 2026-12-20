@@ -50,8 +50,8 @@ interface MessagesPanelProps {
   onClose: () => void;
   /** The agent's name, for its tab. */
   agent: string;
-  /** The agent's tab: its terminal in the panel. */
-  onShowAgent: () => void;
+  /** The agent's tab: its terminal in the panel. None in a browser tab, where Messages is a pane of its own. */
+  onShowAgent?: (() => void) | undefined;
   /** Where the panel is docked: its edge to drag, and the hide button's arrow. */
   position: "bottom" | "right";
   /** The edge dragged: the panel's new width on the right or height at the bottom, in CSS pixels. */
@@ -382,18 +382,32 @@ export default function MessagesPanel({
     >
       <div className={styles.sash} onPointerDown={startResize} aria-hidden="true" />
       <header className={styles.header}>
-        <div className={styles.tabs} role="tablist" aria-label="Agent Panel">
-          <button type="button" role="tab" aria-selected={false} className={styles.tab} onClick={onShowAgent} title={`${agent} in its terminal`}>
-            {agent}
-          </button>
-          <h2 className={styles.title}>
-            <span role="tab" aria-selected={true} className={`${styles.tab} ${styles.tabOn}`}>
-              Messages
-            </span>
-          </h2>
-        </div>
+        {onShowAgent === undefined ? (
+          <div className={styles.tabs}>
+            <h2 className={styles.title}>
+              <span className={`${styles.tab} ${styles.tabOn}`}>Messages</span>
+            </h2>
+          </div>
+        ) : (
+          <div className={styles.tabs} role="tablist" aria-label="Agent Panel">
+            <button type="button" role="tab" aria-selected={false} className={styles.tab} onClick={onShowAgent} title={`${agent} in its terminal`}>
+              {agent}
+            </button>
+            <h2 className={styles.title}>
+              <span role="tab" aria-selected={true} className={`${styles.tab} ${styles.tabOn}`}>
+                Messages
+              </span>
+            </h2>
+          </div>
+        )}
         {position === "bottom" && tools}
-        <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Hide Agent Panel" title="Hide Agent Panel (Escape)">
+        <button
+          type="button"
+          className={styles.closeBtn}
+          onClick={onClose}
+          aria-label={onShowAgent === undefined ? "Hide Messages" : "Hide Agent Panel"}
+          title={onShowAgent === undefined ? "Hide Messages" : "Hide Agent Panel (Escape)"}
+        >
           {/* Toward the window's edge it's docked at, as in the agent's header */}
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true">
             <path d={position === "right" ? "M5.5 3.5 9 7l-3.5 3.5" : "M3.5 5.5 7 9l3.5-3.5"} strokeLinecap="round" strokeLinejoin="round" />

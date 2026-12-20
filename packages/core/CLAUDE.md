@@ -1,7 +1,8 @@
 # packages/core/
 
-The scanner, marks and reads stores, git queries, source mapping and the
-review notes' format, shared by the desktop app, the frontend and the MCP
+The scanner, marks and reads stores, git queries, source mapping, the
+review notes' format, and the backend modules without Electron (watchers,
+search, the git, agents and requests trackers, stored data), shared by the desktop app, the frontend and the MCP
 server. Before designing a change, read
 [docs/agent/index.md](../../docs/agent/index.md).
 

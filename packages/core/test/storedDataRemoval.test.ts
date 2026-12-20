@@ -2,11 +2,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { MarksStore, recordId } from "../../packages/core/src/marks";
-import { ReadsStore } from "../../packages/core/src/reads";
-import { answerRequest, readRequests, writeRequest } from "../../packages/core/src/requests";
-import { planMove, scanStoredData } from "../../packages/core/src/storedData";
-import type { MovePlan, ScannedRow } from "../../packages/core/src/storedData";
+import { MarksStore, recordId } from "../src/marks";
+import { ReadsStore } from "../src/reads";
+import { answerRequest, readRequests, writeRequest } from "../src/requests";
+import { planMove, scanStoredData } from "../src/storedData";
+import type { MovePlan, ScannedRow } from "../src/storedData";
 import { confirmation, finishRemovals, forGoodConfirmation, moveConfirmation, moveStored, RemovalError, removeStored } from "../src/storedData";
 
 const NOTE = { quote: { exact: "A", prefix: "", suffix: "" }, position: { start: 0, end: 1 }, color: "yellow", note: "Mine" };

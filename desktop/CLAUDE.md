@@ -17,7 +17,9 @@ the `verify-desktop` skill.
   bridge, `desktop/src/agentPreload.ts` the agent panel's.
 - **Tests are in `desktop/test/`**, run by vitest in Node, without
   Electron: keep logic in modules that don't import `electron` so they can
-  be tested (as `git.ts`, `search.ts`, `agentLaunch.ts` are).
+  be tested (as `agentLaunch.ts` is). Backend work that doesn't need
+  Electron (git, search, the watchers, the trackers of agents and
+  requests) lives in `packages/core/src/`, for the Folio server too.
 - **App state and preferences live in `userData`**: `settings.json` (the
   user's, validated by `normalizeSettings`), and app state such as
   `recent.json`, `window-state.json`, `view-state.json`, `git-bases.json`.

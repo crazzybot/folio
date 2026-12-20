@@ -1,29 +1,39 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
-import { BrowserRouter, HashRouter } from "react-router-dom";
-import App from "./App";
-import { applyInitialTheme } from "./theme";
+/**
+ * main.tsx — The page's entry. In a browser tab served by the Folio server
+ * (http/), the desktop preload's API is put in place over HTTP first: the
+ * app's modules read `window.markdownApi` as they load, so they're loaded
+ * after it.
+ */
+
+import { tab } from "./http/tab";
 import "./index.css";
 
-applyInitialTheme();
-
-// The live demo is static files on GitHub Pages, which has no fallback to
-// index.html for app URLs in a subfolder: it keeps its routes in the hash
-// (…/demo/#/doc/…), so a reload or a shared link still works. It opens on
-// the sample repository's README.
-const demo = import.meta.env.MODE === "demo";
-if (demo && !window.location.hash.startsWith("#/doc/")) {
-  window.history.replaceState(null, "", "#/doc/" + encodeURIComponent(__DEMO_START__));
+async function start(): Promise<void> {
+  if (tab !== null && window.markdownApi === undefined) {
+    const { loadHttpApi } = await import("./http/httpApi");
+    const loaded = await loadHttpApi(tab);
+    if (loaded === null) {
+      const { showTabRefused } = await import("./http/refused");
+      showTabRefused();
+      return;
+    }
+    window.markdownApi = loaded.api;
+    // The server restarted (its tokens are new) or closed the folder: a new link is needed
+    loaded.events.onRefused = () => {
+      void import("./http/refused").then(({ showTabRefused }) => showTabRefused());
+    };
+    // `/folio:open` again on this folder: this tab, rather than a second one
+    const { clearTitle, markTitle } = await import("./http/attention");
+    loaded.events.on("workspace:attention", () => {
+      window.focus();
+      markTitle(document, "open");
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) clearTitle(document);
+    });
+  }
+  const { render } = await import("./render");
+  render(tab?.base);
 }
-const Router = demo ? HashRouter : BrowserRouter;
 
-const rootEl = document.getElementById("root");
-if (!rootEl) throw new Error("Root element #root not found");
-
-ReactDOM.createRoot(rootEl).render(
-  <React.StrictMode>
-    <Router>
-      <App />
-    </Router>
-  </React.StrictMode>,
-);
+void start();

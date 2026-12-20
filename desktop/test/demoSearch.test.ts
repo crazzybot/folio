@@ -7,7 +7,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as demo from "../../frontend/src/demo/search";
 import { scanWorkspace } from "../../packages/core/src/scanner";
-import { searchContent, searchWorkspace } from "../src/search";
+import { searchContent, searchWorkspace } from "../../packages/core/src/search";
 import { SKIP, WORKSPACE } from "./fixtures";
 
 const LINES = [

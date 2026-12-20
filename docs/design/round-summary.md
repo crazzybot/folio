@@ -63,7 +63,7 @@ runs only git commands that read. The agent makes the commit.
 
 ## Where it is
 
-- `desktop/src/round.ts`: reads the round of a repository (`git diff
+- `packages/core/src/round.ts`: reads the round of a repository (`git diff
   --numstat HEAD`, `git ls-files --others`, `git show HEAD:<file>` for the
   tasks at the last commit), read-only like the rest of `git.ts`.
 - `frontend/src/components/TaskProgress.tsx`: **This Round…** at the end

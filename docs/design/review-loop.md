@@ -102,7 +102,7 @@ While a session waits or works, its server keeps
 ## 3. In the app
 
 - **Live** (`LivePill.tsx`): the desktop app watches `agents/`
-  (`desktop/src/agents.ts`) and matches sessions to the workspace: a root
+  (`packages/core/src/agents.ts`) and matches sessions to the workspace: a root
   inside it or holding it. Every session shows in one place, the status
   bar's pill, whatever the sidebar shows (folders or not, a search, the
   Marks view). Its menu lists where each session is and what it's doing,

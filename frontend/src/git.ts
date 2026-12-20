@@ -3,7 +3,7 @@
  * is shown (the status bar, folder rows and their hover cards), and which
  * documents changed on the branch and against what (the filter, the
  * letters). The
- * state comes from the desktop app (desktop/src/git.ts); the browser and the
+ * state comes from the desktop app (packages/core/src/git.ts); the browser and the
  * live demo have none.
  */
 

@@ -116,7 +116,7 @@ content match (marks.md) could move its marks to a different file. So:
 - `packages/core/src/git.ts`: finding git, running it read-only with a
   queue per repository so its commands run one at a time, `rev-parse` for
   a repository's folders, and `filesOnOtherBranches`.
-- `desktop/src/git.ts`: reading a repository (`symbolic-ref`, the base
+- `packages/core/src/git.ts`: reading a repository (`symbolic-ref`, the base
   branch, `worktree list`, the changed documents), the last commit of a
   file, and `GitTracker`, which keeps the state, watches the git folders
   and reports changes. `desktop/src/gitBases.ts` keeps the chosen base

@@ -52,41 +52,36 @@ import {
   loadRecentWorkspaces,
   removeRecentWorkspace,
 } from "./recent";
-import { serveImage } from "./images";
+import { serveImage } from "../../packages/core/src/images";
 import { canInstallCommand, installCommand } from "./cli";
 import { ensureCustomCss, readCustomCss, watchCustomCss } from "./customCss";
-import { AgentTracker } from "./agents";
 import { AgentPanel, isPanelPosition, isPanelTab, panelSize, registerAgentIpc } from "./agentPanel";
 import type { AgentSetup, RestartReason, SessionEnd } from "./agentPanel";
 import { readClaudeFiles } from "./agentSetup";
 import type { PanelLayout, PanelPosition, PanelSize, PanelTab, PanelTabState } from "./agentPanel";
 import { DEFAULT_AGENT_COMMAND } from "./agentLaunch";
-import type { AgentSession } from "./agents";
+import type { AgentSession } from "../../packages/core/src/agents";
 import { editorName, openInEditor } from "./editor";
 import { openLinkedFile } from "./files";
-import { branchesOf, GitTracker, lastCommit } from "./git";
-import type { GitState, LastCommit, Repository } from "./git";
-import { readRound } from "./round";
-import type { WorkRound } from "./round";
+import { branchesOf } from "../../packages/core/src/git";
+import type { GitState, LastCommit, Repository } from "../../packages/core/src/git";
+import type { WorkRound } from "../../packages/core/src/round";
 import { chooseBase, chosenBase } from "./gitBases";
 import { classifyPath, fileInWorkspace, folderInWorkspace, freeName, locationInWorkspace, pathsFromArgv } from "./openPaths";
-import { liveAgents, messageAbout } from "../../packages/core/src/agents";
+import { liveAgents } from "../../packages/core/src/agents";
 import { sessionLabels } from "../../packages/core/src/sessionLabels";
 import { filesOnOtherBranches } from "../../packages/core/src/git";
-import { defaultDataDir, listMarks, MarkError, MarksStore, newRoundId, realPath } from "../../packages/core/src/marks";
-import { gitOrNull } from "../../packages/core/src/git";
+import { defaultDataDir, MarksStore, realPath } from "../../packages/core/src/marks";
 import type { Bookmark, DocumentMarks, DocumentNote, Highlight, MissingMarks } from "../../packages/core/src/marks";
-import { hashFile, ReadsStore } from "../../packages/core/src/reads";
+import { ReadsStore } from "../../packages/core/src/reads";
 import type { DocumentRead } from "../../packages/core/src/reads";
-import type { MessageAbout } from "../../packages/core/src/reviewNotes";
 import { installSample } from "../../packages/core/src/sample";
 import type { SampleSource } from "../../packages/core/src/sample";
 import { planMove, scanStoredData, storedDataView } from "../../packages/core/src/storedData";
 import type { ScannedRow, StoredScan } from "../../packages/core/src/storedData";
 import type { StoredData, StoredMove, StoredPart, StoredRemoval } from "../../packages/core/src/storedDataTypes";
-import { findDocument, scanAttachments, scanWorkspace, stableId } from "../../packages/core/src/scanner";
-import { searchWorkspace } from "./search";
-import type { SearchResult } from "./search";
+import { findDocument, stableId } from "../../packages/core/src/scanner";
+import type { SearchResult } from "../../packages/core/src/search";
 import type { DocumentContent, DocumentMeta, ScanOptions } from "../../packages/core/src/scanner";
 import {
   DEFAULT_SETTINGS,
@@ -95,15 +90,15 @@ import {
   loadSettings,
   normalizeSettings,
   saveSettings,
-  settingsPath,
+  sharedPath,
   watchSettings,
 } from "./settings";
 import type { Settings, Theme } from "./settings";
 import { hasPendingViewState, loadViewState, saveViewState, setViewState, viewStateSnapshot } from "./viewState";
 import { checkForUpdatesNow, initUpdater } from "./updater";
 import { alertText, ReplyAlerts, unseenNotes } from "./replyAlerts";
-import { newsText, RequestTracker } from "./requests";
-import type { MessageRequest } from "./requests";
+import { newsText } from "../../packages/core/src/requests";
+import type { MessageRequest } from "../../packages/core/src/requests";
 import {
   collectSnapshots,
   confirmation,
@@ -113,8 +108,12 @@ import {
   moveStored,
   RemovalError,
   removeStored,
-} from "./storedData";
-import { watchMarks, watchWorkspace } from "./watcher";
+} from "../../packages/core/src/storedData";
+import { CONTENT_SECURITY_POLICY, MIME_TYPES } from "../../packages/core/src/csp";
+import { writeDesktopApp } from "../../packages/core/src/desktopApp";
+import { watchMarks } from "../../packages/core/src/watcher";
+import { Workspace } from "../../packages/core/src/workspace";
+import type { SentRound } from "../../packages/core/src/workspace";
 import { DEFAULT_SIZE, loadWindowState, trackWindowState } from "./windowState";
 
 // ---------------------------------------------------------------------------
@@ -140,36 +139,6 @@ const PRINT_BACKGROUND_COLOR = "#ffffff";
 function windowBackgroundColor(): string {
   return nativeTheme.shouldUseDarkColors ? DARK_BACKGROUND_COLOR : LIGHT_BACKGROUND_COLOR;
 }
-
-// Inline styles are needed for React `style` props; images may be remote.
-// Documents are sanitized before rendering (see MarkdownViewer.tsx); this
-// policy is the second layer: no inline scripts, frames, plugins, forms or
-// <base> rewriting even if markup slipped through.
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https:",
-  "font-src 'self' data:",
-  "connect-src 'self'",
-  "object-src 'none'",
-  "frame-src 'none'",
-  "base-uri 'none'",
-  "form-action 'none'",
-].join("; ");
-
-const MIME_TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".ico": "image/x-icon",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-  ".txt": "text/plain; charset=utf-8",
-};
 
 let settings: Settings = { ...DEFAULT_SETTINGS };
 let recentWorkspaces: string[] = [];
@@ -273,71 +242,13 @@ function assertTrustedSender(event: IpcMainInvokeEvent): void {
 // Highlights, kept in ~/.folio/marks (never in the workspace); see marks.ts
 const marks = new MarksStore(defaultDataDir());
 
-/** The path of a workspace document, for changing its marks. */
-async function markedDocument(docId: unknown): Promise<string> {
-  if (typeof docId !== "string") throw new Error("Document id must be a string");
-  const result = settings.workspace === null ? null : await findDocument(settings.workspace, docId, scanOptions());
-  if (result === null || settings.workspace === null) throw new Error(`Document '${docId}' not found in workspace`);
-  return path.join(settings.workspace, ...result.meta.location.split("/"));
-}
+/** The open workspace's backend (packages/core/src/workspace.ts); null with no folder open. */
+let backend: Workspace | null = null;
 
-/** The workspace locations of documents `docIds`, for a request's "4 notes on x.md". */
-async function documentLocations(workspace: string, docIds: readonly string[]): Promise<string[]> {
-  if (docIds.length === 0) return [];
-  const wanted = new Set(docIds);
-  const documents = await scanWorkspace(workspace, scanOptions()).catch(() => []);
-  return documents.filter((doc) => wanted.has(doc.id)).map((doc) => doc.location);
-}
-
-/** Throws unless `recordId` is the marks of a file in the workspace that no longer exists. */
-async function assertMissingRecord(recordId: unknown): Promise<void> {
-  const records = settings.workspace === null ? [] : [...(await marks.inWorkspace(settings.workspace)).values()];
-  if (!records.some((entry) => entry.id === recordId && !existsSync(entry.record.path))) {
-    throw new Error(`No missing document's marks '${String(recordId)}'`);
-  }
-}
-
-/** A round sent from this window: per document, the notes it made sent. */
-interface SentRound {
-  roundId: string;
-  documents: { docId: string; highlightIds: string[]; documentNote: boolean }[];
-}
-
-/** The documents of a send or unsend; each one's fields are checked by the store. */
-/**
- * The message the renderer sent with a round: its text, what it's about and
- * the sessions it's for, or null. `commit`: **Commit this round**, with the
- * repository's workspace location (request-answers.md §5).
- */
-function sendMessage(value: unknown): { text: string; to: number[]; about: MessageAbout | null; commit: string | null } | null {
-  if (typeof value !== "object" || value === null) return null;
-  const { text, to, about, commit } = value as { text?: unknown; to?: unknown; about?: unknown; commit?: unknown };
-  if (typeof text !== "string" || text.trim() === "" || !Array.isArray(to)) return null;
-  return {
-    text: text.trim(),
-    to: to.filter((pid): pid is number => Number.isInteger(pid)),
-    about: messageAbout(about),
-    commit: typeof commit === "string" ? commit : null,
-  };
-}
-
-/** Where the repository at workspace location `location` is now, for a commit request. */
-async function roundOf(location: string): Promise<{ repository: string; branch: string | null; head: string | null } | undefined> {
-  const repo = (await git.current())?.repositories.find((r) => r.location === location);
-  if (repo === undefined) return undefined;
-  const head = (await gitOrNull(repo.root, ["rev-parse", "-q", "--verify", "HEAD"])) || null;
-  return { repository: realPath(repo.root), branch: repo.branch, head };
-}
-
-function sendList(value: unknown): { docId: string; highlightIds: unknown; documentNote: unknown; to: unknown }[] {
-  if (!Array.isArray(value) || value.length > 1_000) throw new MarkError(400, "Expected a list of documents");
-  return value.map((doc: unknown) => {
-    if (typeof doc !== "object" || doc === null || typeof (doc as { docId?: unknown }).docId !== "string") {
-      throw new MarkError(400, "Each document needs a docId");
-    }
-    const { docId, highlightIds, documentNote, to } = doc as { docId: string; highlightIds?: unknown; documentNote?: unknown; to?: unknown };
-    return { docId, highlightIds, documentNote, to };
-  });
+/** The open workspace's backend, for an action that needs one. */
+function openBackend(): Workspace {
+  if (backend === null) throw new Error("No folder is open");
+  return backend;
 }
 
 // Which version of each document was last read, in ~/.folio/reads; see reads.ts
@@ -401,7 +312,7 @@ async function removeStoredRow(win: BrowserWindow, rowId: string, part: StoredPa
   } finally {
     notifyMarksChanged();
     notifyReadsChanged();
-    void requests.refresh();
+    void backend?.requests.refresh();
   }
 }
 
@@ -489,7 +400,7 @@ async function locateStoredRow(win: BrowserWindow, rowId: string): Promise<Store
   } finally {
     notifyMarksChanged();
     notifyReadsChanged();
-    void requests.refresh();
+    void backend?.requests.refresh();
   }
 }
 
@@ -508,235 +419,130 @@ async function oneStoredChange<T>(event: IpcMainInvokeEvent, change: (win: Brows
 function registerIpcHandlers(): void {
   ipcMain.handle("documents:list", async (event): Promise<DocumentMeta[]> => {
     assertTrustedSender(event);
-    if (settings.workspace === null) return [];
-    return scanWorkspace(settings.workspace, scanOptions());
+    return backend?.documents() ?? [];
   });
 
   // With the SHA-1 of the version shown, which Mark as read records
   ipcMain.handle("documents:content", async (event, docId: unknown): Promise<DocumentContent & { sha1?: string }> => {
     assertTrustedSender(event);
-    if (typeof docId !== "string") throw new Error("Document id must be a string");
-    const { workspace } = settings;
-    const result = workspace === null ? null : await findDocument(workspace, docId, scanOptions());
-    if (result === null || workspace === null) throw new Error(`Document '${docId}' not found in workspace`);
-    const sha1 = await hashFile(path.join(workspace, ...result.meta.location.split("/")));
-    return { id: result.meta.id, content: result.content, ...(sha1 === null ? {} : { sha1 }) };
+    if (backend === null) throw new Error(`Document '${String(docId)}' not found in workspace`);
+    return backend.content(docId);
   });
 
   ipcMain.handle("attachments:list", async (event): Promise<string[]> => {
     assertTrustedSender(event);
-    if (settings.workspace === null) return [];
-    return scanAttachments(settings.workspace, scanOptions());
+    return backend?.attachments() ?? [];
   });
 
   ipcMain.handle("documents:search", async (event, query: unknown): Promise<SearchResult[]> => {
     assertTrustedSender(event);
     if (typeof query !== "string") throw new Error("Search query must be a string");
-    if (settings.workspace === null) return [];
-    return searchWorkspace(settings.workspace, query, scanOptions());
+    return backend?.search(query) ?? [];
   });
 
   // Read records: new and changed documents, Mark as read and as unread
   ipcMain.handle("reads:list", async (event): Promise<DocumentRead[]> => {
     assertTrustedSender(event);
-    if (settings.workspace === null) return [];
-    return reads.list(settings.workspace, await scanWorkspace(settings.workspace, scanOptions()));
+    return backend?.readsList() ?? [];
   });
   ipcMain.handle("reads:mark", async (event, docId: unknown, sha1: unknown): Promise<void> => {
     assertTrustedSender(event);
-    await reads.mark(await markedDocument(docId), sha1);
-    notifyReadsChanged();
+    await openBackend().markRead(docId, sha1);
   });
   // The text of the version last read, to show what changed since; null without one
   ipcMain.handle("reads:snapshot", async (event, docId: unknown): Promise<string | null> => {
     assertTrustedSender(event);
-    return reads.lastRead(await markedDocument(docId));
+    return openBackend().lastRead(docId);
   });
   ipcMain.handle("reads:unmark", async (event, docId: unknown): Promise<void> => {
     assertTrustedSender(event);
-    await reads.unmark(await markedDocument(docId));
-    notifyReadsChanged();
+    await openBackend().markUnread(docId);
   });
   // Every document under a folder ("" for the whole workspace), at its current version
   ipcMain.handle("reads:mark-folder", async (event, folder: unknown): Promise<void> => {
     assertTrustedSender(event);
-    const { workspace } = settings;
-    if (typeof folder !== "string" || workspace === null) throw new Error("Folder must be a string");
-    const inside = (await scanWorkspace(workspace, scanOptions())).filter(
-      (doc) => folder === "" || doc.location.startsWith(`${folder}/`),
-    );
-    await reads.markAll(inside.map((doc) => path.join(workspace, ...doc.location.split("/"))));
-    notifyReadsChanged();
+    await openBackend().markFolderRead(folder);
   });
 
-  // Marks: listing, highlights, bookmarks, the document's note, and missing
-  // documents' marks (relink, forget)
+  // Marks: listing, highlights, bookmarks, the document's note, sending
+  // notes, threads, and missing documents' marks (relink, forget). The
+  // backend checks the arguments and tells the windows (notifyMarksChanged)
   ipcMain.handle("marks:list", async (event): Promise<{ documents: DocumentMarks[]; missing: MissingMarks[] }> => {
     assertTrustedSender(event);
-    if (settings.workspace === null) return { documents: [], missing: [] };
-    return listMarks(marks, settings.workspace, await scanWorkspace(settings.workspace, scanOptions()), {
-      onOtherBranches: filesOnOtherBranches,
-    });
+    return backend?.marksList() ?? { documents: [], missing: [] };
   });
   ipcMain.handle("marks:highlight-add", async (event, docId: unknown, body: unknown): Promise<Highlight> => {
     assertTrustedSender(event);
-    const highlight = await marks.addHighlight(await markedDocument(docId), body);
-    notifyMarksChanged();
-    return highlight;
+    return openBackend().addHighlight(docId, body);
   });
-  ipcMain.handle(
-    "marks:highlight-update",
-    async (event, docId: unknown, highlightId: unknown, body: unknown): Promise<Highlight> => {
-      assertTrustedSender(event);
-      if (typeof highlightId !== "string") throw new Error("Highlight id must be a string");
-      const highlight = await marks.updateHighlight(await markedDocument(docId), highlightId, body);
-      notifyMarksChanged();
-      return highlight;
-    },
-  );
+  ipcMain.handle("marks:highlight-update", async (event, docId: unknown, highlightId: unknown, body: unknown): Promise<Highlight> => {
+    assertTrustedSender(event);
+    return openBackend().updateHighlight(docId, highlightId, body);
+  });
   ipcMain.handle("marks:highlight-delete", async (event, docId: unknown, highlightId: unknown): Promise<void> => {
     assertTrustedSender(event);
-    if (typeof highlightId !== "string") throw new Error("Highlight id must be a string");
-    await marks.deleteHighlight(await markedDocument(docId), highlightId);
-    notifyMarksChanged();
+    await openBackend().deleteHighlight(docId, highlightId);
   });
   ipcMain.handle("marks:bookmark-add", async (event, docId: unknown, body: unknown): Promise<Bookmark> => {
     assertTrustedSender(event);
-    const bookmark = await marks.addBookmark(await markedDocument(docId), body);
-    notifyMarksChanged();
-    return bookmark;
+    return openBackend().addBookmark(docId, body);
   });
   ipcMain.handle("marks:bookmark-delete", async (event, docId: unknown, bookmarkId: unknown): Promise<void> => {
     assertTrustedSender(event);
-    if (typeof bookmarkId !== "string") throw new Error("Bookmark id must be a string");
-    await marks.deleteBookmark(await markedDocument(docId), bookmarkId);
-    notifyMarksChanged();
+    await openBackend().deleteBookmark(docId, bookmarkId);
   });
   ipcMain.handle("marks:note-set", async (event, docId: unknown, body: unknown): Promise<DocumentNote | null> => {
     assertTrustedSender(event);
-    const note = await marks.setNote(await markedDocument(docId), body);
-    notifyMarksChanged();
-    return note;
+    return openBackend().setNote(docId, body);
   });
   ipcMain.handle("marks:note-delete", async (event, docId: unknown): Promise<void> => {
     assertTrustedSender(event);
-    await marks.deleteNote(await markedDocument(docId));
-    notifyMarksChanged();
+    await openBackend().deleteNote(docId);
   });
-  // Sending notes (docs/design/sending-notes.md): one round across the
-  // documents copied, and undoing it
-  // With `agent` (its name), the round goes to the agents in a review loop
-  // on the documents (`via: "send"`); their wait takes only those rounds.
-  // Each document says which session its round is for (`to`, its pid)
-  // `message`: the user's message from the dialog (send-message.md), with
-  // the sessions it goes to; it's not a mark, so it's left for them apart
+  // Sending notes (docs/design/sending-notes.md), with the user's message
+  // (send-message.md), and undoing it
   ipcMain.handle("marks:send", async (event, docs: unknown, markSent: unknown, agent: unknown, message: unknown): Promise<SentRound> => {
     assertTrustedSender(event);
-    const roundId = newRoundId();
-    const via = typeof agent === "string" && agent !== "" ? { via: "send", client: agent } : { via: "copy", client: undefined };
-    const sent: SentRound["documents"] = [];
-    for (const doc of sendList(docs)) {
-      const to = via.via === "send" ? doc.to : undefined;
-      const client = agents.current().find((s) => s.pid === to)?.client ?? via.client;
-      const done = await marks.send(await markedDocument(doc.docId), { ...doc, ...via, client, to, roundId, markSent: markSent !== false });
-      sent.push({ docId: doc.docId, ...done });
-    }
-    // After the notes: a wait that wakes on the message finds them recorded.
-    // The message is kept as a request, for its answer (request-answers.md)
-    const said = sendMessage(message);
-    if (said !== null && via.via === "send") {
-      const workspace = settings.workspace;
-      const documents = sent
-        .filter((d) => d.highlightIds.length > 0 || d.documentNote)
-        .map((d) => d.docId);
-      const count = sent.reduce((sum, d) => sum + d.highlightIds.length + (d.documentNote ? 1 : 0), 0);
-      const locations = workspace === null ? [] : await documentLocations(workspace, documents);
-      await requests.send({
-        kind: said.commit === null ? "message" : "commit",
-        text: said.text,
-        about: said.about ?? undefined,
-        to: liveSessions(said.to),
-        notes: count === 0 ? undefined : { count, documents: locations },
-        round: said.commit === null ? undefined : await roundOf(said.commit),
-      });
-    }
-    if (sent.length > 0) notifyMarksChanged();
-    return { roundId, documents: sent };
+    return openBackend().send(docs, markSent, agent, message);
   });
   ipcMain.handle("marks:unsend", async (event, round: unknown): Promise<void> => {
     assertTrustedSender(event);
-    if (typeof round !== "object" || round === null) throw new Error("Expected a round");
-    const { roundId, documents } = round as Partial<SentRound>;
-    for (const doc of sendList(documents)) {
-      await marks.unsend(await markedDocument(doc.docId), { ...doc, roundId });
-    }
-    notifyMarksChanged();
+    await openBackend().unsend(round);
   });
   // Threads (docs/design/agent-integration.md): the user's replies, and
-  // that they saw a thread. Replies from here are always the user's: only
-  // the MCP server writes an agent's
-  // `choice`: the option of an agent's decision the reply picks (the store checks it)
+  // that they saw a thread
   ipcMain.handle(
     "marks:reply",
     async (event, docId: unknown, highlightId: unknown, text: unknown, choice: unknown): Promise<Highlight | DocumentNote> => {
       assertTrustedSender(event);
-      if (highlightId !== null && typeof highlightId !== "string") throw new Error("Highlight id must be a string or null");
-      const note = await marks.reply(await markedDocument(docId), highlightId, {
-        author: { kind: "user" },
-        text,
-        ...(choice === undefined ? {} : { choice }),
-      });
-      notifyMarksChanged();
-      return note;
+      return openBackend().reply(docId, highlightId, text, choice);
     },
   );
-  // Only the user's latest reply, while nobody has answered it (the store checks)
   ipcMain.handle(
     "marks:editReply",
     async (event, docId: unknown, highlightId: unknown, replyId: unknown, text: unknown, choice: unknown): Promise<Highlight | DocumentNote> => {
       assertTrustedSender(event);
-      if (highlightId !== null && typeof highlightId !== "string") throw new Error("Highlight id must be a string or null");
-      if (typeof replyId !== "string") throw new Error("Reply id must be a string");
-      // `choice` absent keeps the reply's pick, null takes it out
-      const note = await marks.editReply(await markedDocument(docId), highlightId, replyId, {
-        text,
-        ...(choice === undefined ? {} : { choice }),
-      });
-      notifyMarksChanged();
-      return note;
+      return openBackend().editReply(docId, highlightId, replyId, text, choice);
     },
   );
-  // Only the user's latest reply, before it's sent (the store checks)
   ipcMain.handle(
     "marks:deleteReply",
     async (event, docId: unknown, highlightId: unknown, replyId: unknown): Promise<Highlight | DocumentNote> => {
       assertTrustedSender(event);
-      if (highlightId !== null && typeof highlightId !== "string") throw new Error("Highlight id must be a string or null");
-      if (typeof replyId !== "string") throw new Error("Reply id must be a string");
-      const note = await marks.deleteReply(await markedDocument(docId), highlightId, replyId);
-      notifyMarksChanged();
-      return note;
+      return openBackend().deleteReply(docId, highlightId, replyId);
     },
   );
   ipcMain.handle("marks:seen", async (event, docId: unknown, highlightId: unknown, status: unknown = null): Promise<void> => {
     assertTrustedSender(event);
-    if (highlightId !== null && typeof highlightId !== "string") throw new Error("Highlight id must be a string or null");
-    if (status !== null && typeof status !== "string") throw new Error("Status must be a string or null");
-    await marks.markSeen(await markedDocument(docId), highlightId, status);
-    notifyMarksChanged();
+    await openBackend().markSeen(docId, highlightId, status);
   });
-  // A missing document's marks: moved to a document, or deleted
   ipcMain.handle("marks:relink", async (event, recordId: unknown, docId: unknown): Promise<void> => {
     assertTrustedSender(event);
-    await assertMissingRecord(recordId);
-    await marks.relink(recordId as string, await markedDocument(docId));
-    notifyMarksChanged();
+    await openBackend().relink(recordId, docId);
   });
   ipcMain.handle("marks:forget", async (event, recordId: unknown): Promise<void> => {
     assertTrustedSender(event);
-    await assertMissingRecord(recordId);
-    await marks.forget(recordId as string);
-    notifyMarksChanged();
+    await openBackend().forget(recordId);
   });
 
   // Settings → Stored data. The page names a row, never a path or a file
@@ -846,7 +652,7 @@ function registerIpcHandlers(): void {
       // A nested repository's root: its base branch is chosen here too, beside its documents
       const repository =
         typeof repositoryAt === "string" && repositoryAt !== ""
-          ? (await git.current())?.repositories.find((repo) => repo.location === repositoryAt)
+          ? await backend?.repository(repositoryAt)
           : undefined;
       const compare = repository === undefined ? [] : [null, compareWithItem(repository, await branchesOf(repository.root))];
       const endLoop = endLoopItems(agentPids);
@@ -993,41 +799,23 @@ function registerIpcHandlers(): void {
   // their answers; later changes are pushed ("requests:changed")
   ipcMain.handle("requests:list", (event): MessageRequest[] => {
     assertTrustedSender(event);
-    return requests.current();
+    return backend?.requestsList() ?? [];
   });
-  // The Messages panel's box: a message to sessions `to`, or the user's
-  // answer to request `inReplyTo` (with `choice`, the option picked); a new
-  // message says what it's about, an answer keeps its request's
+  // The Messages panel's box: a message to sessions, or the user's answer to a request
   ipcMain.handle("requests:send", async (event, value: unknown): Promise<MessageRequest | null> => {
     assertTrustedSender(event);
-    if (typeof value !== "object" || value === null) throw new Error("Expected a message");
-    const { text, to, inReplyTo, choice, about } = value as { text?: unknown; to?: unknown; inReplyTo?: unknown; choice?: unknown; about?: unknown };
-    if (typeof text !== "string" || text.trim() === "" || text.length > 10_000) throw new Error("Expected the message's text");
-    const answered = typeof inReplyTo === "string" ? requests.current().find((r) => r.id === inReplyTo) : undefined;
-    if (inReplyTo !== undefined && answered === undefined) throw new Error("No such request");
-    const options = answered?.answers[answered.answers.length - 1]?.options ?? [];
-    const picked = Number.isInteger(choice) && (choice as number) >= 0 && (choice as number) < options.length ? (choice as number) : undefined;
-    return requests.send({
-      kind: "message",
-      text: text.trim(),
-      to: liveSessions(to),
-      inReplyTo: answered?.id,
-      choice: picked,
-      about: answered === undefined ? (messageAbout(about) ?? undefined) : answered.about,
-    });
+    return openBackend().sendRequest(value);
   });
   ipcMain.handle("requests:seen", async (event, ids: unknown): Promise<void> => {
     assertTrustedSender(event);
-    if (!Array.isArray(ids)) throw new Error("Expected request ids");
-    await requests.seen(ids.filter((id): id is string => typeof id === "string"));
+    await openBackend().requestsSeen(ids);
   });
   // Delete Conversation: its requests. There's no undo, so it asks first,
   // unless there's only a message nobody answered
   ipcMain.handle("requests:remove", async (event, value: unknown): Promise<void> => {
     assertTrustedSender(event);
-    if (!Array.isArray(value)) throw new Error("Expected request ids");
-    const ids = value.filter((id): id is string => typeof id === "string");
-    const known = requests.current().filter((r) => ids.includes(r.id));
+    const workspace = openBackend();
+    const known = workspace.knownRequests(value);
     const win = BrowserWindow.fromWebContents(event.sender);
     if (win !== null && (known.length > 1 || known.some((r) => r.answers.length > 0))) {
       const { response } = await dialog.showMessageBox(win, {
@@ -1040,13 +828,13 @@ function registerIpcHandlers(): void {
       });
       if (response !== 0) return;
     }
-    await requests.remove(ids);
+    await workspace.removeRequests(value);
   });
 
   // Agents waiting for notes on the workspace; later changes are pushed (see agents.ts)
   ipcMain.handle("agents:list", (event): AgentSession[] => {
     assertTrustedSender(event);
-    return agents.current();
+    return backend?.sessions() ?? [];
   });
   // The status bar's Live pill: End Review Loop for its sessions, below the point (x, y)
   ipcMain.handle("agents:menu", (event, pids: unknown, x: unknown, y: unknown): void => {
@@ -1057,15 +845,15 @@ function registerIpcHandlers(): void {
     Menu.buildFromTemplate(items).popup({ window: win, x: Math.round(x), y: Math.round(y) });
   });
   // The workspace's repositories; later changes are pushed (see refreshGit)
-  ipcMain.handle("git:state", (event): Promise<GitState | null> => {
+  ipcMain.handle("git:state", async (event): Promise<GitState | null> => {
     assertTrustedSender(event);
-    return git.current();
+    return backend?.gitState() ?? null;
   });
   // The status bar's branch menu, for the repository at `location`, below the point (x, y)
   ipcMain.handle("git:menu", async (event, location: unknown, x: unknown, y: unknown): Promise<void> => {
     assertTrustedSender(event);
     const win = BrowserWindow.fromWebContents(event.sender);
-    const repository = (await git.current())?.repositories.find((repo) => repo.location === location);
+    const repository = await backend?.repository(location);
     if (win === null || repository === undefined || typeof x !== "number" || typeof y !== "number") return;
     const branches = await branchesOf(repository.root);
     Menu.buildFromTemplate(branchMenu(win, repository, branches)).popup({ window: win, x: Math.round(x), y: Math.round(y) });
@@ -1081,16 +869,13 @@ function registerIpcHandlers(): void {
   // This round (round-summary.md): what's not committed in the repository at `location`
   ipcMain.handle("git:round", async (event, location: unknown): Promise<WorkRound | null> => {
     assertTrustedSender(event);
-    const repository = (await git.current())?.repositories.find((repo) => repo.location === location);
-    const { workspace } = settings;
-    if (repository === undefined || workspace === null) return null;
-    return readRound(repository.root, await fs.realpath(workspace).catch(() => workspace));
+    return backend?.round(location) ?? null;
   });
   // The round's hand-off: the repository's folder in the editor, or the file manager without one
   ipcMain.handle("git:open-in-editor", async (event, location: unknown): Promise<void> => {
     assertTrustedSender(event);
     const win = BrowserWindow.fromWebContents(event.sender);
-    const repository = (await git.current())?.repositories.find((repo) => repo.location === location);
+    const repository = await backend?.repository(location);
     if (win === null || repository === undefined) return;
     if (editorName(settings.editor) === null) await shell.openPath(repository.root);
     else await openFileInEditor(win, repository.root);
@@ -1098,7 +883,7 @@ function registerIpcHandlers(): void {
   // A document's hover card: the last commit that touched it
   ipcMain.handle("git:last-commit", async (event, docId: unknown): Promise<LastCommit | null> => {
     assertTrustedSender(event);
-    return lastCommit(await markedDocument(docId));
+    return openBackend().lastCommit(docId);
   });
 
   // The renderer asks once on load; later changes are pushed (see applyTheme)
@@ -1212,57 +997,77 @@ function notifyWorkspaceChanged(): void {
   }
 }
 
-/** (Re)start watching the current workspace with the current skipped folders. */
+/**
+ * Open the backend on the settings' workspace, or, when it's the one open,
+ * watch it again with the new skipped folders. Sessions on the workspace
+ * closed that the new one doesn't hold end their loop: nothing can send
+ * them notes any more.
+ */
 function restartWatcher(): void {
-  watchWorkspace(settings.workspace, new Set(settings.skipDirs), () => {
-    notifyWorkspaceChanged();
-    void refreshGit();
+  const folder = settings.workspace;
+  if (backend !== null && backend.root === folder) {
+    backend.rescan();
+    return;
+  }
+  const previous = backend;
+  backend = folder === null ? null : newBackend(folder);
+  if (previous !== null) {
+    void previous.close({ next: folder, endLoops: true });
+    // The new backend tells only what it finds: nothing of the old one stays shown
+    sendToWindows("agents:changed", []);
+    sendToWindows("requests:changed", []);
+    sendToWindows("git:changed", null);
+    void agentPanel?.updateLoop([]);
+  }
+  backend?.open();
+}
+
+function sendToWindows(channel: string, ...args: unknown[]): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.webContents.send(channel, ...args);
+  }
+}
+
+/** The backend of `folder`, telling the windows what changes. */
+function newBackend(folder: string): Workspace {
+  return new Workspace({
+    root: folder,
+    dataDir: defaultDataDir(),
+    marks,
+    reads,
+    scanOptions,
+    chosenBase,
+    events: {
+      workspaceChanged: notifyWorkspaceChanged,
+      marksChanged: notifyMarksChanged,
+      readsChanged: notifyReadsChanged,
+      agentsChanged: (sessions) => {
+        sendToWindows("agents:changed", sessions);
+        // The agent panel's own session among them: its header shows the loop
+        void agentPanel?.updateLoop(sessions);
+      },
+      requestsChanged: (list) => sendToWindows("requests:changed", list),
+      requestNews: (news) => {
+        // In the background only: in front, the status bar says it
+        if (BrowserWindow.getFocusedWindow() !== null || !Notification.isSupported()) return;
+        const notification = new Notification({ ...newsText(news), silent: false });
+        notification.on("click", () => {
+          const win = mainWindow ?? BrowserWindow.getAllWindows()[0];
+          if (win === undefined) return;
+          if (win.isMinimized()) win.restore();
+          win.focus();
+          win.webContents.send("requests:show");
+        });
+        notification.show();
+      },
+      gitChanged: (state) => sendToWindows("git:changed", state),
+    },
   });
-  void refreshGit();
-  agents.setWorkspace(settings.workspace);
-  requests.setWorkspace(settings.workspace);
 }
 
 // ---------------------------------------------------------------------------
-// Agents in a review loop (see agents.ts)
+// Agents in a review loop (packages/core/src/agents.ts)
 // ---------------------------------------------------------------------------
-
-const agents = new AgentTracker(defaultDataDir(), (sessions) => {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) win.webContents.send("agents:changed", sessions);
-  }
-  // The agent panel's own session among them: its header shows the loop
-  void agentPanel?.updateLoop(sessions);
-  // A session gone: its requests nobody took read as not taken
-  void requests.refresh();
-});
-
-// ---------------------------------------------------------------------------
-// Requests: messages sent to agents, and their answers (see requests.ts)
-// ---------------------------------------------------------------------------
-
-const requests = new RequestTracker(
-  defaultDataDir(),
-  () => agents.current(),
-  (list: MessageRequest[]) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed()) win.webContents.send("requests:changed", list);
-    }
-  },
-  (news) => {
-    // In the background only: in front, the status bar says it
-    if (BrowserWindow.getFocusedWindow() !== null || !Notification.isSupported()) return;
-    const notification = new Notification({ ...newsText(news), silent: false });
-    notification.on("click", () => {
-      const win = mainWindow ?? BrowserWindow.getAllWindows()[0];
-      if (win === undefined) return;
-      if (win.isMinimized()) win.restore();
-      win.focus();
-      win.webContents.send("requests:show");
-    });
-    notification.show();
-  },
-);
 
 /**
  * End Review Loop, for each live session among `pids` (from the page, so
@@ -1273,14 +1078,13 @@ function endLoopItems(pids: unknown): MenuItemConstructorOptions[] {
   const labels = sessionLabels(sessions, loopFolder);
   return sessions.map((s) => ({
     label: sessions.length === 1 ? "End Review Loop" : `End Review Loop: ${labels.get(s.pid) ?? s.client}`,
-    click: () => void agents.endLoop(s.pid),
+    click: () => void backend?.agents.endLoop(s.pid),
   }));
 }
 
 /** The live sessions among `pids` (from the page, so checked against the sessions we know). */
 function liveSessions(pids: unknown): AgentSession[] {
-  const wanted = new Set(Array.isArray(pids) ? pids.filter((p): p is number => typeof p === "number") : []);
-  return agents.current().filter((s) => wanted.has(s.pid));
+  return backend?.liveSessions(pids) ?? [];
 }
 
 /** Where a session listens: its folder in the workspace, or the folder's name when it holds the workspace. */
@@ -1304,7 +1108,7 @@ function liveMenuItems(pids: unknown): MenuItemConstructorOptions[] {
     { type: "separator" },
     ...endLoopItems(pids),
     ...(sessions.length > 1
-      ? [{ label: "End All Review Loops", click: () => sessions.forEach((s) => void agents.endLoop(s.pid)) }]
+      ? [{ label: "End All Review Loops", click: () => sessions.forEach((s) => void backend?.agents.endLoop(s.pid)) }]
       : []),
   ];
 }
@@ -1312,23 +1116,6 @@ function liveMenuItems(pids: unknown): MenuItemConstructorOptions[] {
 // ---------------------------------------------------------------------------
 // Git: branches and worktrees (see git.ts)
 // ---------------------------------------------------------------------------
-
-const git = new GitTracker((state) => {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) win.webContents.send("git:changed", state);
-  }
-  // After Commit this round: a new HEAD is the request's commit
-  void requests.checkCommits(state).catch(() => {});
-}, chosenBase);
-
-/** Read the workspace's git state again; its documents tell where nested repositories are. */
-async function refreshGit(): Promise<void> {
-  const { workspace } = settings;
-  const documents = workspace === null ? [] : await scanWorkspace(workspace, scanOptions()).catch(() => []);
-  // Another workspace was opened during the scan: its own refresh is the one that counts
-  if (settings.workspace !== workspace) return;
-  await git.refresh(workspace, documents.map((doc) => doc.location));
-}
 
 /** `folder` with the home folder as ~, for menus. */
 function tildify(folder: string): string {
@@ -1358,7 +1145,7 @@ function compareWithItem(repository: Repository, branches: readonly string[]): M
   const mainCheckout = repository.mainCheckout ?? repository.root;
   const compareWith = (choice: string | null) => {
     chooseBase(mainCheckout, choice);
-    void git.reread();
+    void backend?.git.reread();
   };
   // The branch itself isn't offered: nothing would show as changed
   const others = branches.filter((name) => name !== branch && name !== base);
@@ -1660,14 +1447,15 @@ function setTheme(theme: Theme): void {
 
 /** Open settings.json in the default editor, writing it out first if needed. */
 async function openSettingsFile(win: BrowserWindow): Promise<void> {
-  // Always write the current values so every option is visible to edit
+  // Always write the current values so every option is visible to edit.
+  // The shared file: the one the MCP server and browser tabs read too
   saveSettings(settings);
-  const error = await shell.openPath(settingsPath());
+  const error = await shell.openPath(sharedPath());
   if (error) {
     await dialog.showMessageBox(win, {
       type: "warning",
       message: "Couldn't open the settings file",
-      detail: `${error}\n\nEdit it manually at:\n${settingsPath()}`,
+      detail: `${error}\n\nEdit it manually at:\n${sharedPath()}`,
     });
   }
 }
@@ -2306,8 +2094,8 @@ function createAgentPanel(win: BrowserWindow): AgentPanel {
     },
     openExternal,
     backgroundColor: windowBackgroundColor,
-    loops: () => agents.current(),
-    endLoop: (pid) => void agents.endLoop(pid),
+    loops: () => backend?.sessions() ?? [],
+    endLoop: (pid) => void backend?.agents.endLoop(pid),
     confirmLoopRestart: (reason) => confirmLoopRestart(win, reason),
     startInLoop: () => settings.agentPanelReviewLoop,
     chooseFolder: (choices, at) => popupChoice(win, choices.map((c, i) => ({ label: c.label, choice: i, checked: c.current })), at),
@@ -2482,11 +2270,34 @@ app.on("open-file", (event, target) => {
   requestOpen([target]);
 });
 
+/**
+ * ~/.folio/desktop.json: where this app is, so `/folio:open` opens a
+ * workspace here rather than in a browser tab (packages/core/src/desktopApp.ts).
+ * Packaged builds only: a dev build isn't the app the user installed.
+ */
+function recordDesktopApp(): void {
+  if (!app.isPackaged) return;
+  const executable = app.getPath("exe");
+  // …/Folio.app/Contents/MacOS/Folio
+  const bundle = process.platform === "darwin" ? path.resolve(executable, "..", "..", "..") : null;
+  try {
+    writeDesktopApp(defaultDataDir(), {
+      executable,
+      bundle: bundle !== null && bundle.endsWith(".app") ? bundle : null,
+      appVersion: app.getVersion(),
+      started: new Date().toISOString(),
+    });
+  } catch {
+    // Not recorded: /folio:open opens a browser tab instead
+  }
+}
+
 void app.whenReady().then(() => {
   if (!isPrimaryInstance) return;
   pendingPaths.push(...pathsFromArgv(process.argv, process.cwd(), app.isPackaged));
   settings = loadSettings();
   loadViewState();
+  recordDesktopApp();
   applyTheme();
   // The OS switching light/dark (or our own setting) repaints the windows' background
   nativeTheme.on("updated", () => {
@@ -2510,8 +2321,6 @@ void app.whenReady().then(() => {
   watchCustomCss((css) => {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send("custom-css:changed", css);
   });
-  agents.start();
-  requests.start();
   restartWatcher();
   watchMarks(marks.folder, (id) => marks.changedOutside(id), notifyMarksChanged);
   void checkReplies().catch(() => {});
@@ -2520,7 +2329,7 @@ void app.whenReady().then(() => {
     .then(() => collectSnapshots(stores))
     .catch(() => {});
   // Coming back to the window: a branch made or checked out elsewhere shows
-  app.on("browser-window-focus", () => void refreshGit());
+  app.on("browser-window-focus", () => void backend?.refreshGit());
   Menu.setApplicationMenu(buildMenu());
   mainWindow = createWindow();
   initUpdater(() => agentPanelMayEnd("update"));
@@ -2540,7 +2349,7 @@ app.on("before-quit", (event) => {
     return;
   }
   if (hasPendingViewState()) saveViewState();
-  agents.endAllOnQuit();
+  backend?.agents.endAllOnQuit();
   agentPanel?.dispose();
 });
 

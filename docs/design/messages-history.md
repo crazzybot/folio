@@ -228,7 +228,7 @@ The records don't change: no new fields and nothing to migrate.
 ## Built
 
 All of it on 2026-12-14, on `feat/messages-history`: the files in
-`packages/core/src/requests.ts` and `desktop/src/requests.ts`, the list's
+`packages/core/src/requests.ts`, the list's
 rules in `frontend/src/conversations.ts`, and the panel in
 `frontend/src/components/MessagesPanel.tsx`.
 

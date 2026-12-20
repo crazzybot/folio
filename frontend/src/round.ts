@@ -2,7 +2,7 @@
  * round.ts — This round (docs/design/round-summary.md): what's in the work
  * not committed yet, in the documents' terms, and the request that asks the
  * agent to commit it. The desktop app reads the round from git
- * (desktop/src/round.ts); the decisions come from the marks.
+ * (packages/core/src/round.ts); the decisions come from the marks.
  */
 
 import type { AgentSession, DocumentNote, Highlight, RoundDocument, WorkRound } from "./types";

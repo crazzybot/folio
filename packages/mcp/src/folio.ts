@@ -25,7 +25,7 @@ import type { MessageAbout, ReviewDocument } from "../../core/src/reviewNotes";
 import { scanWorkspace } from "../../core/src/scanner";
 import { findPassage } from "../../core/src/sourceMap";
 import type { DocumentMeta, ScanOptions } from "../../core/src/scanner";
-import { frameworksSetting, maxDepthSetting, readAppSettings, reviewIntroSetting, skipDirsSetting } from "../../core/src/settings";
+import { frameworksSetting, maxDepthSetting, readSharedSettings, reviewIntroSetting, skipDirsSetting } from "../../core/src/settings";
 
 // Paths differ only by case on these platforms' default file systems
 const CASE_INSENSITIVE = process.platform === "darwin" || process.platform === "win32";
@@ -151,7 +151,7 @@ export class Folio {
     this.root = realPath(options.root);
     this.store = new MarksStore(options.dataDir);
     this.dataDir = options.dataDir;
-    this.settings = options.settings ?? (() => readAppSettings());
+    this.settings = options.settings ?? (() => readSharedSettings(this.dataDir) ?? {});
     this.watching = options.watch ?? true;
     this.session = options.session ?? process.pid;
   }

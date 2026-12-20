@@ -8,7 +8,7 @@
 
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { IMAGE_TYPES } from "../../packages/core/src/imageTypes";
+import { IMAGE_TYPES } from "./imageTypes";
 
 // Images are only ever displayed, never run: an SVG opened directly must not
 // execute scripts (it would share the app's origin) or load anything.

@@ -1,14 +1,16 @@
 /**
- * settings.ts — The parts of the desktop app's settings.json that other
- * processes read too: which folders a scan skips and how deep it goes, and
- * the opening line of review notes. The MCP server reads them so an agent
- * sees the documents the app lists, introduced as Copy review notes does.
+ * settings.ts — The user's settings that more than the desktop app reads:
+ * which folders a scan skips and how deep it goes, the opening line of
+ * review notes, the theme and the editor. They're kept in the data folder,
+ * `~/.folio/settings.json`, so the desktop app, the MCP server and the Folio
+ * server's browser tabs agree; the desktop keeps its own (the last
+ * workspace, the agent panel's review loop) in Electron's folder.
  *
- * The app owns the file (desktop/src/settings.ts); this reads it without
- * Electron, from where Electron keeps it.
+ * Before the data folder had them, the desktop's settings.json did: the
+ * first reader without the shared file copies them from there.
  */
 
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -115,4 +117,135 @@ export function readAppSettings(file = path.join(appDataDir(), "settings.json"))
   } catch {
     return {};
   }
+}
+
+/** The settings kept in the data folder, for every process (the rest are the desktop's own). */
+export const SHARED_KEYS = ["skipDirs", "maxDepth", "frameworks", "reviewIntroOn", "reviewIntro", "theme", "editor"] as const;
+export type SharedKey = (typeof SHARED_KEYS)[number];
+
+export type Theme = "system" | "light" | "dark";
+const THEMES: readonly Theme[] = ["system", "light", "dark"];
+
+export function isTheme(value: unknown): value is Theme {
+  return THEMES.some((theme) => theme === value);
+}
+
+/** The shared settings' file in data folder `dataDir`. */
+export function sharedSettingsPath(dataDir: string): string {
+  return path.join(dataDir, "settings.json");
+}
+
+function sharedOnly(raw: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(SHARED_KEYS.filter((key) => key in raw).map((key) => [key, raw[key]]));
+}
+
+/**
+ * The shared settings as saved; `{}` without any. Null when the file is
+ * there but isn't JSON (half-saved by an editor): the caller keeps what it
+ * had. Without the file, the shared keys of the desktop's `appFile` are
+ * copied into it once, so its settings carry over.
+ */
+export function readSharedSettings(dataDir: string, appFile = path.join(appDataDir(), "settings.json")): Record<string, unknown> | null {
+  const file = sharedSettingsPath(dataDir);
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    const copied = sharedOnly(readAppSettings(appFile));
+    try {
+      mkdirSync(dataDir, { recursive: true });
+      // `wx`: another process copying at the same moment wrote the same, first
+      writeFileSync(file, `${JSON.stringify(copied, null, 2)}\n`, { flag: "wx" });
+    } catch {
+      // There now, or an unwritable data folder: read from the copy next time
+    }
+    return copied;
+  }
+  try {
+    const raw: unknown = JSON.parse(text);
+    return raw !== null && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Change shared settings: `patch`'s shared keys replace the saved ones,
+ * the file's other keys kept. Written whole, by temp file and rename.
+ */
+export function writeSharedSettings(dataDir: string, patch: Record<string, unknown>, appFile?: string): Record<string, unknown> {
+  const file = sharedSettingsPath(dataDir);
+  const next = { ...(readSharedSettings(dataDir, appFile) ?? {}), ...sharedOnly(patch) };
+  const temporary = `${file}.${process.pid}.tmp`;
+  mkdirSync(dataDir, { recursive: true });
+  writeFileSync(temporary, `${JSON.stringify(next, null, 2)}\n`);
+  renameSync(temporary, file);
+  return next;
+}
+
+/**
+ * A change to the shared settings from a page, checked as the desktop's
+ * settings panel checks it: only the keys it edits, each valid, else
+ * refused. Resolves to the patch to write.
+ */
+export function sharedSettingsPatch(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Expected settings");
+  const changes = value as Record<string, unknown>;
+  const patch: Record<string, unknown> = {};
+  for (const key of Object.keys(changes)) {
+    const v = changes[key];
+    switch (key) {
+      case "skipDirs":
+        if (!Array.isArray(v) || !v.every((name) => typeof name === "string")) throw new Error("skipDirs must be a list of folder names");
+        patch[key] = skipDirsSetting(v);
+        break;
+      case "maxDepth":
+        if (v !== null && maxDepthSetting(v) === null) throw new Error("maxDepth must be a positive whole number or null");
+        patch[key] = v;
+        break;
+      case "frameworks":
+      case "reviewIntroOn":
+        if (typeof v !== "boolean") throw new Error(`${key} must be true or false`);
+        patch[key] = v;
+        break;
+      case "reviewIntro":
+        if (typeof v !== "string") throw new Error("reviewIntro must be text");
+        patch[key] = reviewIntroTextSetting(v);
+        break;
+      case "theme":
+        if (!isTheme(v)) throw new Error("Theme must be system, light or dark");
+        patch[key] = v;
+        break;
+      case "editor":
+        if (v !== null && typeof v !== "string") throw new Error("editor must be text or null");
+        patch[key] = typeof v === "string" && v.trim() !== "" ? v.trim() : null;
+        break;
+      default:
+        throw new Error(`Not a setting: ${key}`);
+    }
+  }
+  return patch;
+}
+
+/** The shared settings, each valid, with its default where it's missing: what a page shows. */
+export function sharedSettingsView(raw: Record<string, unknown>): {
+  skipDirs: string[];
+  maxDepth: number | null;
+  frameworks: boolean;
+  reviewIntroOn: boolean;
+  reviewIntro: string;
+  theme: Theme;
+  editor: string | null;
+  defaultSkipDirs: readonly string[];
+} {
+  return {
+    skipDirs: skipDirsSetting(raw["skipDirs"]),
+    maxDepth: maxDepthSetting(raw["maxDepth"]),
+    frameworks: frameworksSetting(raw["frameworks"]),
+    reviewIntroOn: reviewIntroOnSetting(raw["reviewIntroOn"]),
+    reviewIntro: reviewIntroTextSetting(raw["reviewIntro"]),
+    theme: isTheme(raw["theme"]) ? raw["theme"] : "system",
+    editor: typeof raw["editor"] === "string" && raw["editor"].trim() !== "" ? raw["editor"].trim() : null,
+    defaultSkipDirs: DEFAULT_SKIP_DIRS,
+  };
 }

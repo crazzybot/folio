@@ -9,12 +9,12 @@
 
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { git, gitOrNull } from "../../packages/core/src/git";
-import { countTasks } from "../../packages/core/src/headings";
-import type { RoundDocument, WorkRound } from "../../packages/core/src/desktopState";
+import { git, gitOrNull } from "./git";
+import { countTasks } from "./headings";
+import type { RoundDocument, WorkRound } from "./desktopState";
 import { parseStatus } from "./git";
 
-export type { RoundDocument, RoundTasks, WorkRound } from "../../packages/core/src/desktopState";
+export type { RoundDocument, RoundTasks, WorkRound } from "./desktopState";
 
 // What the document list counts as Markdown (the scanner's extensions)
 const MARKDOWN = /\.(md|markdown)$/i;

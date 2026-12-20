@@ -11,13 +11,10 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { isRecordId } from "../../packages/core/src/marks";
+import { isRecordId } from "./marks";
 
 const MARKDOWN_EXTENSIONS = new Set([".md", ".markdown"]);
 const DEBOUNCE_MS = 150;
-
-let watcher: fs.FSWatcher | null = null;
-let timer: NodeJS.Timeout | undefined;
 
 /**
  * Whether a change to `filename` (relative to the workspace) can affect the
@@ -36,18 +33,16 @@ function isRelevant(filename: string | null, skipDirs: ReadonlySet<string>): boo
 
 /**
  * Watch `workspace`, calling `onChange` (debounced) after relevant changes.
- * Replaces any previous watch; pass null to stop watching.
+ * Returns a function that stops watching.
  */
-export function watchWorkspace(
-  workspace: string | null,
-  skipDirs: ReadonlySet<string>,
-  onChange: () => void,
-): void {
-  watcher?.close();
-  watcher = null;
-  clearTimeout(timer);
-  if (workspace === null) return;
-
+export function watchWorkspace(workspace: string, skipDirs: ReadonlySet<string>, onChange: () => void): () => void {
+  let watcher: fs.FSWatcher | null = null;
+  let timer: NodeJS.Timeout | undefined;
+  const stop = () => {
+    clearTimeout(timer);
+    watcher?.close();
+    watcher = null;
+  };
   try {
     watcher = fs.watch(workspace, { recursive: true }, (_event, filename) => {
       if (!isRelevant(filename, skipDirs)) return;
@@ -56,13 +51,11 @@ export function watchWorkspace(
     });
   } catch {
     // Missing or unreadable folder: the app still works, just without live reload
-    return;
+    return stop;
   }
   // E.g. the workspace folder itself was deleted
-  watcher.on("error", () => {
-    watcher?.close();
-    watcher = null;
-  });
+  watcher.on("error", stop);
+  return stop;
 }
 
 /**
@@ -95,9 +88,11 @@ export function watchMarks(
   try {
     fs.mkdirSync(folder, { recursive: true });
     marksWatcher = fs.watch(folder, (_event, filename) => {
-      // A record's file is its id and .json; the temp files of a write are left out
-      const id = filename === null ? null : filename.replace(/\.json$/, "");
-      if (id !== null && (id === filename || !isRecordId(id))) return;
+      // A record's file is its id and .json. A write goes through a temp file
+      // (<id>.<hex>.tmp) and a rename, and macOS sometimes reports only the
+      // temp name: it stands for its record, which check() reads
+      const id = filename === null ? null : (/^(.+)\.(?:json|[0-9a-f]{8}\.tmp)$/.exec(filename)?.[1] ?? "");
+      if (id !== null && !isRecordId(id)) return;
       pending.add(id);
       clearTimeout(marksTimer);
       marksTimer = setTimeout(() => void check(), DEBOUNCE_MS);

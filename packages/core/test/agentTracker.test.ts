@@ -3,8 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { AgentTracker, sessionsFor } from "../src/agents";
-import { messagesFor, stopRequested, writePresence } from "../../packages/core/src/agents";
-import type { AgentPresence } from "../../packages/core/src/agents";
+import { messagesFor, stopRequested, writePresence } from "../src/agents";
+import type { AgentPresence } from "../src/agents";
 
 const work = realpathSync(mkdtempSync(path.join(os.tmpdir(), "folio-agents-ws-")));
 mkdirSync(path.join(work, "projects", "Api"), { recursive: true });

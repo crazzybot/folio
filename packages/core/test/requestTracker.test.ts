@@ -3,10 +3,10 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { messagesFor } from "../../packages/core/src/agents";
-import type { AgentSession, GitState } from "../../packages/core/src/desktopState";
-import { realPath } from "../../packages/core/src/marks";
-import { answerRequest, readRequests } from "../../packages/core/src/requests";
+import { messagesFor } from "../src/agents";
+import type { AgentSession, GitState } from "../src/desktopState";
+import { realPath } from "../src/marks";
+import { answerRequest, readRequests } from "../src/requests";
 import { newsText, RequestTracker } from "../src/requests";
 import type { MessageRequest, RequestNews } from "../src/requests";
 

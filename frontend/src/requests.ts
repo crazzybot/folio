@@ -2,7 +2,7 @@
  * requests.ts — The Messages panel's logic (docs/design/request-answers.md):
  * the requests sent to agents as a chat, each with what came back under it,
  * their states in words, and what's new for the status bar. The desktop app
- * keeps the requests (desktop/src/requests.ts); the live demo has none.
+ * keeps the requests (packages/core/src/requests.ts); the live demo has none.
  */
 
 import { useEffect, useState } from "react";
