@@ -49,7 +49,7 @@ beforeAll(async () => {
 afterAll(async () => {
   daemon.stop(false);
   await new Promise((resolve) => setTimeout(resolve, 50));
-  rmSync(dataDir, { recursive: true, force: true });
+  rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 });
 
 describe("documents", () => {

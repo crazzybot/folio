@@ -29,9 +29,11 @@ beforeEach(() => {
   daemons = [];
 });
 
-afterEach(() => {
+afterEach(async () => {
   for (const d of daemons) d.stop(false);
-  rmSync(dataDir, { recursive: true, force: true });
+  // Windows: a workspace's watchers let go of the folder a moment after they close
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 });
 
 describe("the server process", () => {

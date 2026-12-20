@@ -47,7 +47,7 @@ beforeEach(async () => {
 afterEach(async () => {
   daemon.stop(false);
   await sleep(50);
-  rmSync(dataDir, { recursive: true, force: true });
+  rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 });
 
 describe("the UI", () => {
