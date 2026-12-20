@@ -22,7 +22,7 @@ names still exist.
 | spec-kit and OpenSpec layouts: units, parts, state | `packages/core/src/presets.ts`, `detectFrameworks` in `packages/core/src/scanner.ts`; in the app, `frontend/src/frameworks.ts` |
 | Files changing on disk | `packages/core/src/watcher.ts`, the `notify…` functions in `desktop/src/main.ts` |
 | Git (read-only) | `packages/core/src/git.ts`; this round: `packages/core/src/round.ts`, `frontend/src/round.ts` |
-| The review loop and the MCP server | `packages/mcp/src/folio.ts`, `packages/core/src/reviewNotes.ts`, `packages/core/src/agents.ts`, `plugins/folio/skills/` |
+| The review loop and the MCP server | `packages/mcp/src/folio.ts`, `packages/mcp/src/remote.ts` (the session on the Folio server), `packages/mcp/src/wait.ts` (`folio-wait`), `packages/mcp/src/serve/sessions.ts`, `packages/core/src/reviewNotes.ts`, `packages/core/src/agents.ts`, `plugins/folio/skills/` |
 | Links in messages, paths in inline code, the editor at a line | `frontend/src/messageLinks.ts`, `frontend/src/components/MessageText.tsx`, `frontend/src/components/CodeReference.tsx`, `frontend/src/sourceLines.ts`, `packages/core/src/editorCommand.ts` |
 | The agent panel | `desktop/src/agentPanel.ts`, `frontend/src/agent/main.ts` |
 | Messages: requests sent to agents and their answers, a tab of the agent panel | `packages/core/src/requests.ts`, `frontend/src/requests.ts`, `frontend/src/conversations.ts` (the list: collapsed, filtered, searched), `frontend/src/components/MessagesPanel.tsx` (drawn by the page in the panel's room: `PanelTab` in `desktop/src/agentPanel.ts`) |
@@ -38,10 +38,11 @@ Each feature's design doc is in `docs/design/`, named after it.
 
 ```
  desktop/src/main.ts (Electron main)          packages/mcp (run by the agent, stdio)
-   core Workspace, IPC handlers,                Folio class over the same core
+   core Workspace, IPC handlers,                tools → remote.ts → the socket ↓
    app:// + CSP                                 serve/: `folio-mcp serve`, the Folio
         ▲ invoke              │ "marks:changed" …   server: a core Workspace per folder,
-        │ window.markdownApi  ▼                     HTTP API + SSE, the UI + CSP
+        │ window.markdownApi  ▼                     each agent's Folio (sessions.ts),
+                                                    HTTP API + SSE, the UI + CSP
  desktop/src/preload.ts ── frontend/src (React)         ▲ fetch, x-folio-token │
                             api.ts → DataSource         │                      ▼
                               desktop: IPC        frontend/src/http/httpApi.ts: the
@@ -59,7 +60,8 @@ Each feature's design doc is in `docs/design/`, named after it.
 - The app and the MCP servers **never talk to each other**. They read and
   write files in `~/.folio` (atomic rename) and watch them. The Folio
   server is one of them: its tabs see the app's changes through those
-  files, and the other way round.
+  files, and the other way round. An MCP process calls its session on
+  the Folio server over the socket (`packages/mcp/src/remote.ts`).
 - **A browser tab uses the desktop's API.** `frontend/src/http/httpApi.ts`
   implements `window.markdownApi` over the Folio server's HTTP API, with
   `browser: true`; `main.tsx` installs it before the app loads. In

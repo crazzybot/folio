@@ -6,8 +6,9 @@
  * (packages/core/src/workspace.ts): the scan, a watcher, git, the agents and
  * requests on it.
  *
- * A workspace closes once no tab has been on it for a while: long enough
- * for a reload, or for the tab `/folio:open` opens to connect.
+ * A workspace closes once no tab and no agent's session has been on it for
+ * a while: long enough for a reload, or for the tab `/folio:open` opens to
+ * connect.
  */
 
 import { createHash } from "node:crypto";
@@ -26,6 +27,7 @@ export interface OpenWorkspace {
 
 interface Entry extends OpenWorkspace {
   tabs: number;
+  sessions: number;
   closeTimer: NodeJS.Timeout | undefined;
 }
 
@@ -49,7 +51,7 @@ export class Workspaces {
     const id = workspaceId(real);
     let entry = this.open.get(id);
     if (entry === undefined) {
-      entry = { id, root: real, token: newToken(), backend: this.create(real, id), tabs: 0, closeTimer: undefined };
+      entry = { id, root: real, token: newToken(), backend: this.create(real, id), tabs: 0, sessions: 0, closeTimer: undefined };
       this.open.set(id, entry);
       entry.backend.open();
       // Until a tab comes, it may never: closed after the grace like an empty one
@@ -62,18 +64,22 @@ export class Workspaces {
     return this.open.get(id);
   }
 
-  /** Count a tab on workspace `id` until the function returned is called; it closes once none is left. */
-  attach(id: string): () => void {
+  /**
+   * Count a tab, or an agent's session, on workspace `id` until the
+   * function returned is called; it closes once neither is left.
+   */
+  attach(id: string, kind: "tab" | "session" = "tab"): () => void {
     const entry = this.open.get(id);
     if (entry === undefined) return () => {};
-    entry.tabs++;
+    const key = kind === "tab" ? "tabs" : "sessions";
+    entry[key]++;
     clearTimeout(entry.closeTimer);
     let released = false;
     return () => {
       if (released) return;
       released = true;
-      entry.tabs--;
-      if (entry.tabs === 0) this.closeLater(entry);
+      entry[key]--;
+      if (entry.tabs === 0 && entry.sessions === 0) this.closeLater(entry);
     };
   }
 
@@ -89,8 +95,8 @@ export class Workspaces {
 
   /**
    * Close workspace `id`: its backend stops, and its token opens nothing
-   * any more. Agents' loops on it go on: the review loop doesn't go through
-   * the server yet, and the desktop app may have the folder open.
+   * any more. Only once its sessions have gone: an agent's loop goes on
+   * while its MCP process runs.
    */
   async close(id: string): Promise<void> {
     const entry = this.open.get(id);

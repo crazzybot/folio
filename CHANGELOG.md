@@ -23,6 +23,9 @@ turns them into the next release's section.
   depth, frameworks, the review notes' instructions, the theme and the
   editor) are kept in `~/.folio/settings.json`, copied once from the
   app's own file. **Open settings.json** in Settings opens that file.
+- A coding agent's Folio tools go through the Folio server, which starts
+  on the agent's first call and keeps its notes, replies and waits. The
+  tools and the background wait's command don't change.
 
 ### Fixed
 

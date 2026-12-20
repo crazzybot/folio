@@ -44,6 +44,7 @@ import type { ServerFiles, ServerInfo } from "./files";
 import { ApiError, errorStatus, fields, handleApi } from "./api";
 import { EventStreams } from "./events";
 import { hostAllowed, originAllowed, TOKEN_HEADER } from "./security";
+import { Sessions } from "./sessions";
 import { CLOSE_GRACE_MS, Workspaces } from "./workspaces";
 
 export const IDLE_MS = 10 * 60_000;
@@ -120,6 +121,8 @@ export class Daemon {
   private stopped = false;
   info: ServerInfo | null = null;
   readonly workspaces: Workspaces;
+  /** The agents' MCP processes attached (sessions.ts). */
+  readonly sessions: Sessions;
   readonly marks: MarksStore;
   readonly reads: ReadsStore;
   readonly events = new EventStreams();
@@ -138,6 +141,7 @@ export class Daemon {
     this.viewState = new ViewState(path.join(options.dataDir, "browser-view-state.json"));
     this.viewState.load();
     this.workspaces = new Workspaces((root, id) => this.backend(root, id), options.closeGraceMs ?? CLOSE_GRACE_MS);
+    this.sessions = new Sessions({ dataDir: options.dataDir, workspaces: this.workspaces, settings: () => this.settings() });
   }
 
   private settings(): Record<string, unknown> {
@@ -328,8 +332,24 @@ export class Daemon {
       res.once("finish", () => setImmediate(() => this.stop()));
       return;
     }
-    // The socket only: opening a folder, a workspace's token for a tab, and asking its tabs for attention
+    // The socket only: agents' sessions, opening a folder, a workspace's token for a tab, and asking its tabs for attention
     if (via === "socket") {
+      if (req.method === "POST" && route === "/sessions") {
+        await this.sessions.attach(await readJson(req), res);
+        return;
+      }
+      const session = /^\/api\/sessions\/(\d+)(\/.*)$/.exec(route);
+      if (session !== null) {
+        // A long-poll ends when its caller goes: the agent was interrupted, or folio-wait stopped
+        const abort = new AbortController();
+        res.once("close", () => {
+          if (!res.writableFinished) abort.abort();
+        });
+        const body = req.method === "GET" ? undefined : await readJson(req);
+        const result = await this.sessions.handle(Number(session[1]), req.method ?? "GET", session[2] ?? "", url.searchParams, body, abort.signal);
+        if (!res.destroyed) sendJson(res, 200, result);
+        return;
+      }
       if (req.method === "POST" && route === "/w") {
         sendJson(res, 200, await this.openWorkspace(await readJson(req)));
         return;
@@ -471,6 +491,7 @@ export class Daemon {
     clearTimeout(this.idleTimer);
     for (const stop of this.stopWatching.splice(0)) stop();
     this.events.close();
+    this.sessions.endAll();
     void this.workspaces.closeAll();
     this.socketServer?.close();
     this.socketServer?.closeAllConnections();

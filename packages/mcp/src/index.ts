@@ -6,14 +6,11 @@
  *   folio-mcp wait --session <pid> --since <time> [--root …] [--data-dir …] [--client <name>]
  *   folio-mcp serve [--sample] [--data-dir <folder>]
  *
- * The root defaults to the working directory the agent starts it in; marks
- * are read and written in ~/.folio, as the app does, whether or not the app
- * is running.
+ * The root defaults to the working directory the agent starts it in. The
+ * tools call the agent's session on the Folio server (remote.ts), started
+ * if none runs.
  *
- * `wait` is the background wait (docs/design/background-wait.md): the server
- * hands the agent this command line, the agent runs it in the background,
- * and its exit wakes the agent when notes are sent. It speaks for the server
- * session `--session` in the app, and prints one line for the agent.
+ * `wait` is the background wait (wait.ts).
  *
  * `serve` runs the Folio server (serve/daemon.ts), one per user: the clients
  * that need it start it, detached; it exits once it has had no client for
@@ -22,12 +19,12 @@
 
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { parseArgs } from "node:util";
-import { processAlive } from "../../core/src/agents";
 import { defaultDataDir } from "../../core/src/marks";
-import { Folio } from "./folio";
 import { writeLauncher } from "./launcher";
+import { RemoteFolio } from "./remote";
 import { serve } from "./serve/daemon";
 import { createServer } from "./server";
+import { BACKGROUND_WAIT_MS, waitForSend, waitLine } from "./wait";
 
 const USAGE = `Usage: folio-mcp [--root <folder>] [--data-dir <folder>]
 
@@ -49,9 +46,6 @@ its own when needed; it exits after ten minutes with no client.
 
   --sample             Also open a copy of a sample project, and print its link
 `;
-
-// A background wait gives up after this long, and says to run it again
-const BACKGROUND_WAIT_MS = 8 * 60 * 60_000;
 
 async function main(): Promise<void> {
   // A wait from another version of the launcher may pass flags this one
@@ -110,7 +104,10 @@ async function main(): Promise<void> {
     return;
   }
   const dataDir = flag("data-dir") ?? defaultDataDir();
-  const folio = new Folio({ root: flag("root") ?? process.cwd(), dataDir });
+  const root = flag("root") ?? process.cwd();
+  // This very process's node and bundle start the server: the newest client's version
+  const command = { node: process.execPath, script: process.argv[1] ?? "folio-mcp" };
+  const folio = new RemoteFolio({ root, dataDir, command });
   // The presence file says a session is waiting: it goes with the session.
   // Signals otherwise end the process without the exit event
   process.on("exit", () => folio.leave());
@@ -138,32 +135,20 @@ async function backgroundWait(args: WaitArgs): Promise<void> {
     process.stderr.write(`wait needs --session <pid> and --since <time>\n\n${USAGE}`);
     process.exit(2);
   }
-  const timeout = args["timeout-seconds"] === undefined ? BACKGROUND_WAIT_MS : Number(args["timeout-seconds"]) * 1000;
-  const folio = new Folio({
-    root: args.root ?? process.cwd(),
-    dataDir: args["data-dir"] ?? defaultDataDir(),
-    session,
-    watch: false,
-  });
   // Stopped by the agent (the user stopped the loop): no longer waiting in the app
   const abort = new AbortController();
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(signal, () => abort.abort());
-
-  const result = await folio.waitForSend(
-    { since, timeoutMs: timeout, signal: abort.signal, alive: () => processAlive(session) },
-    args.client ?? "Claude Code",
-  );
-  const say = (line: string) => process.stdout.write(`${line}\n`);
-  if (result === "sent") {
-    say(`Notes or a message sent from Folio. Get them with folio_wait_for_review, since: "${since}", then address them and start the background wait again.`);
-  } else if (result === "ended" || result === "closed" || result === "quit") {
-    const why = { ended: "The user ended the review loop in Folio", closed: "The user closed this folder in Folio", quit: "Folio was closed" }[result];
-    say(`${why}, which ends the review loop. Don't wait again unless the user asks you to; tell them in one line that the loop has ended.`);
-  } else if (result === null && !abort.signal.aborted) {
-    say(`Still no notes. Run folio_background_wait again with since: "${since}" to keep waiting.`);
-  }
-  // "gone" or stopped: nothing to tell an agent that isn't there or stopped it
-  folio.close();
+  const result = await waitForSend({
+    root: args.root ?? process.cwd(),
+    dataDir: args["data-dir"] ?? defaultDataDir(),
+    session,
+    since,
+    client: args.client ?? "Claude Code",
+    timeoutMs: args["timeout-seconds"] === undefined ? BACKGROUND_WAIT_MS : Number(args["timeout-seconds"]) * 1000,
+    signal: abort.signal,
+  });
+  const line = waitLine(result, since, abort.signal.aborted);
+  if (line !== null) process.stdout.write(`${line}\n`);
   process.exit(0);
 }
 

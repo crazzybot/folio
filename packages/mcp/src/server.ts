@@ -1,5 +1,6 @@
 /**
- * server.ts — The MCP server: six tools over Folio (folio.ts) for a coding
+ * server.ts — The MCP server: seven tools over a Folio session (folio.ts: in
+ * this process, or run by the Folio server, remote.ts) for a coding
  * agent. The descriptions are the agent's instructions, so they say what to
  * do with the notes as well as what each tool returns.
  */
@@ -7,8 +8,10 @@
 import { CLIENT_INFO_META_KEY, McpServer } from "@modelcontextprotocol/server";
 import type { CallToolResult, ServerContext } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { addNotesInput, listInput, notesInput, replyInput } from "./schemas";
 import { defaultDataDir } from "../../core/src/marks";
-import { agentName, Folio, FolioError } from "./folio";
+import { agentName, FolioError } from "./folio";
+import type { FolioSession } from "./folio";
 import { launcherWord, shellWord } from "./launcher";
 import { ServerTooOld } from "./serve/client";
 import { openDeps, openWorkspace } from "./serve/open";
@@ -43,7 +46,7 @@ export interface ServerOptions {
   open?: OpenDeps;
 }
 
-export function createServer(folio: Folio, options: ServerOptions = {}): McpServer {
+export function createServer(folio: FolioSession, options: ServerOptions = {}): McpServer {
   const server = new McpServer(
     { name: "folio", title: "Folio", version: VERSION },
     {
@@ -74,12 +77,7 @@ export function createServer(folio: Folio, options: ServerOptions = {}): McpServ
         `List the Markdown documents under ${folio.root} that Folio shows: absolute path, title, status, tags, ` +
         "and how many review notes are waiting on you (openNotes). Filter by folder, status (as written in the document, e.g. proposed), tag, " +
         "or withOpenNotes to find the documents the user has left notes on.",
-      inputSchema: z.object({
-        folder: z.string().optional().describe("Only documents in this folder: absolute, or relative to the project"),
-        status: z.string().optional().describe("Only documents with this status, e.g. proposed"),
-        tag: z.string().optional().describe("Only documents with this tag"),
-        withOpenNotes: z.boolean().optional().describe("Only documents with review notes waiting on you"),
-      }),
+      inputSchema: listInput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     (input) =>
@@ -101,11 +99,7 @@ export function createServer(folio: Folio, options: ServerOptions = {}): McpServ
         "Then edit the documents yourself to address the notes, keeping each document's structure and language; Folio never edits files. " +
         "Answer every note you acted on or have a question about with folio_reply. " +
         "Fetching marks the notes as sent, so a second call returns only new ones unless includeSent is set.",
-      inputSchema: z.object({
-        paths: z.array(z.string()).optional().describe("Documents to get notes for: absolute, or relative to the project"),
-        includeSent: z.boolean().optional().describe("Also notes sent before and not answered yet"),
-        includeAddressed: z.boolean().optional().describe("Also notes already marked addressed"),
-      }),
+      inputSchema: notesInput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     (input, ctx) =>
@@ -321,32 +315,7 @@ export function createServer(folio: Folio, options: ServerOptions = {}): McpServ
         "Say what you changed, never that the note is resolved: the user resolves or reopens addressed notes; you can't resolve, edit or delete them. Keep replies short: a sentence or two. " +
         "For a message (its line reads \"Message from the user (message 1a2b3c4d)\"), give messageId instead of noteId once you've done what it asks or can't: " +
         "what you did, with addressed: true when it's done (\"Committed abc123 on feat/x\"), or a question, with options when it's a choice.",
-      inputSchema: z.object({
-        noteId: z.string().optional().describe("The note's id from folio_get_review_notes (8 hex digits)"),
-        path: z.string().optional().describe("Instead of noteId: the document whose overall note (or status change) you're answering"),
-        messageId: z
-          .string()
-          .optional()
-          .describe("Instead of noteId: the user's message from Folio you're answering, as its line gives it (8 hex digits)"),
-        text: z.string().min(1).max(10_000).describe("Your reply, in Markdown"),
-        addressed: z.boolean().optional().describe("true when you changed the document to address the note, or did what the message asked"),
-        passage: z
-          .string()
-          .min(1)
-          .max(20_000)
-          .optional()
-          .describe("The text that replaced the quoted passage, copied exactly from the file after your edit (a note on a passage only)"),
-        options: z
-          .array(z.string().min(1).max(200))
-          .min(2)
-          .max(4)
-          .optional()
-          .describe("For a question that's a choice: 2 to 4 options, one line each; leave addressed out (a note on a passage only)"),
-        kind: z
-          .enum(["question"])
-          .optional()
-          .describe("question when your reply asks the user something to answer in words; leave addressed out"),
-      }),
+      inputSchema: replyInput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     (input, ctx) => answer(async () => text(await folio.reply(input, client(ctx)))),
@@ -365,26 +334,7 @@ export function createServer(folio: Folio, options: ServerOptions = {}): McpServ
         "Each passage is copied exactly from the file as it is now, short and specific: a sentence or a phrase, unique in the document. " +
         "If one isn't in the file, nothing is saved. The user's answers come with their next review notes (folio_get_review_notes or folio_wait_for_review): " +
         "record each decision in the document and answer the note with folio_reply, addressed: true.",
-      inputSchema: z.object({
-        path: z.string().describe("The document: absolute, or relative to the project"),
-        notes: z
-          .array(
-            z.object({
-              passage: z.string().min(1).max(20_000).describe("The text the note is on, copied exactly from the file"),
-              text: z.string().min(1).max(10_000).describe("Your question or comment, in Markdown"),
-              kind: z.enum(["question", "decision", "comment"]),
-              options: z
-                .array(z.string().min(1).max(200))
-                .min(2)
-                .max(4)
-                .optional()
-                .describe("A decision's options, one line each; only for kind: decision"),
-            }),
-          )
-          .min(1)
-          .max(20)
-          .describe("Up to 20 notes on this document"),
-      }),
+      inputSchema: addNotesInput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     (input, ctx) => answer(async () => text(await folio.addNotes(input, client(ctx)))),

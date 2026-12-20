@@ -59,6 +59,30 @@ export interface FolioOptions {
    * (background-wait.md).
    */
   session?: number;
+  /**
+   * Where the agent runs, for the app's presence file. Default: this
+   * process's environment, as it is at each wait. The Folio server runs a session's Folio, and
+   * passes the environment its MCP process sent (serve/sessions.ts).
+   */
+  agentEnv?: AgentEnv;
+}
+
+/** What the app learns of where an agent runs, from its MCP process's environment. */
+export interface AgentEnv {
+  /** Set by Folio's agent panel for the agent it starts, which passes it on to us. */
+  panelSession?: string | undefined;
+  /** Where the agent runs, for the app to tell apart sessions in one folder. */
+  entrypoint?: string | undefined;
+  terminal?: string | undefined;
+}
+
+/** This process's AgentEnv. */
+export function agentEnv(env: NodeJS.ProcessEnv = process.env): AgentEnv {
+  const value = (name: string) => {
+    const v = env[name];
+    return v === undefined || v === "" ? undefined : v;
+  };
+  return { panelSession: value("FOLIO_AGENT_SESSION"), entrypoint: value("CLAUDE_CODE_ENTRYPOINT"), terminal: value("TERM_PROGRAM") };
 }
 
 /** A document as `folio_list_documents` returns it. */
@@ -134,7 +158,30 @@ export interface AddNotesRequest {
   notes: AgentNoteRequest[];
 }
 
-export class Folio {
+/**
+ * What the MCP tools need of a session (server.ts): a Folio in this
+ * process, or the one the Folio server runs for it (remote.ts).
+ */
+export interface FolioSession {
+  readonly root: string;
+  readonly dataDir: string;
+  /** The MCP process's id: the session's presence is named by it. */
+  readonly session: number;
+  listDocuments(filter?: ListFilter): Promise<ListedDocument[]>;
+  reviewNotes(request: NotesRequest, client: string): Promise<ReviewNotes | null>;
+  waitForReview(request: WaitRequest, client: string): Promise<SentNotes | StopReason | null>;
+  reply(request: ReplyRequest, client: string): Promise<string>;
+  addNotes(request: AddNotesRequest, client: string): Promise<string>;
+}
+
+/** Review notes as `folio_get_review_notes` gives them. */
+export interface ReviewNotes {
+  text: string;
+  notes: number;
+  documents: number;
+}
+
+export class Folio implements FolioSession {
   readonly root: string;
   readonly dataDir: string;
   /** The session's process id: its presence and stop files are named by it. */
@@ -144,6 +191,7 @@ export class Folio {
   private readonly delivered = new Set<string>();
   private readonly settings: () => Record<string, unknown>;
   private readonly watching: boolean;
+  private readonly env: AgentEnv | null;
   private scan: { key: string; documents: Promise<DocumentMeta[]> } | null = null;
   private watcher: FSWatcher | null = null;
 
@@ -154,6 +202,7 @@ export class Folio {
     this.settings = options.settings ?? (() => readSharedSettings(this.dataDir) ?? {});
     this.watching = options.watch ?? true;
     this.session = options.session ?? process.pid;
+    this.env = options.agentEnv ?? null;
   }
 
   close(): void {
@@ -257,7 +306,7 @@ export class Folio {
    * id and replies. Unsent notes become sent, and a round is recorded for
    * each document. Null when there's nothing to send.
    */
-  async reviewNotes(request: NotesRequest, client: string): Promise<{ text: string; notes: number; documents: number } | null> {
+  async reviewNotes(request: NotesRequest, client: string): Promise<ReviewNotes | null> {
     const all = await this.documents();
     let documents = all;
     if (request.paths !== undefined && request.paths.length > 0) {
@@ -438,11 +487,7 @@ export class Folio {
    */
   private async announce(status: { state: "waiting" | "working"; since: string; until?: string }, client: string): Promise<void> {
     try {
-      // Set by Folio's agent panel for the agent it starts, which passes it on to us
-      const panelSession = process.env["FOLIO_AGENT_SESSION"];
-      // Where the agent runs, for the app to tell apart sessions in one folder
-      const entrypoint = process.env["CLAUDE_CODE_ENTRYPOINT"];
-      const terminal = process.env["TERM_PROGRAM"];
+      const { panelSession, entrypoint, terminal } = this.env ?? agentEnv();
       // The loop started at its first wait; the file is gone once it ends
       const started = (await readPresence(this.dataDir, this.session))?.started ?? new Date().toISOString();
       await writePresence(this.dataDir, {
