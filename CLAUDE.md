@@ -79,7 +79,7 @@ Read `docs/agent/index.md` before designing a change or fixing a bug.
   pins scanner output; change it only on purpose, when the scanning rules
   change, and say why in the PR.
 - **Markdown is untrusted.** Don't loosen the sanitizer (`rehype-sanitize`),
-  the CSP in `desktop/src/main.ts`, the served file types or Electron's
+  the CSP in `packages/core/src/csp.ts`, the served file types or Electron's
   sandboxing without a clear reason stated in the PR.
 - **One version.** `desktop/` and `frontend/` share a version; only
   `scripts/release.mjs` changes it.

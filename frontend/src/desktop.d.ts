@@ -53,6 +53,12 @@ export interface AgentPanelTabState {
 }
 
 interface MarkdownDesktopApi {
+  /**
+   * Set in a browser tab served by the Folio server (http/httpApi.ts): the
+   * same API over HTTP, where the desktop's own parts (the agent panel,
+   * native menus and dialogs, the editor, Stored data) do nothing.
+   */
+  browser?: true;
   /** Node's process.platform of the host, e.g. "darwin". */
   platform: string;
   /** View preferences, kept in view-state.json by the main process (see storage.ts). */
@@ -173,7 +179,7 @@ interface MarkdownDesktopApi {
     /** Subscribe to changes from any window; returns an unsubscribe function. */
     onChange(callback: () => void): () => void;
   };
-  /** The workspace's git repositories (desktop/src/git.ts); null without git or a repository. */
+  /** The workspace's git repositories (packages/core/src/git.ts); null without git or a repository. */
   git: {
     state(): Promise<GitState | null>;
     /** The last commit that touched a document; null when none did. */
@@ -188,7 +194,7 @@ interface MarkdownDesktopApi {
     /** The branch menu's This Round… for the repository at `location`. */
     onShowRound(callback: (location: string) => void): () => void;
   };
-  /** Agents waiting for review notes on the workspace (desktop/src/agents.ts). */
+  /** Agents waiting for review notes on the workspace (packages/core/src/agents.ts). */
   agents: {
     list(): Promise<AgentSession[]>;
     /** End Review Loop for the sessions `pids`, in a native menu at the point (x, y). */
@@ -197,7 +203,7 @@ interface MarkdownDesktopApi {
     /** The user clicked a notification of agents' replies (desktop/src/replyAlerts.ts). */
     onShowReplies(callback: () => void): () => void;
   };
-  /** Messages sent to agents from Folio, and their answers (desktop/src/requests.ts). */
+  /** Messages sent to agents from Folio, and their answers (packages/core/src/requests.ts). */
   requests: {
     list(): Promise<MessageRequest[]>;
     /** A message from the Messages panel to sessions `to`; `inReplyTo`: the request it answers. Null when none is live. */

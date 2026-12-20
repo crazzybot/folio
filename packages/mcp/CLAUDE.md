@@ -21,6 +21,15 @@ Checks: `npm run typecheck && npm test && npm run build`.
   such, and update the plugin's skills in `plugins/folio/skills/` that
   rely on them.
 - **Node 20.19 is the floor** (`target` in the build), for users' agents.
+- **`folio-mcp serve` is the Folio server** (`src/serve/`,
+  docs/design/folio-server.md): one per user, started detached by the
+  first client, serving the UI to browser tabs. The build copies the
+  frontend's build into `dist/ui` and the sample into `dist/sample`; build
+  the frontend (and `npm run demo:bundle` in `desktop/`) first, or the
+  package has no UI.
+- **Its security is in `src/serve/security.ts` and `daemon.ts`'s
+  `refusal`**: per-workspace tokens, Host/Origin/Sec-Fetch-Site, the
+  socket-only routes. Don't loosen them without a reason stated in the PR.
 
 ## Traps
 

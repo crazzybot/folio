@@ -1,28 +1,37 @@
 /**
- * settings.ts — Persists user preferences as JSON in the app's userData
- * directory. Users edit the file directly (File → Settings…, like VS Code's
- * settings.json); changes are picked up while the app runs.
+ * settings.ts — The user's preferences, as JSON in two files:
+ *
+ * - the shared ones (skipped folders, depth, frameworks, the review notes'
+ *   opening line, theme, editor) in the data folder's settings.json, which
+ *   the MCP server and the Folio server read too (packages/core/src/settings.ts);
+ * - the app's own (the workspace, the agent panel's review loop) in its
+ *   userData directory. Older MCP servers read the shared keys there, so
+ *   they're written there too.
+ *
+ * Users edit the shared file directly (File → Settings…, like VS Code's
+ * settings.json); changes to either are picked up while the app runs.
  */
 
 import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
+import { defaultDataDir } from "../../packages/core/src/marks";
 import {
   DEFAULT_SKIP_DIRS,
   frameworksSetting,
+  isTheme,
   maxDepthSetting,
+  readSharedSettings,
   reviewIntroOnSetting,
   reviewIntroTextSetting,
+  sharedSettingsPath,
   skipDirsSetting,
+  writeSharedSettings,
 } from "../../packages/core/src/settings";
+import type { Theme } from "../../packages/core/src/settings";
 
-export type Theme = "system" | "light" | "dark";
-
-const THEMES: readonly Theme[] = ["system", "light", "dark"];
-
-export function isTheme(value: unknown): value is Theme {
-  return THEMES.some((theme) => theme === value);
-}
+export { isTheme };
+export type { Theme };
 
 export interface Settings {
   /** Folder whose markdown files are listed; null until the user picks one. */
@@ -63,8 +72,14 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   agentPanelReviewLoop: false,
 };
 
+/** The app's own settings file, in userData. */
 export function settingsPath(): string {
   return path.join(app.getPath("userData"), "settings.json");
+}
+
+/** The shared settings' file, which File → Settings… opens. */
+export function sharedPath(dataDir = defaultDataDir()): string {
+  return sharedSettingsPath(dataDir);
 }
 
 /** Validate each field, falling back to its default when missing or malformed. */
@@ -89,42 +104,63 @@ export function normalizeSettings(raw: Partial<Record<keyof Settings, unknown>>)
   };
 }
 
-/** The settings on disk, or null if the file is missing or not valid JSON. */
-function readSettingsFile(): Settings | null {
+/** The app's own file as saved: {} when it's missing, null when it isn't valid JSON (mid-edit). */
+function readOwnFile(): Record<string, unknown> | null {
+  let text: string;
   try {
-    const raw: unknown = JSON.parse(fs.readFileSync(settingsPath(), "utf8"));
-    if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
-    return normalizeSettings(raw as Partial<Record<keyof Settings, unknown>>);
+    text = fs.readFileSync(settingsPath(), "utf8");
+  } catch {
+    return {};
+  }
+  try {
+    const raw: unknown = JSON.parse(text);
+    return raw === null || typeof raw !== "object" || Array.isArray(raw) ? {} : (raw as Record<string, unknown>);
   } catch {
     return null;
   }
 }
 
-export function loadSettings(): Settings {
-  return readSettingsFile() ?? { ...DEFAULT_SETTINGS, skipDirs: [...DEFAULT_SETTINGS.skipDirs] };
+/**
+ * The settings on disk: the app's own, with the shared file's keys over
+ * them (copied there from the app's file the first time). Null while
+ * either file isn't valid JSON.
+ */
+function readSettingsFile(dataDir = defaultDataDir()): Settings | null {
+  const own = readOwnFile();
+  const shared = readSharedSettings(dataDir, settingsPath());
+  if (own === null || shared === null) return null;
+  return normalizeSettings({ ...own, ...shared } as Partial<Record<keyof Settings, unknown>>);
 }
 
-export function saveSettings(settings: Settings): void {
+export function loadSettings(dataDir = defaultDataDir()): Settings {
+  return readSettingsFile(dataDir) ?? { ...DEFAULT_SETTINGS, skipDirs: [...DEFAULT_SETTINGS.skipDirs] };
+}
+
+/** Save both files: the shared keys in the data folder, everything in the app's (for older MCP servers). */
+export function saveSettings(settings: Settings, dataDir = defaultDataDir()): void {
+  writeSharedSettings(dataDir, { ...settings }, settingsPath());
   fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
   fs.writeFileSync(settingsPath(), JSON.stringify(settings, null, 2) + "\n");
 }
 
 /**
- * Call `onChange` with the new settings whenever settings.json is saved.
+ * Call `onChange` with the new settings whenever either settings.json is
+ * saved, by the user, or by a browser tab through the Folio server.
  * Unparseable intermediate states (mid-edit) are ignored rather than
  * resetting everything to defaults.
  */
-export function watchSettings(onChange: (settings: Settings) => void): void {
-  const file = settingsPath();
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+export function watchSettings(onChange: (settings: Settings) => void, dataDir = defaultDataDir()): void {
   let timer: NodeJS.Timeout | undefined;
-  // Watch the folder, not the file: editors often save by replacing the file
-  fs.watch(path.dirname(file), (_event, filename) => {
-    if (filename !== path.basename(file)) return;
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      const next = readSettingsFile();
-      if (next !== null) onChange(next);
-    }, 200);
-  });
+  for (const file of [settingsPath(), sharedPath(dataDir)]) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    // Watch the folder, not the file: editors often save by replacing the file
+    fs.watch(path.dirname(file), (_event, filename) => {
+      if (filename !== path.basename(file)) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const next = readSettingsFile(dataDir);
+        if (next !== null) onChange(next);
+      }, 200);
+    });
+  }
 }

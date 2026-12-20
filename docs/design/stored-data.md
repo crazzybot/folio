@@ -274,7 +274,7 @@ the page says so.
   and what a removal takes. It deletes nothing itself, so the rules can be
   tested without a Trash. The types the page needs are in
   `storedDataTypes.ts`, without Node.
-- `desktop/src/storedData.ts`: moving the files, putting them back, what a
+- `packages/core/src/storedData.ts`: moving the files, putting them back, what a
   start finishes, and the confirmations' words. The Trash is an argument,
   so it's tested without Electron.
 - `MarksStore`, `ReadsStore`: take records out through each store's queue,

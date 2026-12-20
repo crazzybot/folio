@@ -16,6 +16,9 @@ import styles from "./SettingsPanel.module.css";
 
 const desktop = window.markdownApi;
 const IS_MAC = desktop?.platform === "darwin";
+// A browser tab served by the Folio server: the shared settings, without the
+// desktop's own (the folder, the editor, Stored data, the agent panel)
+const BROWSER = desktop?.browser === true;
 
 interface SettingsPanelProps {
   onClose: () => void;
@@ -183,11 +186,20 @@ export default function SettingsPanel(props: SettingsPanelProps): React.ReactEle
             </Section>
 
             {/* The demo keeps its marks in the page, where an agent can't reach them */}
-            {desktop && <AgentsSection />}
+            {desktop && !BROWSER && <AgentsSection />}
             {desktop && (
               <DesktopSettingsSections
                 frameworks={props.frameworks}
-                storedData={
+                storedData={BROWSER ? (
+                  <Section title="Stored data">
+                    <div className={styles.row}>
+                      <span className={styles.label}>
+                        What Folio keeps for each folder
+                        <span className={styles.hint}>See and remove it in the Folio desktop app, under Settings</span>
+                      </span>
+                    </div>
+                  </Section>
+                ) : 
                   <Section title="Stored data">
                     <div className={styles.row}>
                       <span className={styles.label}>
@@ -205,7 +217,7 @@ export default function SettingsPanel(props: SettingsPanelProps): React.ReactEle
               />
             )}
             {/* The desktop app has them under Help → Third-Party Licenses */}
-            {!desktop && (
+            {(!desktop || BROWSER) && (
               <footer className={styles.footer}>
                 <a
                   className={styles.linkBtn}
@@ -455,9 +467,12 @@ function DesktopSettingsSections({ frameworks, storedData }: DesktopSectionsProp
               {/* Isolated left-to-right, so the right-to-left cut doesn't move the leading "/" */}
               <bdi>{settings.workspace ?? "None chosen"}</bdi>
             </span>
-            <button type="button" className={styles.button} onClick={() => void api.chooseWorkspace()}>
-              Change…
-            </button>
+            {/* A tab stays on the folder its agent opened */}
+            {!BROWSER && (
+              <button type="button" className={styles.button} onClick={() => void api.chooseWorkspace()}>
+                Change…
+              </button>
+            )}
           </div>
         </div>
         <SkipDirs
@@ -474,29 +489,33 @@ function DesktopSettingsSections({ frameworks, storedData }: DesktopSectionsProp
         />
       </Section>
 
-      <Section title="Editor">
-        <TextSetting
-          label="Open in Editor uses"
-          hint={IS_MAC ? 'An app name, e.g. "Cursor"' : 'A command, e.g. "code"'}
-          placeholder={settings.detectedEditor ?? (IS_MAC ? "Default text editor" : "Default app")}
-          value={settings.editor ?? ""}
-          onCommit={(value) => update({ editor: value.trim() === "" ? null : value.trim() })}
-        />
-        <div className={styles.row}>
-          <span className={styles.label}>Custom CSS</span>
-          <button type="button" className={styles.button} onClick={() => void api.editCustomCss()}>
-            Edit custom.css…
-          </button>
-        </div>
-      </Section>
+      {!BROWSER && (
+        <Section title="Editor">
+          <TextSetting
+            label="Open in Editor uses"
+            hint={IS_MAC ? 'An app name, e.g. "Cursor"' : 'A command, e.g. "code"'}
+            placeholder={settings.detectedEditor ?? (IS_MAC ? "Default text editor" : "Default app")}
+            value={settings.editor ?? ""}
+            onCommit={(value) => update({ editor: value.trim() === "" ? null : value.trim() })}
+          />
+          <div className={styles.row}>
+            <span className={styles.label}>Custom CSS</span>
+            <button type="button" className={styles.button} onClick={() => void api.editCustomCss()}>
+              Edit custom.css…
+            </button>
+          </div>
+        </Section>
+      )}
 
       {storedData}
 
-      <footer className={styles.footer}>
-        <button type="button" className={styles.linkBtn} onClick={() => void api.openFile()}>
-          Open settings.json
-        </button>
-      </footer>
+      {!BROWSER && (
+        <footer className={styles.footer}>
+          <button type="button" className={styles.linkBtn} onClick={() => void api.openFile()}>
+            Open settings.json
+          </button>
+        </footer>
+      )}
     </>
   );
 }

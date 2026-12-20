@@ -17,17 +17,20 @@ names still exist.
 |---|---|
 | Marks: highlights, notes, bookmarks, threads | `packages/core/src/marks.ts`, `frontend/src/useMarks.ts`, `frontend/src/components/MarksLayer.tsx` |
 | Rendering Markdown | `frontend/src/components/MarkdownViewer.tsx`, `frontend/src/components/MarkdownLink.tsx`, `frontend/src/links.ts` |
-| Documents, IDs, reads, search | `packages/core/src/scanner.ts`, `packages/core/src/reads.ts`, `desktop/src/search.ts` |
+| Documents, IDs, reads, search | `packages/core/src/scanner.ts`, `packages/core/src/reads.ts`, `packages/core/src/search.ts` |
 | The Documents list: folder tree, sort orders | `frontend/src/components/DocumentList.tsx`, `frontend/src/documentTree.ts`, `frontend/src/documentSort.ts` |
 | spec-kit and OpenSpec layouts: units, parts, state | `packages/core/src/presets.ts`, `detectFrameworks` in `packages/core/src/scanner.ts`; in the app, `frontend/src/frameworks.ts` |
-| Files changing on disk | `desktop/src/watcher.ts`, the `notify…` functions in `desktop/src/main.ts` |
-| Git (read-only) | `packages/core/src/git.ts`, `desktop/src/git.ts`; this round: `desktop/src/round.ts`, `frontend/src/round.ts` |
+| Files changing on disk | `packages/core/src/watcher.ts`, the `notify…` functions in `desktop/src/main.ts` |
+| Git (read-only) | `packages/core/src/git.ts`; this round: `packages/core/src/round.ts`, `frontend/src/round.ts` |
 | The review loop and the MCP server | `packages/mcp/src/folio.ts`, `packages/core/src/reviewNotes.ts`, `packages/core/src/agents.ts`, `plugins/folio/skills/` |
-| Links in messages, paths in inline code, the editor at a line | `frontend/src/messageLinks.ts`, `frontend/src/components/MessageText.tsx`, `frontend/src/components/CodeReference.tsx`, `frontend/src/sourceLines.ts`, `desktop/src/editorCommand.ts` |
+| Links in messages, paths in inline code, the editor at a line | `frontend/src/messageLinks.ts`, `frontend/src/components/MessageText.tsx`, `frontend/src/components/CodeReference.tsx`, `frontend/src/sourceLines.ts`, `packages/core/src/editorCommand.ts` |
 | The agent panel | `desktop/src/agentPanel.ts`, `frontend/src/agent/main.ts` |
-| Messages: requests sent to agents and their answers, a tab of the agent panel | `packages/core/src/requests.ts`, `desktop/src/requests.ts`, `frontend/src/requests.ts`, `frontend/src/conversations.ts` (the list: collapsed, filtered, searched), `frontend/src/components/MessagesPanel.tsx` (drawn by the page in the panel's room: `PanelTab` in `desktop/src/agentPanel.ts`) |
-| Stored data: what's in `~/.folio` by folder, and removing it | `packages/core/src/storedData.ts`, `desktop/src/storedData.ts`, `frontend/src/components/StoredDataPage.tsx` |
-| The app's shell, menus, settings | `frontend/src/App.tsx`, `buildMenu` in `desktop/src/main.ts`, `desktop/src/settings.ts` |
+| Messages: requests sent to agents and their answers, a tab of the agent panel | `packages/core/src/requests.ts`, `frontend/src/requests.ts`, `frontend/src/conversations.ts` (the list: collapsed, filtered, searched), `frontend/src/components/MessagesPanel.tsx` (drawn by the page in the panel's room: `PanelTab` in `desktop/src/agentPanel.ts`) |
+| Stored data: what's in `~/.folio` by folder, and removing it | `packages/core/src/storedData.ts`, `frontend/src/components/StoredDataPage.tsx` |
+| The app's shell, menus, settings | `frontend/src/App.tsx`, `buildMenu` in `desktop/src/main.ts`, `desktop/src/settings.ts`; the shared settings: `packages/core/src/settings.ts` |
+| One workspace's backend: scan, watcher, marks, reads, requests, agents, git | `packages/core/src/workspace.ts` (`Workspace`, used by the desktop's window and by each of the Folio server's workspaces) |
+| The Folio server: the UI in a browser tab | `packages/mcp/src/serve/` (`daemon.ts`, `api.ts`, `security.ts`), `frontend/src/http/` (`httpApi.ts`: the preload's API over HTTP), `frontend/e2e/`, docs/design/folio-server.md |
+| `/folio:open` | `packages/mcp/src/serve/open.ts`, `packages/core/src/desktopApp.ts`, `plugins/folio/skills/open/` |
 
 Each feature's design doc is in `docs/design/`, named after it.
 
@@ -35,14 +38,14 @@ Each feature's design doc is in `docs/design/`, named after it.
 
 ```
  desktop/src/main.ts (Electron main)          packages/mcp (run by the agent, stdio)
-   scanner, MarksStore, ReadsStore, git,        Folio class over the same core
-   watchers, IPC handlers, app:// + CSP                       │
-        ▲ invoke              │ "marks:changed" …             │
-        │ window.markdownApi  ▼                               │
- desktop/src/preload.ts ── frontend/src (React)               │
-                            api.ts → DataSource               │
-                              desktop: IPC                    │
-                              demo: frontend/src/demo/        │
+   core Workspace, IPC handlers,                Folio class over the same core
+   app:// + CSP                                 serve/: `folio-mcp serve`, the Folio
+        ▲ invoke              │ "marks:changed" …   server: a core Workspace per folder,
+        │ window.markdownApi  ▼                     HTTP API + SSE, the UI + CSP
+ desktop/src/preload.ts ── frontend/src (React)         ▲ fetch, x-folio-token │
+                            api.ts → DataSource         │                      ▼
+                              desktop: IPC        frontend/src/http/httpApi.ts: the
+                              demo: frontend/src/demo/  same window.markdownApi, over HTTP
         │                                                     │
         └──────────────► ~/.folio ◄───────────────────────────┘
                           marks/<record id>.json
@@ -54,7 +57,14 @@ Each feature's design doc is in `docs/design/`, named after it.
   MCP server and the frontend import it by relative path
   (`../../packages/core/src/marks`). It has no build of its own.
 - The app and the MCP servers **never talk to each other**. They read and
-  write files in `~/.folio` (atomic rename) and watch them.
+  write files in `~/.folio` (atomic rename) and watch them. The Folio
+  server is one of them: its tabs see the app's changes through those
+  files, and the other way round.
+- **A browser tab uses the desktop's API.** `frontend/src/http/httpApi.ts`
+  implements `window.markdownApi` over the Folio server's HTTP API, with
+  `browser: true`; `main.tsx` installs it before the app loads. In
+  `App.tsx`, `DESKTOP` is the desktop app only: the agent panel, native
+  menus and the editor are left out of a tab.
 - The frontend has **two data sources** behind one interface, `DataSource`
   in `frontend/src/dataSource.ts`: the desktop app's IPC, and the live
   demo's bundle with marks in `localStorage`. `frontend/src/api.ts` picks
@@ -84,7 +94,8 @@ Each feature's design doc is in `docs/design/`, named after it.
   `fs` or `path` to one breaks the frontend build.
 - **Markdown is untrusted.** It's sanitized in
   `frontend/src/components/MarkdownViewer.tsx` (`rehype-sanitize`), and
-  `CONTENT_SECURITY_POLICY` in `desktop/src/main.ts` is the second layer.
+  `CONTENT_SECURITY_POLICY` in `packages/core/src/csp.ts` is the second layer
+  (served by the desktop app and the Folio server).
   The windows run with `sandbox: true`. Don't loosen any of these without
   a reason stated in the pull request.
 - **The demo behaves like the app.** A change to what `DataSource` does
@@ -141,7 +152,8 @@ others.
 
 1. The work, in the core (`packages/core/src/`), with a test in
    `packages/core/test/`.
-2. `desktop/src/main.ts`: `ipcMain.handle("area:action", …)`, calling
+2. `desktop/src/main.ts`: `ipcMain.handle("area:action", …)`, calling the
+   `Workspace` (`packages/core/src/workspace.ts`) method that does it,
    `assertTrustedSender`, checking arguments, and telling windows what
    changed (`notifyMarksChanged`).
 3. `desktop/src/preload.ts`: expose it on `window.markdownApi`.
@@ -150,7 +162,10 @@ others.
 6. `frontend/src/api.ts`: `desktopSource`, `unavailableSource`, and an
    exported function the UI calls.
 7. `frontend/src/demo/`: the demo's version, with a test.
-8. The hook or component that uses it (for marks, `frontend/src/useMarks.ts`).
+8. The Folio server: a route in `packages/mcp/src/serve/api.ts` calling
+   the same `Workspace` method, and the call in
+   `frontend/src/http/httpApi.ts`; a test in `packages/mcp/test/api.test.ts`.
+9. The hook or component that uses it (for marks, `frontend/src/useMarks.ts`).
 
 ## Checks
 

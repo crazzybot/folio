@@ -75,6 +75,32 @@ With another version manager, add the folder that holds its `node` and
 server in `/mcp`. Starting the editor from a terminal (`code .`) also works,
 for that session only.
 
+## Open Folio from the agent
+
+In Claude Code, `/folio:open` opens the project in Folio and starts the
+[review loop](#review-in-a-loop): in the Folio app when it's installed,
+and otherwise in a browser tab. `/folio:open --browser` opens a tab even
+with the app installed. On a remote machine where no browser opens, the
+agent gives you the tab's link.
+
+The tab is served by Folio's MCP server, on your own machine, and shows
+only that project. It has the documents, your notes, the agent's replies
+and questions, **Messages** and **Settings**, like the app, with a few
+differences:
+
+- There's no agent panel: the agent runs in your own terminal or editor.
+  **Messages** opens from the status bar as a pane of the page.
+- A tab can't open another folder. To review another project, run
+  `/folio:open` in the agent working there.
+- When the agent answers while you're in another tab, the tab's title
+  starts with a dot until you come back.
+- Running `/folio:open` again brings back the tab already open rather
+  than opening another.
+
+To try Folio in a browser without an agent, run
+`npx @crazzybot/folio-mcp serve --sample`: it opens a copy of the sample
+project, with the notes an agent left on it, and prints its link.
+
 ## The agent panel
 
 In the desktop app, Claude Code can run in a panel below or beside your

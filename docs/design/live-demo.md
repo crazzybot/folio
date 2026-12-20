@@ -22,7 +22,7 @@ server, nothing to keep running, and every visitor's marks are their own.
 | Hosting | GitHub Pages, as a folder of the existing site. No server: the backend's marks are shared by everyone using it, so a hosted backend would need sessions, isolation and resets to be a public demo |
 | Codebase | The frontend as is, plus a demo data source chosen at build time (`vite build --mode demo`). Normal builds don't include it |
 | Documents | A JSON bundle made at build time with the desktop app's scanner, so titles, headings and ids match the app exactly |
-| Search | In the browser, mirroring `desktop/src/search.ts`, as the desktop app mirrors the backend |
+| Search | In the browser, mirroring `packages/core/src/search.ts`, as the desktop app mirrors the backend |
 | Marks | `localStorage`, per visitor. No validation beyond what the UI already ensures: nothing is shared, so nothing to protect |
 | First visit | A few marks are already there (two notes, a highlight, a bookmark), so the Marks view and Copy review notes have something to show. The two notes were sent in a review round, and a coding agent's replies are there: one note addressed, one answered with a question. The agent also left a decision of its own on ADR 0003 (whether to leave room for public keys), waiting for the visitor to pick an option. The agent revised ADR 0003 in that round, so it starts as changed since you read it. **Reset demo** brings all of it back |
 | Simulated replies | Written in `demo/seed-marks.json`, by an agent named "Claude Code (demo)", and the demo banner says the replies are simulated and that a real agent needs the desktop app: a visitor shouldn't take them for a real agent at work. Where a visitor would reach for the agent, the demo says where it is: the **Send review notes** dialog has a line on **Send** in the desktop app, and a saved reply's status message ("Saved. In the desktop app, Claude Code answers it.") links to the review loop's guide (`frontend/src/demo/links.ts`) |
@@ -66,7 +66,7 @@ as the check.
   list), `contents` (id → Markdown), `attachments`, `seedMarks`, and
   `readVersions` (id → the text read before the seeded round, and when).
 - **Search** (`search.ts`): `searchContent()` and its snippet rules mirrored
-  from `desktop/src/search.ts` (same limits: 2–200 characters, 200 results,
+  from `packages/core/src/search.ts` (same limits: 2–200 characters, 200 results,
   3 snippets). A test runs both on the same inputs, so they can't drift.
 - **Marks** (`marks.ts`): one `localStorage` entry keyed by document id,
   holding the same `Highlight` / `Bookmark` shapes the backend returns. Ids
@@ -148,7 +148,7 @@ on the download page. README: a link under the screenshot.
 
 - Unit tests for the demo source: listing, content, attachments, marks
   CRUD, seed marks, reset, storage that throws.
-- Search parity with `desktop/src/search.ts` (above).
+- Search parity with `packages/core/src/search.ts` (above).
 - The existing component tests stay on the HTTP source and are unaffected.
 - Manual check before the launch: the review flow end to end in Chrome,
   Safari and Firefox, and on a phone.

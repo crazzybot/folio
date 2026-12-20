@@ -83,6 +83,7 @@ import { commitRequest, committer, decisionsSince } from "./round";
 import RoundDialog from "./components/RoundDialog";
 import MessagesPanel from "./components/MessagesPanel";
 import { isAboutDocument, itemHasNews, requestsOf } from "./conversations";
+import { useTabAttention } from "./http/attention";
 import { chatItems, commitRequestText, documentRequest, lastCommitRequest, newsLine, recentSessions, recipientsText, stateText, useRequests } from "./requests";
 import type { ChatItem } from "./requests";
 import type { OutgoingMessage } from "./types";
@@ -136,11 +137,14 @@ const SIDEBAR_VIEW_KEY = "folio.sidebarView";
 // The document last shown, reopened at the next launch (per workspace)
 const LAST_DOCUMENT_KEY = "folio.lastDocument";
 
+// The desktop app, not a browser tab on the Folio server (http/httpApi.ts),
+// which has the same API but no window of its own, menus or agent panel
+const DESKTOP = window.markdownApi !== undefined && window.markdownApi.browser !== true;
 // The macOS desktop app hides the title bar and insets the window buttons
 // into the app's own header rows.
-const IS_MAC_DESKTOP = window.markdownApi?.platform === "darwin";
-// The browser keeps Ctrl+Tab for its own tabs: the live demo has no shortcut
-const RECENT_SHORTCUT = IS_MAC_DESKTOP ? "⌃Tab" : window.markdownApi ? "Ctrl+Tab" : null;
+const IS_MAC_DESKTOP = DESKTOP && window.markdownApi?.platform === "darwin";
+// The browser keeps Ctrl+Tab for its own tabs: the live demo and a tab have no shortcut
+const RECENT_SHORTCUT = IS_MAC_DESKTOP ? "⌃Tab" : DESKTOP ? "Ctrl+Tab" : null;
 const BOOKMARK_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⌘D" : "Ctrl+D";
 const BACK_SHORTCUT = IS_MAC_DESKTOP ? "⌘[" : "Alt+←";
 const EDITOR_SHORTCUT = IS_MAC_DESKTOP ? "⌘E" : "Ctrl+E";
@@ -150,9 +154,9 @@ const NOTES_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includ
 const PRINT_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⌘P" : "Ctrl+P";
 const OUTLINE_SHORTCUT = IS_MAC_DESKTOP || navigator.platform.toUpperCase().includes("MAC") ? "⇧⌘O" : "Ctrl+Shift+O";
 // The browser keeps Ctrl+Shift+B for its bookmarks bar: the live demo has the button only
-const BOOKMARKS_SHORTCUT = IS_MAC_DESKTOP ? "⇧⌘B" : window.markdownApi ? "Ctrl+Shift+B" : null;
+const BOOKMARKS_SHORTCUT = IS_MAC_DESKTOP ? "⇧⌘B" : DESKTOP ? "Ctrl+Shift+B" : null;
 // The browser keeps Ctrl+Shift+M for its profile menu: the live demo has the button only
-const MARKS_SHORTCUT = IS_MAC_DESKTOP ? "⇧⌘M" : window.markdownApi ? "Ctrl+Shift+M" : null;
+const MARKS_SHORTCUT = IS_MAC_DESKTOP ? "⇧⌘M" : DESKTOP ? "Ctrl+Shift+M" : null;
 
 /** The document bar's layout buttons and Send's label: they fold after the document's own buttons, behind no divider of theirs. */
 const LAYOUT_STEPS: ReadonlySet<string> = new Set(["outline", "marks", "send-label"]);
@@ -343,6 +347,8 @@ function AppInner(): React.ReactElement {
   const requestNews = newsLine(requests);
   // A dot on the Messages tab in the agent's header while there's news
   useEffect(() => window.markdownApi?.agentPanel.setMessagesNews(requestNews !== null), [requestNews]);
+  // A browser tab: its title asks for attention while it's hidden
+  useTabAttention(window.markdownApi?.browser === true, requestNews);
   // The open folder, named in the status bar (a new workspace reloads the page)
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null);
   useEffect(() => {
@@ -432,7 +438,7 @@ function AppInner(): React.ReactElement {
 
   useEffect(() => {
     const api = window.markdownApi;
-    if (!api) return;
+    if (!api || !DESKTOP) return;
     let cancelled = false;
     void api.getEditorName().then((name) => {
       if (!cancelled) setEditorName(name);
@@ -484,7 +490,7 @@ function AppInner(): React.ReactElement {
 
   useEffect(() => {
     const api = window.markdownApi;
-    if (api) return api.settings.onShow(() => setSettingsOpen(true));
+    if (api && DESKTOP) return api.settings.onShow(() => setSettingsOpen(true));
     // Browser: no menu, so the shortcut is handled here
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key === ",") {
@@ -876,11 +882,12 @@ function AppInner(): React.ReactElement {
   const [roundLocation, setRoundLocation] = useState<string | null>(null);
 
   // What's new in this release (whats-new.md): once after an upgrade, and
-  // from Help → What's New in Folio. Desktop only: the demo has no upgrades
+  // from Help → What's New in Folio. Not in the demo, which has no upgrades.
+  // A browser's first visit counts as a first run: it opens on a folder
   const [whatsNew, setWhatsNew] = useState<Release[] | null>(() => {
     const api = window.markdownApi;
     if (api === undefined) return null;
-    const shown = releasesAtStartup(getItem(LAST_SEEN_KEY), api.workspacePath === null);
+    const shown = releasesAtStartup(getItem(LAST_SEEN_KEY), api.workspacePath === null || api.browser === true);
     return shown.length === 0 ? null : shown;
   });
   // Recorded when it opens (or is skipped), so a quit before Close doesn't show it again
@@ -1131,6 +1138,8 @@ function AppInner(): React.ReactElement {
   const repliedElsewhere = repliedInFocus.length === 0 && allReplied.length > 0;
   const replied = repliedElsewhere ? allReplied : repliedInFocus;
   const repliedText = repliesSummary(replied);
+  // A browser tab asks for attention for replies to notes too
+  useTabAttention(window.markdownApi?.browser === true, repliedText);
   const repliedParts = repliesParts(replied);
   const showNextReplied = useCallback(() => {
     const note = replied[0];
@@ -1835,7 +1844,7 @@ function AppInner(): React.ReactElement {
       onFilter={setMessagesFilter}
       onClose={() => void window.markdownApi?.agentPanel.hide()}
       agent={agentTab.agent}
-      onShowAgent={() => void window.markdownApi?.agentPanel.show("agent")}
+      onShowAgent={DESKTOP ? () => void window.markdownApi?.agentPanel.show("agent") : undefined}
       position={agentPlace ?? "right"}
       onResize={(side, size) => window.markdownApi?.agentPanel.setSize(side, size)}
       onOpenPath={(where) => {
@@ -2263,7 +2272,8 @@ function AppInner(): React.ReactElement {
           <button
             type="button"
             className={styles.statusWorkspace}
-            disabled={window.markdownApi === undefined}
+            // A tab stays on the folder its agent opened: no menu to switch
+            disabled={!DESKTOP}
             onClick={(e) => {
               const box = e.currentTarget.getBoundingClientRect();
               void window.markdownApi?.showWorkspaceMenu(box.left, box.top);
@@ -2282,6 +2292,11 @@ function AppInner(): React.ReactElement {
             type="button"
             className={styles.statusBranch}
             onClick={(e) => {
+              // A tab has no native menu: its This Round… opens straight away
+              if (!DESKTOP) {
+                setRoundLocation(gitRepo.location);
+                return;
+              }
               const box = e.currentTarget.getBoundingClientRect();
               void window.markdownApi?.git.showMenu(gitRepo.location, box.left, box.top);
             }}
@@ -2392,7 +2407,7 @@ function AppInner(): React.ReactElement {
             </svg>
           </button>
         )}
-        {window.markdownApi && (
+        {DESKTOP && (
           <button
             type="button"
             className={`${styles.statusBtn} ${styles.agentBtn}`}

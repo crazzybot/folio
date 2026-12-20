@@ -4,6 +4,7 @@
  *
  *   folio-mcp [--root <folder>] [--data-dir <folder>]
  *   folio-mcp wait --session <pid> --since <time> [--root …] [--data-dir …] [--client <name>]
+ *   folio-mcp serve [--sample] [--data-dir <folder>]
  *
  * The root defaults to the working directory the agent starts it in; marks
  * are read and written in ~/.folio, as the app does, whether or not the app
@@ -13,6 +14,10 @@
  * hands the agent this command line, the agent runs it in the background,
  * and its exit wakes the agent when notes are sent. It speaks for the server
  * session `--session` in the app, and prints one line for the agent.
+ *
+ * `serve` runs the Folio server (serve/daemon.ts), one per user: the clients
+ * that need it start it, detached; it exits once it has had no client for
+ * ten minutes.
  */
 
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
@@ -21,6 +26,7 @@ import { processAlive } from "../../core/src/agents";
 import { defaultDataDir } from "../../core/src/marks";
 import { Folio } from "./folio";
 import { writeLauncher } from "./launcher";
+import { serve } from "./serve/daemon";
 import { createServer } from "./server";
 
 const USAGE = `Usage: folio-mcp [--root <folder>] [--data-dir <folder>]
@@ -35,6 +41,13 @@ folio-mcp wait --session <pid> --since <time> [--root …] [--data-dir …] [--c
 
 Waits in the background for notes sent to the server session <pid>, and
 exits with one line for the agent. folio_background_wait gives the command.
+
+folio-mcp serve [--sample] [--data-dir <folder>]
+
+Runs the Folio server, which serves Folio's UI to the browser. Started on
+its own when needed; it exits after ten minutes with no client.
+
+  --sample             Also open a copy of a sample project, and print its link
 `;
 
 // A background wait gives up after this long, and says to run it again
@@ -44,6 +57,7 @@ async function main(): Promise<void> {
   // A wait from another version of the launcher may pass flags this one
   // doesn't know: ignored, not an error (background-wait.md)
   const waiting = process.argv[2] === "wait";
+  const serving = process.argv[2] === "serve";
   let values;
   let positionals;
   try {
@@ -57,10 +71,12 @@ async function main(): Promise<void> {
         since: { type: "string" },
         client: { type: "string" },
         "timeout-seconds": { type: "string" },
+        "idle-seconds": { type: "string" },
+        sample: { type: "boolean" },
         help: { type: "boolean", short: "h" },
       },
     }));
-    if (!waiting && positionals.length > 0) throw new Error(`Unknown command: ${positionals.join(" ")}`);
+    if (!waiting && positionals.length > (serving ? 1 : 0)) throw new Error(`Unknown command: ${positionals.join(" ")}`);
   } catch (err) {
     process.stderr.write(`${(err as Error).message}\n\n${USAGE}`);
     process.exit(2);
@@ -73,6 +89,15 @@ async function main(): Promise<void> {
     const value = values[name];
     return typeof value === "string" ? value : undefined;
   };
+  if (serving) {
+    // For tests: a shorter idle time
+    const idle = Number(flag("idle-seconds"));
+    await serve(flag("data-dir") ?? defaultDataDir(), {
+      idleMs: Number.isFinite(idle) && idle > 0 ? idle * 1000 : undefined,
+      sample: values["sample"] === true,
+    });
+    return;
+  }
   if (waiting) {
     await backgroundWait({
       root: flag("root"),

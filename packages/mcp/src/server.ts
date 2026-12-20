@@ -10,9 +10,10 @@ import { z } from "zod";
 import { defaultDataDir } from "../../core/src/marks";
 import { agentName, Folio, FolioError } from "./folio";
 import { launcherWord, shellWord } from "./launcher";
-
-declare const FOLIO_MCP_VERSION: string;
-const VERSION = typeof FOLIO_MCP_VERSION === "string" ? FOLIO_MCP_VERSION : "0.0.0-dev";
+import { ServerTooOld } from "./serve/client";
+import { openDeps, openWorkspace } from "./serve/open";
+import type { OpenDeps } from "./serve/open";
+import { VERSION } from "./version";
 
 const text = (value: string): CallToolResult => ({ content: [{ type: "text", text: value }] });
 // Under the tool-call timeouts of the clients we know; the agent calls again
@@ -38,6 +39,8 @@ export interface ServerOptions {
    * every round. Without it, the command runs this server's node and script.
    */
   launcher?: string | null;
+  /** What folio_open touches (serve/open.ts); by default the desktop app, the Folio server and the browser. */
+  open?: OpenDeps;
 }
 
 export function createServer(folio: Folio, options: ServerOptions = {}): McpServer {
@@ -262,6 +265,45 @@ export function createServer(folio: Folio, options: ServerOptions = {}): McpServ
             `${start} ${flags.map(shellWord).join(" ")}\n\n` +
             "It prints nothing until it exits. Its one line of output says what to do next. " +
             "If the user asks you to stop the loop, stop the background command.",
+        );
+      }),
+  );
+
+  server.registerTool(
+    "folio_open",
+    {
+      title: "Open the workspace in Folio",
+      description:
+        "Open this project in Folio, for the user to read and review its documents: in the Folio desktop app when it's installed, else in a browser tab. " +
+        "Use it when the user asks to open Folio, or runs /folio:open. With browser: true, a browser tab even with the app installed. " +
+        "Then start the review loop as the result says.",
+      inputSchema: z.object({
+        browser: z.boolean().optional().describe("A browser tab even when the desktop app is installed"),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    (input) =>
+      answer(async () => {
+        // This very server's bundle starts the Folio server: always the same version
+        const deps = options.open ?? openDeps(folio.dataDir, { node: process.execPath, script: process.argv[1] ?? "folio-mcp" });
+        let opened;
+        try {
+          opened = await openWorkspace(folio.root, { browser: input.browser === true }, deps);
+        } catch (error) {
+          if (error instanceof ServerTooOld) throw new FolioError(error.message);
+          throw error;
+        }
+        const said =
+          opened.kind === "desktop"
+            ? `Opened ${folio.root} in the Folio app.`
+            : opened.kind === "tab"
+              ? `Opened ${folio.root} in a browser tab.`
+              : opened.kind === "attention"
+                ? `A browser tab already shows ${folio.root}: it's asking for the user's attention.`
+                : `No browser could be opened here. Give the user this link to open ${folio.root} in Folio (it's theirs alone: don't share it elsewhere):\n\n${opened.url}`;
+        return text(
+          `${said}\n\nNow start the review loop: call folio_background_wait and run its command in the background, ` +
+            "or, without background commands, call folio_wait_for_review. Tell the user in one line where Folio opened and that you're waiting for the notes they send.",
         );
       }),
   );

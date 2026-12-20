@@ -5,6 +5,10 @@ node_modules
 dist/
 dist-demo/
 
+# Playwright's results (npm run test:e2e)
+test-results/
+playwright-report/
+
 # Vite cache
 .vite/
 

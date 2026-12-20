@@ -2,15 +2,16 @@ import { mkdtempSync, mkdirSync, renameSync, rmSync, unlinkSync, writeFileSync }
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { MarksStore } from "../../packages/core/src/marks";
+import { MarksStore } from "../src/marks";
 import { watchMarks, watchWorkspace } from "../src/watcher";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("watchWorkspace", () => {
   let dir = "";
+  let stop = () => {};
   afterEach(() => {
-    watchWorkspace(null, new Set(), () => {});
+    stop();
     if (dir) rmSync(dir, { recursive: true, force: true });
   });
 
@@ -19,7 +20,7 @@ describe("watchWorkspace", () => {
     mkdirSync(path.join(dir, "docs"));
     mkdirSync(path.join(dir, "node_modules"));
     let calls = 0;
-    watchWorkspace(dir, new Set(["node_modules"]), () => calls++);
+    stop = watchWorkspace(dir, new Set(["node_modules"]), () => calls++);
     // macOS delivers file events late: let the folder creation above arrive first
     await sleep(500);
     calls = 0;

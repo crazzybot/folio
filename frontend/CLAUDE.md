@@ -18,6 +18,11 @@ Checks: `npm run lint && npx tsc --noEmit && npm test`.
   (`../../packages/core/src/…`), and only its files without Node imports.
 - **Styles:** a CSS module per component, colours and sizes from the
   tokens in `frontend/src/index.css`, never literal colours.
+- **A browser tab on the Folio server** has `window.markdownApi` too,
+  over HTTP (`frontend/src/http/httpApi.ts`), with `browser: true`. What
+  only the desktop has checks `DESKTOP` in `App.tsx` (or `browser`), not
+  `window.markdownApi`. Its end-to-end tests are in `e2e/`
+  (`npm run test:e2e`, after building the frontend and `packages/mcp`).
 - **The agent panel is its own page** (`agent.html`, `frontend/src/agent/`),
   not part of the document UI, and not built for the demo.
 

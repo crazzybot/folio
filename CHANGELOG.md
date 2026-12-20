@@ -8,6 +8,27 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Added
+
+- **Folio in a browser tab.** `/folio:open` in Claude Code opens the
+  project in the Folio app when it's installed, and otherwise in a browser
+  tab served by the Folio MCP server: the documents, notes, Messages and
+  Settings, with no app to install. `/folio:open --browser` opens a tab
+  even with the app installed. `npx @crazzybot/folio-mcp serve --sample`
+  opens the sample project in a tab.
+
+### Changed
+
+- The settings Folio's app and its MCP server share (skipped folders,
+  depth, frameworks, the review notes' instructions, the theme and the
+  editor) are kept in `~/.folio/settings.json`, copied once from the
+  app's own file. **Open settings.json** in Settings opens that file.
+
+### Fixed
+
+- A change to your notes made by an agent, or by another Folio window,
+  could sometimes not show until the next one.
+
 ## [0.22.0] — 2026-12-15
 
 ### Added

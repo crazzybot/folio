@@ -48,7 +48,7 @@ jobs:
               # Third-party notices (copy-renderer.mjs) and the license check
               - frontend/scripts/**
               - tests/fixtures/**
-              # test/demoSearch.test.ts checks it against desktop/src/search.ts
+              # test/demoSearch.test.ts checks it against packages/core/src/search.ts
               - frontend/src/demo/search.ts
             mcp:
               - *ci
@@ -130,6 +130,71 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # The Folio server's start, sockets and security checks differ by OS
+  # (a named pipe on Windows): its tests on the other two
+  mcp-server:
+    needs: changes
+    if: needs.changes.outputs.mcp == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: packages/mcp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: packages/mcp/package-lock.json
+      - run: npm ci
+      - run: npx vitest run test/serve.test.ts
+
+  # The browser UI against the Folio server (`folio-mcp serve --sample`),
+  # in Playwright's Chromium: the frontend's build in the MCP package
+  browser:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.mcp == 'true'
+    runs-on: ubuntu-latest
+    env:
+      # The demo bundle needs the desktop scanner, not Electron
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            frontend/package-lock.json
+            packages/mcp/package-lock.json
+      - run: npm ci
+        working-directory: desktop
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+        working-directory: packages/mcp
+      - run: npm run demo:bundle
+        working-directory: desktop
+      - run: npm run build
+        working-directory: frontend
+      # Prints the package's size
+      - run: npm run build
+        working-directory: packages/mcp
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run test:e2e
+        working-directory: frontend
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-traces
+          path: frontend/test-results/
 
   frontend:
     needs: changes

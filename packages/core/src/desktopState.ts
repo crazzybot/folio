@@ -1,7 +1,7 @@
 /**
  * desktopState.ts — What the desktop app's main process tells the page about
- * the workspace beyond its documents: its git repositories (desktop/src/git.ts)
- * and the agents in a review loop on it (desktop/src/agents.ts). One
+ * the workspace beyond its documents: its git repositories (GitTracker in git.ts)
+ * and the agents in a review loop on it (AgentTracker in agents.ts). One
  * definition for both sides.
  *
  * Without Node, so the frontend compiles it too.
