@@ -1,12 +1,11 @@
 import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { messagesFor, postMessage, presenceFile, requestStop } from "../../core/src/agents";
 import { MarksStore, newRoundId } from "../../core/src/marks";
-import { Folio, FolioError } from "../src/folio";
-import { AgentFolio, RemoteFolio } from "../src/remote";
+import { FolioError } from "../src/folio";
+import { RemoteFolio } from "../src/remote";
 import { callSocket } from "../src/serve/client";
 import { Daemon } from "../src/serve/daemon";
 import { workspaceId } from "../src/serve/workspaces";
@@ -141,22 +140,22 @@ describe("the tools through the server", () => {
     expect(none.status).toBe(404);
   });
 
-  it("works over the files when the server has no sessions", async () => {
-    // A server from before sessions answers the attach with 404
-    const old = http.createServer((_req, res) => res.writeHead(404).end());
-    const socket = path.join(dataDir, "old.sock");
-    await new Promise<void>((resolve) => old.listen(socket, resolve));
+  it("tells the agent why when the server is too old for it", async () => {
+    // A server from before sessions, in a data folder of its own
+    const oldDir = mkdtempSync(path.join(os.tmpdir(), "fs-old-"));
+    const old = new Daemon({ dataDir: oldDir, serverVersion: "0.0.1", apiVersion: 1 });
+    await old.start();
     try {
-      const warnings: string[] = [];
-      const fallback = new RemoteFolio({ root, dataDir, session: PID, command: { node: "", script: "" }, connect: () => Promise.resolve({ socket }) });
-      const folio = new AgentFolio(fallback, () => new Folio({ root, dataDir, session: PID, watch: false, settings: () => ({}) }), (m) => warnings.push(m));
-      await note("Over the files");
-      expect((await folio.listDocuments({ withOpenNotes: true })).map((d) => d.openNotes)).toEqual([1]);
-      expect(await folio.reviewNotes({}, "Claude Code")).not.toBeNull();
-      expect(warnings).toHaveLength(1);
-      expect(warnings[0]).toContain("without the Folio server");
+      const session = new RemoteFolio({ root, dataDir: oldDir, session: PID, command: { node: process.execPath, script: "unused" } });
+      remotes.push(session);
+      const refused = session.listDocuments();
+      await expect(refused).rejects.toBeInstanceOf(FolioError);
+      await expect(refused).rejects.toThrow("Restart Folio Server");
+      expect(old.sessions.pids()).toEqual([]);
     } finally {
-      old.close();
+      old.stop(false);
+      await sleep(50);
+      rmSync(oldDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     }
   });
 });

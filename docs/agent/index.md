@@ -61,8 +61,7 @@ Each feature's design doc is in `docs/design/`, named after it.
   write files in `~/.folio` (atomic rename) and watch them. The Folio
   server is one of them: its tabs see the app's changes through those
   files, and the other way round. An MCP process calls its session on
-  the Folio server over the socket, and works over the files itself when
-  there's no server (`AgentFolio`, `packages/mcp/src/remote.ts`).
+  the Folio server over the socket (`packages/mcp/src/remote.ts`).
 - **A browser tab uses the desktop's API.** `frontend/src/http/httpApi.ts`
   implements `window.markdownApi` over the Folio server's HTTP API, with
   `browser: true`; `main.tsx` installs it before the app loads. In

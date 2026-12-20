@@ -25,8 +25,7 @@ turns them into the next release's section.
   app's own file. **Open settings.json** in Settings opens that file.
 - A coding agent's Folio tools go through the Folio server, which starts
   on the agent's first call and keeps its notes, replies and waits. The
-  tools and the background wait's command don't change. Without the
-  server, the tools work over the files in `~/.folio` as before.
+  tools and the background wait's command don't change.
 
 ### Fixed
 

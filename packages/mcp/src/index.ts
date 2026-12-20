@@ -8,8 +8,7 @@
  *
  * The root defaults to the working directory the agent starts it in. The
  * tools call the agent's session on the Folio server (remote.ts), started
- * if none runs; without one, they work over the files in ~/.folio, as the
- * app does.
+ * if none runs.
  *
  * `wait` is the background wait (wait.ts).
  *
@@ -21,9 +20,8 @@
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { parseArgs } from "node:util";
 import { defaultDataDir } from "../../core/src/marks";
-import { Folio } from "./folio";
 import { writeLauncher } from "./launcher";
-import { AgentFolio, RemoteFolio } from "./remote";
+import { RemoteFolio } from "./remote";
 import { serve } from "./serve/daemon";
 import { createServer } from "./server";
 import { BACKGROUND_WAIT_MS, waitForSend, waitLine } from "./wait";
@@ -109,7 +107,7 @@ async function main(): Promise<void> {
   const root = flag("root") ?? process.cwd();
   // This very process's node and bundle start the server: the newest client's version
   const command = { node: process.execPath, script: process.argv[1] ?? "folio-mcp" };
-  const folio = new AgentFolio(new RemoteFolio({ root, dataDir, command }), () => new Folio({ root, dataDir }));
+  const folio = new RemoteFolio({ root, dataDir, command });
   // The presence file says a session is waiting: it goes with the session.
   // Signals otherwise end the process without the exit event
   process.on("exit", () => folio.leave());

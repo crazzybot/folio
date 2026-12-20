@@ -18,8 +18,8 @@ Checks: `npm run typecheck && npm test && npm run build`.
 - **`packages/mcp/src/folio.ts` does the work, `server.ts` only describes
   it.** Test behaviour on `Folio` in `packages/mcp/test/folio.test.ts`.
   The Folio server runs each agent's `Folio` (`src/serve/sessions.ts`);
-  the MCP process calls it over the socket (`src/remote.ts`), or runs it
-  itself when there's no server. A tool's arguments are in
+  the MCP process calls it over the socket (`src/remote.ts`). A tool's
+  arguments are in
   `src/schemas.ts`, which the server checks too.
 - **Tool descriptions are instructions to the agent.** Write them as
   such, and update the plugin's skills in `plugins/folio/skills/` that

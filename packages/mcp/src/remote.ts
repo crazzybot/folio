@@ -11,11 +11,10 @@
  * the newest server; a wait in progress returns empty and the agent waits
  * again.
  *
- * AgentFolio uses the session when it can, and else a Folio in this process
- * over the files, as before the server: a server that doesn't start, or one
- * from before sessions (it answers 404 to the attach). Nothing the agent sees
- * changes either way; older MCP processes work over the files too, and the
- * server watches them (2.4 in the plan, `watchRecords`).
+ * A server that can't be used (it doesn't start, or it's too old for this
+ * client's API) is a refusal the agent is told, with what to do: there's
+ * no working over the files here. Older MCP processes still do, and the
+ * server watches what they write (`watchRecords`).
  */
 
 import http from "node:http";
@@ -35,8 +34,8 @@ const WAIT_SLACK_MS = 30_000;
 // An attach that lasted less than this isn't made again on its own: a server that keeps failing
 const STEADY_MS = 10_000;
 
-/** The server can't be used for this session: AgentFolio works over the files instead. */
-export class ServerUnavailable extends Error {}
+/** The server can't be used for this session: the agent is told why, as for any of Folio's refusals. */
+export class ServerUnavailable extends FolioError {}
 
 export interface RemoteOptions {
   root: string;
@@ -146,6 +145,15 @@ export class RemoteFolio implements FolioSession {
     if (!this.closed && Date.now() - started >= STEADY_MS) void this.connection().catch(() => undefined);
   }
 
+  /**
+   * The process is exiting: let go of the server's session, and remove the
+   * presence file here too, synchronously, in case the server can't.
+   */
+  leave(): void {
+    this.close();
+    new Folio({ root: this.root, dataDir: this.dataDir, session: this.session, watch: false }).leave();
+  }
+
   /** Let go of the session: the server ends it as when the process exits. */
   close(): void {
     this.closed = true;
@@ -193,7 +201,7 @@ export class RemoteFolio implements FolioSession {
       return await this.call("GET", `/wait?${params}`, undefined, request.timeoutMs + WAIT_SLACK_MS, request.signal);
     } catch (err) {
       if (err instanceof FolioError) throw err;
-      if (request.signal?.aborted === true || err instanceof ServerUnavailable) return null;
+      if (request.signal?.aborted === true) return null;
       // The connection dropped mid-wait
       if ((err as NodeJS.ErrnoException).code !== undefined) return null;
       throw err;
@@ -206,80 +214,5 @@ export class RemoteFolio implements FolioSession {
 
   addNotes(request: AddNotesRequest, client: string): Promise<string> {
     return this.call("POST", "/notes", { ...request, client });
-  }
-}
-
-/**
- * The MCP process's session: on the Folio server when it can be, else a
- * Folio here over the files. Each call tries the server again, so a server
- * that comes back is used again.
- */
-export class AgentFolio implements FolioSession {
-  private localFolio: Folio | null = null;
-  private warned = false;
-
-  constructor(
-    private readonly remote: RemoteFolio,
-    private readonly makeLocal: () => Folio,
-    private readonly warn: (message: string) => void = (message) => process.stderr.write(`${message}\n`),
-  ) {}
-
-  get root(): string {
-    return this.remote.root;
-  }
-
-  get dataDir(): string {
-    return this.remote.dataDir;
-  }
-
-  get session(): number {
-    return this.remote.session;
-  }
-
-  private local(): Folio {
-    this.localFolio ??= this.makeLocal();
-    return this.localFolio;
-  }
-
-  private async use(): Promise<FolioSession> {
-    try {
-      await this.remote.ready();
-      return this.remote;
-    } catch (err) {
-      if (!this.warned) {
-        this.warned = true;
-        this.warn(`Folio: working over the files in ${this.dataDir}, without the Folio server: ${(err as Error).message}`);
-      }
-      return this.local();
-    }
-  }
-
-  async listDocuments(filter?: ListFilter): Promise<ListedDocument[]> {
-    return (await this.use()).listDocuments(filter);
-  }
-
-  async reviewNotes(request: NotesRequest, client: string): Promise<ReviewNotes | null> {
-    return (await this.use()).reviewNotes(request, client);
-  }
-
-  async waitForReview(request: WaitRequest, client: string): Promise<SentNotes | StopReason | null> {
-    return (await this.use()).waitForReview(request, client);
-  }
-
-  async reply(request: ReplyRequest, client: string): Promise<string> {
-    return (await this.use()).reply(request, client);
-  }
-
-  async addNotes(request: AddNotesRequest, client: string): Promise<string> {
-    return (await this.use()).addNotes(request, client);
-  }
-
-  /**
-   * The process is exiting: let go of the server's session, and remove the
-   * presence file here too, synchronously, in case the server can't.
-   */
-  leave(): void {
-    this.remote.close();
-    this.local().leave();
   }
 }

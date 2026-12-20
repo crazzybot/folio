@@ -83,12 +83,11 @@ that isn't there) answer 422, and the agent is told them as before.
 
 - **The presence file stays.** The session's `Folio` still writes
   `~/.folio/agents/<pid>.json`, which the desktop app reads.
-- **Without the server, the files.** When the server doesn't start, or
-  is from before sessions (it answers the attach with 404), the MCP
-  process works over the files in `~/.folio` as it did before
-  (`AgentFolio`, `src/remote.ts`), and says so once on stderr. MCP
-  processes from before sessions work over the files too; the server
-  watches what they write (`watchRecords`).
+- **No server, no tools.** When the server doesn't start, or is too old
+  for this client's API (`API_VERSION` 2: sessions), each tool answers
+  with an error saying why and what to do (its log; restarting the
+  server). MCP processes from before sessions still work over the files;
+  the server watches what they write (`watchRecords`).
 - **A server that goes.** The held request closes; the session attaches
   again, starting the newest server. A wait in progress returns empty,
   and the agent waits again.
