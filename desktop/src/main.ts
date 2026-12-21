@@ -631,16 +631,17 @@ function registerIpcHandlers(): void {
 
   // The page's workspace on the Folio server, its data's source
   // (docs/design/folio-server.md, The desktop app): null without a server or
-  // a workspace, and from the dev server's page, which the server refuses
+  // a workspace. The dev server's page calls its own origin, which Vite
+  // forwards to the server (frontend/scripts/serverProxy.ts)
   ipcMain.handle("server:workspace", async (event): Promise<{ origin: string; id: string; token: string } | null> => {
     assertTrustedSender(event);
-    const server = serverClient?.server ?? null;
-    if (server === null || settings.workspace === null || DEV_SERVER_URL !== undefined || server.pid !== pageServer?.pid) return null;
+    const server = DEV_SERVER_URL === undefined ? (serverClient?.server ?? null) : await serverForPage();
+    if (server === null || settings.workspace === null || server.pid !== pageServer?.pid) return null;
     try {
       const opened = await callSocket<{ id: string }>(server.socket, "POST", "/w", { root: settings.workspace });
       const token = await callSocket<{ token: string }>(server.socket, "GET", `/w/${opened.body.id}/token`);
       if (opened.status !== 200 || token.status !== 200) return null;
-      return { origin: serverOrigin(server), id: opened.body.id, token: token.body.token };
+      return { origin: DEV_SERVER_URL === undefined ? serverOrigin(server) : "", id: opened.body.id, token: token.body.token };
     } catch (err) {
       console.error(`Folio server: ${(err as Error).message}`);
       return null;

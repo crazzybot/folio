@@ -205,9 +205,15 @@ dialogs, the editor, settings, Stored data) stays the preload's, which
 only the app's own pages get, so a page the server serves never has it.
 The preload exposes it as `folioShell`, and the page's entry builds
 `window.markdownApi` from it. When the server restarts, its port and
-tokens are new, and the window loads again. Without a server, and from
-the Vite dev server's page (which the server refuses), the data still
-comes over IPC.
+tokens are new, and the window loads again. Without a server, the data
+still comes over IPC.
+
+With live reload (`npm run dev` in `frontend/` and `desktop/`), the page
+comes from Vite on `http://localhost:3000`, an origin the server refuses
+as it would any web page's. So the page calls its own origin, and Vite
+forwards `/api/…` to the server running now, as the server's own page
+(`frontend/scripts/serverProxy.mjs`, in Vite's dev server only). The
+server's rules don't change for development.
 
 ## `/folio:open`
 
