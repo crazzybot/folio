@@ -43,7 +43,7 @@ CONTRIBUTING.md has the checks and commit conventions.
 
 | Task | Command |
 |---|---|
-| Run the app | `cd desktop && npm start` (builds the frontend and main process) |
+| Run the app | `cd desktop && npm start` (builds the frontend, the Folio server's bundle and the main process; `npm install` in `packages/mcp` first) |
 | Live reload | `npm run dev` in `frontend/` (port 3000), then `npm run dev` in `desktop/` |
 | Live demo locally | `npm run demo:bundle` in `desktop/`, then `npm run dev:demo` in `frontend/` |
 | User docs locally | `cd docs-site && npm run dev` → `localhost:5173/folio/docs/` |

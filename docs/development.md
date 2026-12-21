@@ -11,9 +11,11 @@ its own `package.json` and lock file; run `npm install` in the one you work
 on.
 
 ```bash
+(cd frontend && npm install)
+(cd packages/mcp && npm install)   # the app ships the Folio server's bundle
 cd desktop
 npm install
-npm start            # build the frontend and the main process, launch the app
+npm start            # build the frontend, the server's bundle and the main process, launch the app
 npm run dist:mac     # package → release/*.dmg and *.zip (also dist:win, dist:linux)
 ```
 

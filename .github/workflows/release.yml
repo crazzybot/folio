@@ -43,10 +43,14 @@ jobs:
           cache-dependency-path: |
             frontend/package-lock.json
             desktop/package-lock.json
+            packages/mcp/package-lock.json
       - run: npm ci
         working-directory: frontend
       - run: npm ci
         working-directory: desktop
+      # The app ships its own copy of the Folio server (desktop/src/server.ts)
+      - run: npm ci
+        working-directory: packages/mcp
       - run: npm run build
         working-directory: desktop
       - name: Write the notarization key to a file
@@ -85,10 +89,14 @@ jobs:
           cache-dependency-path: |
             frontend/package-lock.json
             desktop/package-lock.json
+            packages/mcp/package-lock.json
       - run: npm ci
         working-directory: frontend
       - run: npm ci
         working-directory: desktop
+      # The app ships its own copy of the Folio server (desktop/src/server.ts)
+      - run: npm ci
+        working-directory: packages/mcp
       - run: npm run build
         working-directory: desktop
       # Unsigned for now (see notes on Windows signing)

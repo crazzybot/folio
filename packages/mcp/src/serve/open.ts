@@ -1,6 +1,7 @@
 /**
  * open.ts — `/folio:open` (the folio_open tool): the session's workspace in
- * Folio. In the desktop app when it's installed (~/.folio/desktop.json,
+ * Folio. In the desktop app when it's running and connected to the Folio
+ * server (told by an event), or installed (~/.folio/desktop.json,
  * core/src/desktopApp.ts), else in a browser tab served by the Folio
  * server, else the tab's link to open by hand. A tab already open on the
  * workspace asks for attention instead of a second one opening
@@ -10,11 +11,12 @@
 import { spawn } from "node:child_process";
 import { openInDesktopApp, readDesktopApp } from "../../../core/src/desktopApp";
 import type { DesktopApp } from "../../../core/src/desktopApp";
-import { callSocket, ensureServer } from "./client";
+import { callSocket, ensureServer, findServer } from "./client";
 import type { FoundServer, ServerCommand } from "./client";
 
 export type Opened =
-  | { kind: "desktop"; app: DesktopApp }
+  /** app: null when the app was running, connected to the server, and opened it from there. */
+  | { kind: "desktop"; app: DesktopApp | null }
   | { kind: "tab"; url: string }
   | { kind: "attention"; url: string }
   | { kind: "link"; url: string };
@@ -22,6 +24,8 @@ export type Opened =
 /** What opening touches, injected by the tests. */
 export interface OpenDeps {
   desktopApp: () => DesktopApp | null;
+  /** The server if one runs, without starting it: a desktop app connected to it opens the folder. */
+  running: () => Promise<FoundServer | null>;
   openInDesktop: (app: DesktopApp, folder: string) => Promise<void>;
   server: () => Promise<FoundServer>;
   /** Open `url` in the default browser; false when there's none to open it. */
@@ -31,6 +35,7 @@ export interface OpenDeps {
 export function openDeps(dataDir: string, command: ServerCommand): OpenDeps {
   return {
     desktopApp: () => readDesktopApp(dataDir),
+    running: () => findServer(dataDir),
     openInDesktop: openInDesktopApp,
     server: () => ensureServer(dataDir, command),
     openUrl: openInBrowser,
@@ -39,6 +44,14 @@ export function openDeps(dataDir: string, command: ServerCommand): OpenDeps {
 
 /** Open the workspace at `root`; with `browser`, in a tab even with the desktop app installed. */
 export async function openWorkspace(root: string, { browser = false }: { browser?: boolean }, deps: OpenDeps): Promise<Opened> {
+  if (!browser) {
+    // A desktop app connected to the server: it opens the folder in a window, or focuses the one that has it
+    const running = await deps.running().catch(() => null);
+    if (running !== null) {
+      const told = await callSocket<{ opened?: boolean }>(running.socket, "POST", "/desktop/open", { root }).catch(() => null);
+      if (told?.status === 200 && told.body.opened === true) return { kind: "desktop", app: null };
+    }
+  }
   const app = browser ? null : deps.desktopApp();
   if (app !== null) {
     try {

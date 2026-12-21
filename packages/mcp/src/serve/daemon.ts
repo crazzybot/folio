@@ -43,7 +43,7 @@ import { releaseLock, removeServerInfo, serverFiles, takeLock, writeServerInfo }
 import type { ServerFiles, ServerInfo } from "./files";
 import { ApiError, errorStatus, fields, handleApi } from "./api";
 import { EventStreams } from "./events";
-import { hostAllowed, originAllowed, TOKEN_HEADER } from "./security";
+import { hostAllowed, originAllowed, SHELL_CORS, SHELL_ORIGIN, shellRoute, TOKEN_HEADER } from "./security";
 import { Sessions } from "./sessions";
 import { CLOSE_GRACE_MS, Workspaces } from "./workspaces";
 
@@ -121,6 +121,8 @@ export class Daemon {
   private stopped = false;
   info: ServerInfo | null = null;
   readonly workspaces: Workspaces;
+  /** The desktop apps holding the server (`GET /hold`), newest last: `/folio:open` tells them to open a folder. */
+  private readonly shells = new Set<http.ServerResponse>();
   /** The agents' MCP processes attached (sessions.ts). */
   readonly sessions: Sessions;
   readonly marks: MarksStore;
@@ -294,10 +296,12 @@ export class Daemon {
   }
 
   /** Why a request on the TCP listener is refused before routing, or null (security.ts). */
-  private refusal(req: http.IncomingMessage): string | null {
+  private refusal(req: http.IncomingMessage, route: string): string | null {
     const port = this.info?.port ?? 0;
     const { host, origin } = req.headers;
     if (!hostAllowed(host, port)) return "Wrong host";
+    // The desktop app's page, cross-site by its scheme: a workspace's API only
+    if (origin === SHELL_ORIGIN) return shellRoute(route) ? null : "Wrong origin";
     if (!originAllowed(origin, host ?? "")) return "Wrong origin";
     // Sent by browsers on every request: a page of another site, even
     // through an <img> or a form, is refused
@@ -307,12 +311,19 @@ export class Daemon {
   }
 
   private async handle(req: http.IncomingMessage, res: http.ServerResponse, via: Listener): Promise<void> {
-    if (via === "tcp") {
-      const refused = this.refusal(req);
-      if (refused !== null) throw new ApiError(403, refused);
-    }
     const url = new URL(req.url ?? "/", "http://folio");
     const route = url.pathname;
+    if (via === "tcp") {
+      const refused = this.refusal(req, route);
+      if (refused !== null) throw new ApiError(403, refused);
+      if (req.headers.origin === SHELL_ORIGIN) {
+        for (const [name, value] of Object.entries(SHELL_CORS)) res.setHeader(name, value);
+        if (req.method === "OPTIONS") {
+          res.writeHead(204).end();
+          return;
+        }
+      }
+    }
     const token = req.headers[TOKEN_HEADER];
     if (req.method === "GET" && route === "/health") {
       sendJson(res, 200, { ok: true, pid: process.pid, serverVersion: this.serverVersion, apiVersion: this.apiVersion });
@@ -334,6 +345,25 @@ export class Daemon {
     }
     // The socket only: agents' sessions, opening a folder, a workspace's token for a tab, and asking its tabs for attention
     if (via === "socket") {
+      // A client that holds the server without being a session: the desktop shell.
+      // Its open connection is what counts (listener); the answer never ends,
+      // and carries the events for it, one JSON line each
+      if (req.method === "GET" && route === "/hold") {
+        res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
+        res.write(`${JSON.stringify({ held: true, pid: process.pid })}\n`);
+        this.shells.add(res);
+        res.once("close", () => this.shells.delete(res));
+        return;
+      }
+      // `/folio:open` with the desktop app running: it opens the folder, as Open Folder does
+      if (req.method === "POST" && route === "/desktop/open") {
+        const root = fields(await readJson(req))["root"];
+        if (typeof root !== "string" || !path.isAbsolute(root)) throw new ApiError(400, "Expected the folder's absolute path");
+        const shell = [...this.shells].at(-1);
+        shell?.write(`${JSON.stringify({ event: "open", root })}\n`);
+        sendJson(res, 200, { opened: shell !== undefined });
+        return;
+      }
       if (req.method === "POST" && route === "/sessions") {
         await this.sessions.attach(await readJson(req), res);
         return;
@@ -491,6 +521,7 @@ export class Daemon {
     clearTimeout(this.idleTimer);
     for (const stop of this.stopWatching.splice(0)) stop();
     this.events.close();
+    for (const shell of this.shells) shell.end();
     this.sessions.endAll();
     void this.workspaces.closeAll();
     this.socketServer?.close();

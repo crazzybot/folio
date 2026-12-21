@@ -109,9 +109,12 @@ import {
   RemovalError,
   removeStored,
 } from "../../packages/core/src/storedData";
-import { CONTENT_SECURITY_POLICY, MIME_TYPES } from "../../packages/core/src/csp";
+import { contentSecurityPolicy, MIME_TYPES } from "../../packages/core/src/csp";
+import { callSocket } from "../../packages/core/src/serverClient";
+import type { FoundServer } from "../../packages/core/src/serverClient";
 import { writeDesktopApp } from "../../packages/core/src/desktopApp";
 import { watchRecords } from "../../packages/core/src/watcher";
+import { ServerClient, serverCommand, serverScript } from "./server";
 import { Workspace } from "../../packages/core/src/workspace";
 import type { SentRound } from "../../packages/core/src/workspace";
 import { DEFAULT_SIZE, loadWindowState, trackWindowState } from "./windowState";
@@ -194,10 +197,12 @@ async function handleAppRequest(request: Request): Promise<Response> {
   }
 
   const body = await fs.readFile(filePath);
+  // The page calls the Folio server for its data: its CSP names that server, and only it
+  const server = path.extname(filePath) === ".html" ? await serverForPage() : null;
   return new Response(body, {
     headers: {
       "content-type": MIME_TYPES[path.extname(filePath)] ?? "application/octet-stream",
-      "content-security-policy": CONTENT_SECURITY_POLICY,
+      "content-security-policy": contentSecurityPolicy(server === null ? [] : [serverOrigin(server)]),
     },
   });
 }
@@ -622,6 +627,24 @@ function registerIpcHandlers(): void {
     } as const;
     const [message, detail] = messages[result];
     await dialog.showMessageBox(win, { type: "warning", message, detail });
+  });
+
+  // The page's workspace on the Folio server, its data's source
+  // (docs/design/folio-server.md, The desktop app): null without a server or
+  // a workspace, and from the dev server's page, which the server refuses
+  ipcMain.handle("server:workspace", async (event): Promise<{ origin: string; id: string; token: string } | null> => {
+    assertTrustedSender(event);
+    const server = serverClient?.server ?? null;
+    if (server === null || settings.workspace === null || DEV_SERVER_URL !== undefined || server.pid !== pageServer?.pid) return null;
+    try {
+      const opened = await callSocket<{ id: string }>(server.socket, "POST", "/w", { root: settings.workspace });
+      const token = await callSocket<{ token: string }>(server.socket, "GET", `/w/${opened.body.id}/token`);
+      if (opened.status !== 200 || token.status !== 200) return null;
+      return { origin: serverOrigin(server), id: opened.body.id, token: token.body.token };
+    } catch (err) {
+      console.error(`Folio server: ${(err as Error).message}`);
+      return null;
+    }
   });
 
   // The workspace folder, read once by the preload script (a new one reloads the page)
@@ -2292,12 +2315,49 @@ function recordDesktopApp(): void {
   }
 }
 
+/** The app as a client of the Folio server (server.ts), from startup to quit. */
+let serverClient: ServerClient | null = null;
+/** The server the window's page was served for (its CSP names its port), or null. */
+let pageServer: FoundServer | null = null;
+
+function serverOrigin(server: FoundServer): string {
+  return `http://127.0.0.1:${server.port}`;
+}
+
+/** The server for a page about to load: the one connected, else the one starting, waited for a while. */
+async function serverForPage(): Promise<FoundServer | null> {
+  const server = (await serverClient?.ready(SERVER_WAIT_MS)) ?? null;
+  pageServer = server;
+  return server;
+}
+
+/** How long a page waits for the server to start before loading without it. */
+const SERVER_WAIT_MS = 8_000;
+
+/** Find or start the Folio server, and hold it while the app runs. Best effort: the app works without it for now. */
+function connectServer(): void {
+  const script = serverScript(app.isPackaged, process.resourcesPath, app.getAppPath());
+  serverClient = new ServerClient({
+    dataDir: defaultDataDir(),
+    command: serverCommand(process.execPath, script),
+    onError: (error) => console.error(`Folio server: ${error.message}`),
+    // `/folio:open` in an agent, with the app running: as Open With does
+    onEvent: (event) => requestOpen([event.root]),
+    // A new server (restarted): its port and tokens are new, so the page loads again
+    onConnected: (server) => {
+      if (pageServer !== null && mainWindow !== null && server.pid !== pageServer.pid) mainWindow.webContents.reload();
+    },
+  });
+  void serverClient.connect();
+}
+
 void app.whenReady().then(() => {
   if (!isPrimaryInstance) return;
   pendingPaths.push(...pathsFromArgv(process.argv, process.cwd(), app.isPackaged));
   settings = loadSettings();
   loadViewState();
   recordDesktopApp();
+  connectServer();
   applyTheme();
   // The OS switching light/dark (or our own setting) repaints the windows' background
   nativeTheme.on("updated", () => {
@@ -2351,6 +2411,7 @@ app.on("before-quit", (event) => {
     return;
   }
   if (hasPendingViewState()) saveViewState();
+  serverClient?.close();
   backend?.agents.endAllOnQuit();
   agentPanel?.dispose();
 });

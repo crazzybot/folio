@@ -52,6 +52,14 @@ export interface AgentPanelTabState {
   agent: string;
 }
 
+/** A workspace on the Folio server, as the desktop app gives it to its page. */
+export interface ServerWorkspace {
+  /** `http://127.0.0.1:<port>` */
+  origin: string;
+  id: string;
+  token: string;
+}
+
 interface MarkdownDesktopApi {
   /**
    * Set in a browser tab served by the Folio server (http/httpApi.ts): the
@@ -59,6 +67,12 @@ interface MarkdownDesktopApi {
    * native menus and dialogs, the editor, Stored data) do nothing.
    */
   browser?: true;
+  /**
+   * The desktop app's only: its workspace on the Folio server (origin, id,
+   * token), whose API the page's data comes from (http/shell.ts); null
+   * without a server or a workspace.
+   */
+  server?(): Promise<ServerWorkspace | null>;
   /** Node's process.platform of the host, e.g. "darwin". */
   platform: string;
   /** View preferences, kept in view-state.json by the main process (see storage.ts). */
@@ -271,8 +285,10 @@ interface MarkdownDesktopApi {
 
 declare global {
   interface Window {
-    /** Present only when running inside the desktop app. */
+    /** The app's API: the desktop's (built from folioShell in main.tsx), or a tab's over HTTP. */
     markdownApi?: MarkdownDesktopApi;
+    /** The desktop app's preload API, from which main.tsx builds markdownApi. */
+    folioShell?: MarkdownDesktopApi;
   }
 }
 

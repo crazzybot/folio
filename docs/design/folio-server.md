@@ -25,7 +25,8 @@ and data folder. It writes `~/.folio/server.json` once it listens:
   "startedAt": "2026-12-20T10:30:00.000Z" }
 ```
 
-- **Started by the first client** (`client.ts`, `ensureServer`): a client
+- **Started by the first client** (`packages/core/src/serverClient.ts`,
+  `ensureServer`, used by the MCP package and the desktop app): a client
   that finds no live server takes `~/.folio/server.lock` (exclusive
   create; a lock whose process is gone is removed), starts the server
   detached with its output in `~/.folio/logs/server.log`, and waits for
@@ -141,6 +142,13 @@ A local web server can be reached by any page in the user's browser.
   `/w/<id>/@workspace/` with the desktop's rules.
 - Nothing on the TCP listener starts a process.
 
+The desktop app's page is the one other origin the TCP listener takes:
+`Origin: app://bundle` (which no web page can send) reaches
+`/api/w/<id>/…` only, still with that workspace's token, and gets CORS
+answers for that origin alone (`security.ts`, `SHELL_ORIGIN`). Its
+requests are cross-site by their scheme, so the `Sec-Fetch-Site` check
+doesn't apply to them.
+
 ## The browser UI
 
 A tab is the app's page with the desktop's parts left out:
@@ -176,20 +184,49 @@ keeps them in `~/.folio/browser-view-state.json`
 (`packages/core/src/viewState.ts`, the class the desktop's
 `view-state.json` uses too), and the page loads them with the workspace.
 
+## The desktop app
+
+The desktop app is one more client (`desktop/src/server.ts`). At start it
+finds the server, or starts it from its own copy of the MCP package's
+bundle (`resources/server/`, built by `npm run build:server` in
+`desktop/`), run by its own executable as Node (`ELECTRON_RUN_AS_NODE`),
+so it never depends on the plugin or npm. It holds `GET /hold` on the
+socket while it runs, so the server counts it as a client, and the
+server sends it events there (`/folio:open`, below); when that drops, it
+connects again, which starts the newest server.
+
+The window's page stays the app's own files (`app://bundle`), and its
+data comes from the server's API with its workspace's token, as a tab's
+does (`frontend/src/http/shell.ts`). Main asks the server for the
+workspace's id and token over the socket and gives them to the page
+(`server:workspace`); the page's CSP `connect-src` names that server's
+origin and no other. The rest of the page's API (the agent panel, menus,
+dialogs, the editor, settings, Stored data) stays the preload's, which
+only the app's own pages get, so a page the server serves never has it.
+The preload exposes it as `folioShell`, and the page's entry builds
+`window.markdownApi` from it. When the server restarts, its port and
+tokens are new, and the window loads again. Without a server, and from
+the Vite dev server's page (which the server refuses), the data still
+comes over IPC.
+
 ## `/folio:open`
 
 The plugin's command calls the `folio_open` tool
 (`packages/mcp/src/serve/open.ts`), then starts the review loop:
 
-1. With the desktop app installed, it opens the project there, as the
+1. With the desktop app running and connected to the server, the server
+   tells it on its held request (`POST /desktop/open`, socket only), and
+   the app opens the project as **Open With** does: in its window,
+   focused.
+2. Otherwise, with the desktop app installed, it opens the project there, as the
    `folio` command does (`open -a` on macOS, the executable elsewhere).
    The packaged app writes `~/.folio/desktop.json` each time it starts
    (`packages/core/src/desktopApp.ts`); a file whose app is gone counts
    as no app.
-2. Otherwise, or with `--browser`, it opens a tab on the workspace,
+3. Otherwise, or with `--browser`, it opens a tab on the workspace,
    starting the server if needed. With a tab already open, that tab is
    asked for attention instead.
-3. Without a browser to open (a remote box), it gives the agent the link
+4. Without a browser to open (a remote box), it gives the agent the link
    to show the user.
 
 ## Tests

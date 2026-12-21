@@ -17,8 +17,13 @@ interface NavigationState {
 // (see frontend/src/storage.ts and viewState.ts)
 const viewState = new Map<string, string>(Object.entries(ipcRenderer.sendSync("view-state:load") as Record<string, string>));
 
-contextBridge.exposeInMainWorld("markdownApi", {
+// Exposed as folioShell: the page's entry (frontend/src/main.tsx) builds
+// window.markdownApi from it, with the data over the Folio server's API
+// when there is one (an exposed object can't be replaced)
+contextBridge.exposeInMainWorld("folioShell", {
   platform: process.platform,
+  /** The workspace on the Folio server, for the page's data: its origin, id and token; null without one. */
+  server: () => ipcRenderer.invoke("server:workspace"),
   viewState: {
     get: (key: string): string | null => viewState.get(key) ?? null,
     set: (key: string, value: string): void => {

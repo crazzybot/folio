@@ -26,6 +26,9 @@ turns them into the next release's section.
 - A coding agent's Folio tools go through the Folio server, which starts
   on the agent's first call and keeps its notes, replies and waits. The
   tools and the background wait's command don't change.
+- The desktop app starts the Folio server too, from its own copy, and
+  stays connected to it while it runs: `/folio:open` in an agent opens
+  the project in the running app through it.
 
 ### Fixed
 

@@ -81,6 +81,74 @@ function navigationState(): NavigationState {
   return navigation === undefined ? { canGoBack: window.history.length > 1, canGoForward: false } : { canGoBack: navigation.canGoBack, canGoForward: navigation.canGoForward };
 }
 
+/** The API's calls for a workspace's data, over the server's API and events: a tab's, and the desktop app page's (shell.ts). */
+export type ServerData = Pick<DesktopApi, "listDocuments" | "getDocumentContent" | "searchDocuments" | "listAttachments" | "marks" | "reads"> & {
+  git: Pick<DesktopApi["git"], "state" | "lastCommit" | "onChange" | "round">;
+  agents: Pick<DesktopApi["agents"], "list" | "onChange">;
+  requests: Pick<DesktopApi["requests"], "list" | "send" | "seen" | "onChange">;
+};
+
+export function serverData(client: ApiClient, events: EventStream): ServerData {
+  const call = client.call;
+  const on = <T>(name: string) => (callback: (data: T) => void) => events.on(name, (data) => callback(data as T));
+  return {
+    listDocuments: () => call<DocumentMeta[]>("GET", "documents"),
+    getDocumentContent: (id) => call<DocumentContent>("GET", `documents/${enc(id)}`),
+    searchDocuments: (query) => call<SearchResult[]>("GET", `search?q=${enc(query)}`),
+    listAttachments: () => call<string[]>("GET", "attachments"),
+
+    marks: {
+      list: () => call<MarksListing>("GET", "marks"),
+      addHighlight: (docId, body) => call<Highlight>("POST", `marks/${enc(docId)}/highlights`, body),
+      updateHighlight: (docId, highlightId, body) => call<Highlight>("PATCH", `marks/${enc(docId)}/highlights/${enc(highlightId)}`, body),
+      deleteHighlight: (docId, highlightId) => call<void>("DELETE", `marks/${enc(docId)}/highlights/${enc(highlightId)}`),
+      addBookmark: (docId, body) => call<Bookmark>("POST", `marks/${enc(docId)}/bookmarks`, body),
+      deleteBookmark: (docId, bookmarkId) => call<void>("DELETE", `marks/${enc(docId)}/bookmarks/${enc(bookmarkId)}`),
+      setNote: async (docId, body) => (await call<{ note: DocumentNote | null }>("PUT", `marks/${enc(docId)}/note`, body)).note,
+      deleteNote: (docId) => call<void>("DELETE", `marks/${enc(docId)}/note`),
+      relink: (recordId, docId) => call<void>("POST", "marks/relink", { recordId, docId }),
+      forget: (recordId) => call<void>("POST", "marks/forget", { recordId }),
+      send: (docs, markSent, agent = null, message = null) => call<SentRound>("POST", "marks/send", { docs, markSent, agent, message }),
+      unsend: (round) => call<void>("POST", "marks/unsend", { round }),
+      reply: (docId, highlightId, text, choice) => call<Highlight | DocumentNote>("POST", `marks/${enc(docId)}/replies`, { highlightId, text, choice }),
+      editReply: (docId, highlightId, replyId, text, choice) =>
+        call<Highlight | DocumentNote>("PATCH", `marks/${enc(docId)}/replies/${enc(replyId)}`, { highlightId, text, choice }),
+      deleteReply: (docId, highlightId, replyId) =>
+        call<Highlight | DocumentNote>("DELETE", `marks/${enc(docId)}/replies/${enc(replyId)}${highlightId === null ? "" : `?highlight=${enc(highlightId)}`}`),
+      markSeen: (docId, highlightId, status = null) => call<void>("POST", `marks/${enc(docId)}/seen`, { highlightId, status }),
+      onChange: (callback) => events.on("marks:changed", () => callback()),
+    },
+
+    reads: {
+      list: () => call<DocumentRead[]>("GET", "reads"),
+      mark: (docId, sha1) => call<void>("POST", `reads/${enc(docId)}`, { sha1 }),
+      unmark: (docId) => call<void>("DELETE", `reads/${enc(docId)}`),
+      snapshot: async (docId) => (await call<{ text: string | null }>("GET", `reads/${enc(docId)}/snapshot`)).text,
+      markFolder: (folder) => call<void>("POST", "reads/folder", { folder }),
+      onChange: (callback) => events.on("reads:changed", () => callback()),
+    },
+
+    git: {
+      state: async () => (await call<{ state: GitState | null }>("GET", "git")).state,
+      lastCommit: async (docId) => (await call<{ commit: GitLastCommit | null }>("GET", `git/last-commit/${enc(docId)}`)).commit,
+      onChange: on<GitState | null>("git:changed"),
+      round: async (location) => (await call<{ round: WorkRound | null }>("GET", `git/round?location=${enc(location)}`)).round,
+    },
+
+    agents: {
+      list: () => call<AgentSession[]>("GET", "agents"),
+      onChange: on<AgentSession[]>("agents:changed"),
+    },
+
+    requests: {
+      list: () => call<MessageRequest[]>("GET", "requests"),
+      send: async (message) => (await call<{ request: MessageRequest | null }>("POST", "requests", message)).request,
+      seen: (ids) => call<void>("POST", "requests/seen", { ids }),
+      onChange: on<MessageRequest[]>("requests:changed"),
+    },
+  };
+}
+
 export function createHttpApi(
   tab: TabWorkspace,
   workspace: { name: string; path: string; platform?: string } | null,
@@ -110,18 +178,17 @@ export function createHttpApi(
     settings = data as SharedSettings;
   });
 
+  const data = serverData(client, events);
   return {
+    ...data,
+    git: { ...data.git, showMenu: nothing, openInEditor: nothing, onShowRound: unsubscribed },
+    agents: { ...data.agents, showMenu: nothing, onShowReplies: unsubscribed },
     browser: true,
     // The server's, for the folder's paths; the browser's without one
     platform: workspace?.platform ?? platform(),
     viewState: views,
     workspacePath: workspace?.path ?? null,
     workspaceFileBaseUrl: `/w/${tab.id}/@workspace/`,
-
-    listDocuments: () => call<DocumentMeta[]>("GET", "documents"),
-    getDocumentContent: (id) => call<DocumentContent>("GET", `documents/${enc(id)}`),
-    searchDocuments: (query) => call<SearchResult[]>("GET", `search?q=${enc(query)}`),
-    listAttachments: () => call<string[]>("GET", "attachments"),
 
     getNavigationState: async () => navigationState(),
     onNavigationStateChange(callback) {
@@ -179,58 +246,8 @@ export function createHttpApi(
     showWorkspaceMenu: nothing,
     onWorkspaceChange: (callback) => events.on("workspace:changed", () => callback()),
 
-    marks: {
-      list: () => call<MarksListing>("GET", "marks"),
-      addHighlight: (docId, body) => call<Highlight>("POST", `marks/${enc(docId)}/highlights`, body),
-      updateHighlight: (docId, highlightId, body) => call<Highlight>("PATCH", `marks/${enc(docId)}/highlights/${enc(highlightId)}`, body),
-      deleteHighlight: (docId, highlightId) => call<void>("DELETE", `marks/${enc(docId)}/highlights/${enc(highlightId)}`),
-      addBookmark: (docId, body) => call<Bookmark>("POST", `marks/${enc(docId)}/bookmarks`, body),
-      deleteBookmark: (docId, bookmarkId) => call<void>("DELETE", `marks/${enc(docId)}/bookmarks/${enc(bookmarkId)}`),
-      setNote: async (docId, body) => (await call<{ note: DocumentNote | null }>("PUT", `marks/${enc(docId)}/note`, body)).note,
-      deleteNote: (docId) => call<void>("DELETE", `marks/${enc(docId)}/note`),
-      relink: (recordId, docId) => call<void>("POST", "marks/relink", { recordId, docId }),
-      forget: (recordId) => call<void>("POST", "marks/forget", { recordId }),
-      send: (docs, markSent, agent = null, message = null) => call<SentRound>("POST", "marks/send", { docs, markSent, agent, message }),
-      unsend: (round) => call<void>("POST", "marks/unsend", { round }),
-      reply: (docId, highlightId, text, choice) => call<Highlight | DocumentNote>("POST", `marks/${enc(docId)}/replies`, { highlightId, text, choice }),
-      editReply: (docId, highlightId, replyId, text, choice) =>
-        call<Highlight | DocumentNote>("PATCH", `marks/${enc(docId)}/replies/${enc(replyId)}`, { highlightId, text, choice }),
-      deleteReply: (docId, highlightId, replyId) =>
-        call<Highlight | DocumentNote>("DELETE", `marks/${enc(docId)}/replies/${enc(replyId)}${highlightId === null ? "" : `?highlight=${enc(highlightId)}`}`),
-      markSeen: (docId, highlightId, status = null) => call<void>("POST", `marks/${enc(docId)}/seen`, { highlightId, status }),
-      onChange: (callback) => events.on("marks:changed", () => callback()),
-    },
-
-    reads: {
-      list: () => call<DocumentRead[]>("GET", "reads"),
-      mark: (docId, sha1) => call<void>("POST", `reads/${enc(docId)}`, { sha1 }),
-      unmark: (docId) => call<void>("DELETE", `reads/${enc(docId)}`),
-      snapshot: async (docId) => (await call<{ text: string | null }>("GET", `reads/${enc(docId)}/snapshot`)).text,
-      markFolder: (folder) => call<void>("POST", "reads/folder", { folder }),
-      onChange: (callback) => events.on("reads:changed", () => callback()),
-    },
-
-    git: {
-      state: async () => (await call<{ state: GitState | null }>("GET", "git")).state,
-      lastCommit: async (docId) => (await call<{ commit: GitLastCommit | null }>("GET", `git/last-commit/${enc(docId)}`)).commit,
-      showMenu: nothing,
-      onChange: on<GitState | null>("git:changed"),
-      round: async (location) => (await call<{ round: WorkRound | null }>("GET", `git/round?location=${enc(location)}`)).round,
-      openInEditor: nothing,
-      onShowRound: unsubscribed,
-    },
-
-    agents: {
-      list: () => call<AgentSession[]>("GET", "agents"),
-      showMenu: nothing,
-      onChange: on<AgentSession[]>("agents:changed"),
-      onShowReplies: unsubscribed,
-    },
-
     requests: {
-      list: () => call<MessageRequest[]>("GET", "requests"),
-      send: async (message) => (await call<{ request: MessageRequest | null }>("POST", "requests", message)).request,
-      seen: (ids) => call<void>("POST", "requests/seen", { ids }),
+      ...data.requests,
       async remove(ids) {
         // As the desktop asks: unless it's only a message nobody answered
         const known = (await call<MessageRequest[]>("GET", "requests")).filter((r) => ids.includes(r.id));
@@ -240,7 +257,6 @@ export function createHttpApi(
         }
         await call<void>("POST", "requests/remove", { ids });
       },
-      onChange: on<MessageRequest[]>("requests:changed"),
       onShow: unsubscribed,
     },
 

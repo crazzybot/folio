@@ -1,4 +1,5 @@
 import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -104,6 +105,21 @@ describe("sessions", () => {
     expect(daemon.sessions.pids()).toEqual([]);
     expect(existsSync(presenceFile(dataDir, PID))).toBe(false);
     expect(await messagesFor(dataDir, PID)).toEqual([]);
+  });
+
+  it("holds the server for a client that isn't a session, the desktop app, on the socket only", async () => {
+    const held = await new Promise<http.ClientRequest>((resolve) => {
+      const request = http.request({ socketPath: daemon.files.socket, method: "GET", path: "/hold", agent: false });
+      request.on("response", () => resolve(request));
+      request.end();
+    });
+    await sleep(50);
+    expect(daemon.clients).toBe(1);
+    held.destroy();
+    await sleep(100);
+    expect(daemon.clients).toBe(0);
+    const tcp = await fetch(`http://127.0.0.1:${daemon.info?.port}/hold`);
+    expect(tcp.status).toBe(404);
   });
 
   it("refuses a session from a browser tab, and a malformed one", async () => {

@@ -1,0 +1,161 @@
+/**
+ * server.ts — The desktop app as a client of the Folio server
+ * (docs/design/folio-server.md, The desktop shell): it finds the server, or
+ * starts it from its own copy of the MCP package, run by this very
+ * executable as Node (`ELECTRON_RUN_AS_NODE`), so the app never depends on
+ * the plugin or npm. Then it holds a connection to the socket for as long
+ * as it runs, so the server counts it as a client and stays up.
+ *
+ * The server sends events on that connection: `/folio:open` asks the app to
+ * open a folder (docs/design/folio-server.md, `/folio:open`). When the
+ * connection drops (the server was restarted, or crashed), the app
+ * connects again, which starts the newest server.
+ */
+
+import http from "node:http";
+import path from "node:path";
+import { ensureServer } from "../../packages/core/src/serverClient";
+import type { FoundServer, ServerCommand } from "../../packages/core/src/serverClient";
+
+// Not again sooner than this after a connection that dropped: a server that keeps failing
+const RETRY_MS = 5_000;
+
+/** Where the app's copy of the MCP package's bundle is: its resources, or the repository's build. */
+export function serverScript(packaged: boolean, resourcesPath: string, appPath: string): string {
+  return packaged
+    ? path.join(resourcesPath, "server", "folio-mcp.mjs")
+    : // `npm run build` in packages/mcp
+      path.join(appPath, "..", "packages", "mcp", "dist", "folio-mcp.mjs");
+}
+
+/** How to start the server: this executable, as Node, running the bundle's `serve`. */
+export function serverCommand(execPath: string, script: string, env: NodeJS.ProcessEnv = process.env): ServerCommand {
+  return { node: execPath, script, env: { ...env, ELECTRON_RUN_AS_NODE: "1" } };
+}
+
+/** What the server tells the app on its held request. */
+export type ServerEvent = { event: "open"; root: string };
+
+/** An event from one line of the held request, or null for anything else (the first line, a newer server's events). */
+export function serverEvent(line: string): ServerEvent | null {
+  try {
+    const value = JSON.parse(line) as { event?: unknown; root?: unknown };
+    if (value.event === "open" && typeof value.root === "string" && path.isAbsolute(value.root)) return { event: "open", root: value.root };
+  } catch {
+    // Not JSON: ignored
+  }
+  return null;
+}
+
+export interface ServerClientOptions {
+  dataDir: string;
+  command: ServerCommand;
+  /** Told each time the app is connected to a server, a new one after a restart. */
+  onConnected?: (server: FoundServer) => void;
+  /** An event the server sends the app: `{ event: "open", root }` from `/folio:open`. */
+  onEvent?: (event: ServerEvent) => void;
+  /** Told why the app couldn't connect; it tries again on the next drop or `connect`. */
+  onError?: (error: Error) => void;
+  /** Finds or starts the server (client.ts); for tests. */
+  ensure?: typeof ensureServer;
+  retryMs?: number;
+}
+
+export class ServerClient {
+  private held: http.ClientRequest | null = null;
+  private connecting: Promise<FoundServer | null> | null = null;
+  private closed = false;
+  private retry: NodeJS.Timeout | undefined;
+  /** The server the app is connected to now. */
+  server: FoundServer | null = null;
+
+  constructor(private readonly options: ServerClientOptions) {}
+
+  /** The server connected now, or the one being connected to, waiting at most `ms`. */
+  async ready(ms: number): Promise<FoundServer | null> {
+    if (this.server !== null) return this.server;
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), ms)));
+    try {
+      return await Promise.race([this.connect(), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Connect, starting the server if none runs; resolves to it, or null when it couldn't (onError says why). */
+  connect(): Promise<FoundServer | null> {
+    this.connecting ??= this.attempt().finally(() => {
+      this.connecting = null;
+    });
+    return this.connecting;
+  }
+
+  private async attempt(): Promise<FoundServer | null> {
+    if (this.closed) return null;
+    try {
+      const server = await (this.options.ensure ?? ensureServer)(this.options.dataDir, this.options.command);
+      await this.hold(server);
+      this.server = server;
+      this.options.onConnected?.(server);
+      return server;
+    } catch (err) {
+      this.options.onError?.(err as Error);
+      return null;
+    }
+  }
+
+  /** Hold `GET /hold` open on the server's socket; resolves once it answers. */
+  private hold(server: FoundServer): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const request = http.request({ socketPath: server.socket, agent: false, method: "GET", path: "/hold" });
+      let answered = false;
+      request.on("response", (response) => {
+        if (response.statusCode !== 200) {
+          response.resume();
+          reject(new Error(`The Folio server refused the app (${response.statusCode ?? "no status"})`));
+          return;
+        }
+        answered = true;
+        this.held = request;
+        resolve();
+        let buffer = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk: string) => {
+          buffer += chunk;
+          let end;
+          while ((end = buffer.indexOf("\n")) >= 0) {
+            const event = serverEvent(buffer.slice(0, end));
+            buffer = buffer.slice(end + 1);
+            if (event !== null) this.options.onEvent?.(event);
+          }
+        });
+        response.on("close", () => this.dropped(request));
+      });
+      request.on("error", (err) => {
+        if (!answered) reject(err);
+        else this.dropped(request);
+      });
+      request.end();
+    });
+  }
+
+  /** The held connection closed: the server went. Connect again, a little later. */
+  private dropped(request: http.ClientRequest): void {
+    if (this.held !== request) return;
+    this.held = null;
+    this.server = null;
+    if (this.closed) return;
+    clearTimeout(this.retry);
+    this.retry = setTimeout(() => void this.connect(), this.options.retryMs ?? RETRY_MS);
+  }
+
+  /** The app is quitting: let go of the server, which stays up for its other clients. */
+  close(): void {
+    this.closed = true;
+    clearTimeout(this.retry);
+    this.held?.destroy();
+    this.held = null;
+    this.server = null;
+  }
+}

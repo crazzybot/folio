@@ -26,8 +26,9 @@ export interface ApiClient {
   base: string;
 }
 
-export function apiClient(tab: TabWorkspace, fetcher: typeof fetch = (...args) => fetch(...args)): ApiClient {
-  const base = `/api/w/${tab.id}/`;
+/** `origin`: the server's, for a page it didn't serve (the desktop app's); a tab's own by default. */
+export function apiClient(tab: TabWorkspace, fetcher: typeof fetch = (...args) => fetch(...args), origin = ""): ApiClient {
+  const base = `${origin}/api/w/${tab.id}/`;
   const headers = () => ({ [TOKEN_HEADER]: tab.token });
   return {
     base,

@@ -29,7 +29,7 @@ names still exist.
 | Stored data: what's in `~/.folio` by folder, and removing it | `packages/core/src/storedData.ts`, `frontend/src/components/StoredDataPage.tsx` |
 | The app's shell, menus, settings | `frontend/src/App.tsx`, `buildMenu` in `desktop/src/main.ts`, `desktop/src/settings.ts`; the shared settings: `packages/core/src/settings.ts` |
 | One workspace's backend: scan, watcher, marks, reads, requests, agents, git | `packages/core/src/workspace.ts` (`Workspace`, used by the desktop's window and by each of the Folio server's workspaces) |
-| The Folio server: the UI in a browser tab | `packages/mcp/src/serve/` (`daemon.ts`, `api.ts`, `security.ts`), `frontend/src/http/` (`httpApi.ts`: the preload's API over HTTP), `frontend/e2e/`, docs/design/folio-server.md |
+| The Folio server: the UI in a browser tab | `packages/mcp/src/serve/` (`daemon.ts`, `api.ts`, `security.ts`), `packages/core/src/serverClient.ts` (finding or starting it), `desktop/src/server.ts` (the app as its client), `frontend/src/http/` (`httpApi.ts`: the preload's API over HTTP), `frontend/e2e/`, docs/design/folio-server.md |
 | `/folio:open` | `packages/mcp/src/serve/open.ts`, `packages/core/src/desktopApp.ts`, `plugins/folio/skills/open/` |
 
 Each feature's design doc is in `docs/design/`, named after it.

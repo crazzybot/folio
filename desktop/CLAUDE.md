@@ -24,6 +24,10 @@ the `verify-desktop` skill.
   user's, validated by `normalizeSettings`), and app state such as
   `recent.json`, `window-state.json`, `view-state.json`, `git-bases.json`.
   Marks and reads live in `~/.folio`, through the core.
+- **The app ships the Folio server.** `npm run build` also builds
+  `packages/mcp` (run `npm install` there once), and packaging copies its
+  `dist/` into the app's resources; `src/server.ts` starts it with the
+  app's own executable as Node (docs/design/folio-server.md).
 - **The CSP and sandboxing** (`CONTENT_SECURITY_POLICY`, `sandbox: true`)
   don't loosen without a reason stated in the PR.
 
