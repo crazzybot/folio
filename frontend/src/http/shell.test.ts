@@ -3,8 +3,7 @@ import { apiClient } from "./client";
 import { EventStream } from "./events";
 import { serverData } from "./httpApi";
 import { withServerData } from "./shell";
-
-type DesktopApi = NonNullable<Window["markdownApi"]>;
+import type { ShellApi } from "../desktop";
 
 describe("the desktop page over the Folio server", () => {
   it("calls the server's origin with the workspace's token", async () => {
@@ -24,7 +23,7 @@ describe("the desktop page over the Folio server", () => {
       requests: { remove: vi.fn(), onShow: vi.fn(), list: vi.fn() },
       stored: { list: vi.fn() },
       agentPanel: { open: vi.fn() },
-    } as unknown as DesktopApi;
+    } as unknown as ShellApi;
     const client = apiClient({ id: "0123456789abcdef", token: "secret", base: "" }, vi.fn<typeof fetch>(), "http://127.0.0.1:5123");
     const data = serverData(client, new EventStream(client));
     const api = withServerData(shell, data);

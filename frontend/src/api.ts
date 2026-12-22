@@ -18,7 +18,7 @@ import type {
   TextAnchor,
 } from "./types";
 
-// ─── Desktop app (IPC) ────────────────────────────────────────────────────────
+// ─── window.markdownApi: the desktop app and a tab, both over the Folio server ──
 
 function desktopSource(api: NonNullable<Window["markdownApi"]>): DataSource {
   const path = api.workspacePath;

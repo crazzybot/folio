@@ -82,7 +82,7 @@ function navigationState(): NavigationState {
 }
 
 /** The API's calls for a workspace's data, over the server's API and events: a tab's, and the desktop app page's (shell.ts). */
-export type ServerData = Pick<DesktopApi, "listDocuments" | "getDocumentContent" | "searchDocuments" | "listAttachments" | "marks" | "reads"> & {
+export type ServerData = Pick<DesktopApi, "listDocuments" | "getDocumentContent" | "searchDocuments" | "listAttachments" | "marks" | "reads" | "onWorkspaceChange"> & {
   git: Pick<DesktopApi["git"], "state" | "lastCommit" | "onChange" | "round">;
   agents: Pick<DesktopApi["agents"], "list" | "onChange">;
   requests: Pick<DesktopApi["requests"], "list" | "send" | "seen" | "onChange">;
@@ -96,7 +96,7 @@ export function serverData(client: ApiClient, events: EventStream): ServerData {
     getDocumentContent: (id) => call<DocumentContent>("GET", `documents/${enc(id)}`),
     searchDocuments: (query) => call<SearchResult[]>("GET", `search?q=${enc(query)}`),
     listAttachments: () => call<string[]>("GET", "attachments"),
-
+    onWorkspaceChange: (callback) => events.on("workspace:changed", () => callback()),
     marks: {
       list: () => call<MarksListing>("GET", "marks"),
       addHighlight: (docId, body) => call<Highlight>("POST", `marks/${enc(docId)}/highlights`, body),
@@ -244,7 +244,6 @@ export function createHttpApi(
     openLinkedFile: nothing,
     openPath: nothing,
     showWorkspaceMenu: nothing,
-    onWorkspaceChange: (callback) => events.on("workspace:changed", () => callback()),
 
     requests: {
       ...data.requests,

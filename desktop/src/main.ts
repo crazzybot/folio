@@ -64,25 +64,14 @@ import type { AgentSession } from "../../packages/core/src/agents";
 import { editorName, openInEditor } from "./editor";
 import { openLinkedFile } from "./files";
 import { branchesOf } from "../../packages/core/src/git";
-import type { GitState, LastCommit, Repository } from "../../packages/core/src/git";
-import type { WorkRound } from "../../packages/core/src/round";
-import { chooseBase, chosenBase } from "./gitBases";
+import type { Repository } from "../../packages/core/src/git";
 import { classifyPath, fileInWorkspace, folderInWorkspace, freeName, locationInWorkspace, pathsFromArgv } from "./openPaths";
-import { liveAgents } from "../../packages/core/src/agents";
 import { sessionLabels } from "../../packages/core/src/sessionLabels";
-import { filesOnOtherBranches } from "../../packages/core/src/git";
-import { defaultDataDir, MarksStore, realPath } from "../../packages/core/src/marks";
-import type { Bookmark, DocumentMarks, DocumentNote, Highlight, MissingMarks } from "../../packages/core/src/marks";
-import { ReadsStore } from "../../packages/core/src/reads";
-import type { DocumentRead } from "../../packages/core/src/reads";
-import { installSample } from "../../packages/core/src/sample";
-import type { SampleSource } from "../../packages/core/src/sample";
-import { planMove, scanStoredData, storedDataView } from "../../packages/core/src/storedData";
-import type { ScannedRow, StoredScan } from "../../packages/core/src/storedData";
+import { defaultDataDir } from "../../packages/core/src/marks";
+import type { DocumentMarks } from "../../packages/core/src/marks";
 import type { StoredData, StoredMove, StoredPart, StoredRemoval } from "../../packages/core/src/storedDataTypes";
 import { findDocument, stableId } from "../../packages/core/src/scanner";
-import type { SearchResult } from "../../packages/core/src/search";
-import type { DocumentContent, DocumentMeta, ScanOptions } from "../../packages/core/src/scanner";
+import type { ScanOptions } from "../../packages/core/src/scanner";
 import {
   DEFAULT_SETTINGS,
   DEFAULT_SKIP_DIRS,
@@ -98,25 +87,14 @@ import { hasPendingViewState, loadViewState, saveViewState, setViewState, viewSt
 import { checkForUpdatesNow, initUpdater } from "./updater";
 import { alertText, ReplyAlerts, unseenNotes } from "./replyAlerts";
 import { newsText } from "../../packages/core/src/requests";
+import type { RequestNews } from "../../packages/core/src/requests";
 import type { MessageRequest } from "../../packages/core/src/requests";
-import {
-  collectSnapshots,
-  confirmation,
-  finishRemovals,
-  forGoodConfirmation,
-  moveConfirmation,
-  moveStored,
-  RemovalError,
-  removeStored,
-} from "../../packages/core/src/storedData";
 import { contentSecurityPolicy, MIME_TYPES } from "../../packages/core/src/csp";
 import { callSocket } from "../../packages/core/src/serverClient";
 import type { FoundServer } from "../../packages/core/src/serverClient";
 import { writeDesktopApp } from "../../packages/core/src/desktopApp";
-import { watchRecords } from "../../packages/core/src/watcher";
-import { ServerClient, serverCommand, serverScript } from "./server";
-import { Workspace } from "../../packages/core/src/workspace";
-import type { SentRound } from "../../packages/core/src/workspace";
+import { ServerClient, serverCommand, serverScript, trashable } from "./server";
+import { AppWorkspace } from "./appWorkspace";
 import { DEFAULT_SIZE, loadWindowState, trackWindowState } from "./windowState";
 
 // ---------------------------------------------------------------------------
@@ -244,96 +222,73 @@ function assertTrustedSender(event: IpcMainInvokeEvent): void {
   if (!isRendererUrl(url)) throw new Error(`Untrusted IPC sender: ${url}`);
 }
 
-// Highlights, kept in ~/.folio/marks (never in the workspace); see marks.ts
-const marks = new MarksStore(defaultDataDir());
+/** The open folder on the Folio server (appWorkspace.ts); null with none open, or before the server is there. */
+let workspace: AppWorkspace | null = null;
 
-/** The open workspace's backend (packages/core/src/workspace.ts); null with no folder open. */
-let backend: Workspace | null = null;
-
-/** The open workspace's backend, for an action that needs one. */
-function openBackend(): Workspace {
-  if (backend === null) throw new Error("No folder is open");
-  return backend;
+/** The open folder on the server, for an action that needs one. */
+function openWorkspaceOnServer(): AppWorkspace {
+  if (workspace === null) throw new Error("No folder is open");
+  return workspace;
 }
 
-// Which version of each document was last read, in ~/.folio/reads; see reads.ts
-const reads = new ReadsStore(defaultDataDir());
-
-// Settings → Stored data: what Folio keeps, by folder, and removing it (storedData.ts)
-const stores = { dataDir: defaultDataDir(), marks, reads };
+// Settings → Stored data: done by the server (packages/mcp/src/serve/stored.ts);
+// the app asks the user in its dialogs, and moves folders to the Trash for it
 const TRASH = process.platform === "win32" ? "Recycle Bin" : "Trash";
-const moveToTrash = (folder: string) => shell.trashItem(folder);
 let changingStored = false;
 
-async function scanStored(): Promise<StoredScan> {
-  return scanStoredData(stores.dataDir, {
-    open: settings.workspace === null ? null : realPath(settings.workspace),
-    agents: (await liveAgents(stores.dataDir)).map(({ root, client }) => ({ root: realPath(root), client })),
-    onOtherBranches: filesOnOtherBranches,
-    home: realPath(os.homedir()),
-  });
+/** A route on the server's socket (Stored data, the sample, Compare With); rejects without a server. */
+async function serverCall<T>(method: string, route: string, body?: unknown): Promise<T> {
+  const server = serverClient?.server ?? null;
+  if (server === null) throw new Error("The Folio server isn't running");
+  const { status, body: answer } = await callSocket<T & { error?: string }>(server.socket, method, route, body);
+  if (status >= 400) throw new Error(answer.error ?? `The Folio server answered ${status}`);
+  return answer;
 }
 
-/** A row's part that can be removed now, or why not, in words for the user. */
-function removable(scan: StoredScan, rowId: string, part: StoredPart): ScannedRow | string {
-  const row = scan.rows.find((r) => r.id === rowId);
-  if (row === undefined) return "Folio has no data for it any more.";
-  if (part === "deleted") return row.deletedItems.length > 0 ? row : "It has no data of deleted documents any more.";
-  if (row.blocked?.kind === "agent") return `${row.blocked.client} is in a review loop there.`;
-  return row.blocked === null ? row : "It's in the open folder. Open another folder first.";
-}
+type Asked<T> = { status: "failed"; message: string } | ({ status: "ask"; id: string } & T);
 
-/** Remove `part` of row `rowId` once the user confirms, as it is then and not as the page showed it. */
+/** Remove `part` of row `rowId` once the user confirms; the server checks it again as it is then. */
 async function removeStoredRow(win: BrowserWindow, rowId: string, part: StoredPart): Promise<StoredRemoval> {
-  const confirmed = removable(await scanStored(), rowId, part);
-  if (typeof confirmed === "string") return { status: "failed", message: confirmed };
+  const open = settings.workspace;
+  const asked = await serverCall<Asked<{ message: string; detail: string; forGood: { message: string; detail: string } }>>("POST", "/stored/confirm", { rowId, part, open });
+  if (asked.status === "failed") return asked;
+  const cancel = () => void serverCall("POST", "/stored/cancel", { id: asked.id }).catch(() => {});
   const { response } = await dialog.showMessageBox(win, {
     type: "warning",
-    ...confirmation(confirmed, part, TRASH),
+    message: asked.message,
+    detail: asked.detail,
     buttons: [`Move to ${TRASH}`, "Cancel", "Delete for Good…"],
     defaultId: 1,
     cancelId: 1,
   });
-  if (response === 1) return { status: "cancelled" };
+  if (response === 1) {
+    cancel();
+    return { status: "cancelled" };
+  }
   if (response === 2) {
     const again = await dialog.showMessageBox(win, {
       type: "warning",
-      ...forGoodConfirmation(confirmed, part),
+      message: asked.forGood.message,
+      detail: asked.forGood.detail,
       buttons: ["Delete for Good", "Cancel"],
       defaultId: 1,
       cancelId: 1,
     });
-    if (again.response !== 0) return { status: "cancelled" };
+    if (again.response !== 0) {
+      cancel();
+      return { status: "cancelled" };
+    }
   }
-  // The dialogs can stay open for long: what's in use or changed since is seen now
-  const current = removable(await scanStored(), rowId, part);
-  if (typeof current === "string") return { status: "failed", message: current };
-  try {
-    const { kept } = await removeStored(stores, confirmed, current, part, response === 2 ? "for-good" : { trash: moveToTrash });
-    return { status: "removed", kept };
-  } catch (err) {
-    if (!(err instanceof RemovalError)) throw err;
-    return { status: "failed", message: `Nothing was removed: ${err.message}` };
-  } finally {
-    notifyMarksChanged();
-    notifyReadsChanged();
-    void backend?.requests.refresh();
-  }
+  return serverCall<StoredRemoval>("POST", "/stored/remove", { id: asked.id, how: response === 2 ? "for-good" : "trash" });
 }
 
-/** Tell every window that read records changed, so markers repaint. */
-function notifyReadsChanged(): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) win.webContents.send("reads:changed");
-  }
-}
-
-/** Tell every window that marks changed, so lists and documents repaint. */
-function notifyMarksChanged(): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) win.webContents.send("marks:changed");
-  }
-  void checkReplies().catch(() => {});
+/** The server asks: move a folder it set aside to the Trash (Stored data), and say how it went. */
+async function trashForServer(id: string, folder: string): Promise<void> {
+  const error = await (trashable(defaultDataDir(), folder) ? shell.trashItem(folder) : Promise.reject(new Error("Not a folder Folio set aside"))).then(
+    () => null,
+    (err: unknown) => (err instanceof Error ? err.message : String(err)),
+  );
+  await serverCall("POST", "/desktop/trashed", { id, error }).catch(() => {});
 }
 
 const replyAlerts = new ReplyAlerts();
@@ -341,13 +296,15 @@ const replyAlerts = new ReplyAlerts();
 /**
  * Agents' replies the user hasn't seen: the Dock badge counts their notes,
  * and new ones get a system notification while Folio isn't the focused app,
- * so the user doesn't have to watch Folio for the agent to finish.
+ * so the user doesn't have to watch Folio for the agent to finish. Read
+ * from the server when its marks change.
  */
 async function checkReplies(): Promise<void> {
-  const workspace = settings.workspace;
-  if (workspace === null) return;
-  const records = (await marks.records()).map(([, record]) => record);
-  const { badge, fresh } = replyAlerts.check(unseenNotes(realPath(workspace), records));
+  const open = workspace;
+  if (open === null) return;
+  const listing = await open.call<{ documents: DocumentMarks[] }>("GET", "marks");
+  const records = listing.documents.map((d) => ({ path: path.join(open.root, d.location), highlights: d.highlights, documentNote: d.note }));
+  const { badge, fresh } = replyAlerts.check(unseenNotes(open.root, records));
   app.setBadgeCount(badge);
   const text = alertText(fresh);
   if (text === null || BrowserWindow.getFocusedWindow() !== null || !Notification.isSupported()) return;
@@ -363,12 +320,14 @@ async function checkReplies(): Promise<void> {
   notification.show();
 }
 
-/** **Locate…** on a folder that isn't found: the user picks where it is now, and its data moves there. */
+/** **Locate…** on a folder that isn't found: the user picks where it is now, and the server moves its data there. */
 async function locateStoredRow(win: BrowserWindow, rowId: string): Promise<StoredMove> {
-  const row = (await scanStored()).rows.find((r) => r.id === rowId);
-  if (row === undefined || row.root === null) return { status: "failed", message: "Folio has no data for it any more." };
+  const open = settings.workspace;
+  const row = (await serverCall<StoredData>("GET", `/stored${open === null ? "" : `?open=${encodeURIComponent(open)}`}`)).rows.find((r) => r.id === rowId);
+  if (row === undefined) return { status: "failed", message: "Folio has no data for it any more." };
   // The closest folder above it that's still there
-  let near = path.dirname(row.root);
+  const shown = row.folder === null ? os.homedir() : row.folder.startsWith("~") ? os.homedir() + row.folder.slice(1) : row.folder;
+  let near = path.dirname(shown);
   while (!existsSync(near) && path.dirname(near) !== near) near = path.dirname(near);
   const picked = await dialog.showOpenDialog(win, {
     title: `Where is ${row.name ?? "the folder"} now?`,
@@ -379,34 +338,27 @@ async function locateStoredRow(win: BrowserWindow, rowId: string): Promise<Store
   });
   const folder = picked.filePaths[0];
   if (picked.canceled || folder === undefined) return { status: "cancelled" };
-  const plan = async () => {
-    const scan = await scanStored();
-    const now = scan.rows.find((r) => r.id === rowId);
-    return now === undefined || now.blocked !== null ? null : planMove(scan, now, realPath(folder));
-  };
-  const failed: StoredMove = { status: "failed", message: `Nothing was moved: ${row.name ?? "the folder"} is back, or in use.` };
-  const confirmed = await plan();
-  if (confirmed === null) return failed;
+  const planned = await serverCall<Asked<{ warning: boolean; message: string; detail: string }>>("POST", "/stored/plan-move", { rowId, to: folder, open });
+  if (planned.status === "failed") return planned;
   const { response } = await dialog.showMessageBox(win, {
-    type: confirmed.documents > 0 && confirmed.found === 0 ? "warning" : "question",
-    ...moveConfirmation(confirmed),
+    type: planned.warning ? "warning" : "question",
+    message: planned.message,
+    detail: planned.detail,
     buttons: ["Move Data", "Cancel"],
     // Merged data can't be told apart again: not by a hasty Return on the wrong folder
-    defaultId: confirmed.documents > 0 && confirmed.found === 0 ? 1 : 0,
+    defaultId: planned.warning ? 1 : 0,
     cancelId: 1,
   });
-  if (response !== 0) return { status: "cancelled" };
-  // Again: the dialog can stay open for long
-  const current = await plan();
-  if (current === null) return failed;
-  try {
-    const { kept } = await moveStored(stores, current);
-    return { status: "moved", to: path.basename(current.to), kept };
-  } finally {
-    notifyMarksChanged();
-    notifyReadsChanged();
-    void backend?.requests.refresh();
+  if (response !== 0) {
+    void serverCall("POST", "/stored/cancel", { id: planned.id }).catch(() => {});
+    return { status: "cancelled" };
   }
+  return serverCall<StoredMove>("POST", "/stored/move", { id: planned.id });
+}
+
+/** The repository at `location` (from the page) in the open folder's git state, as the server last told. */
+function repositoryAtLocation(location: unknown): Repository | undefined {
+  return workspace?.git?.repositories.find((repo) => repo.location === location);
 }
 
 /** Ask in one window at a time: a second click while the dialog opens does nothing. */
@@ -422,138 +374,11 @@ async function oneStoredChange<T>(event: IpcMainInvokeEvent, change: (win: Brows
 }
 
 function registerIpcHandlers(): void {
-  ipcMain.handle("documents:list", async (event): Promise<DocumentMeta[]> => {
-    assertTrustedSender(event);
-    return backend?.documents() ?? [];
-  });
-
-  // With the SHA-1 of the version shown, which Mark as read records
-  ipcMain.handle("documents:content", async (event, docId: unknown): Promise<DocumentContent & { sha1?: string }> => {
-    assertTrustedSender(event);
-    if (backend === null) throw new Error(`Document '${String(docId)}' not found in workspace`);
-    return backend.content(docId);
-  });
-
-  ipcMain.handle("attachments:list", async (event): Promise<string[]> => {
-    assertTrustedSender(event);
-    return backend?.attachments() ?? [];
-  });
-
-  ipcMain.handle("documents:search", async (event, query: unknown): Promise<SearchResult[]> => {
-    assertTrustedSender(event);
-    if (typeof query !== "string") throw new Error("Search query must be a string");
-    return backend?.search(query) ?? [];
-  });
-
-  // Read records: new and changed documents, Mark as read and as unread
-  ipcMain.handle("reads:list", async (event): Promise<DocumentRead[]> => {
-    assertTrustedSender(event);
-    return backend?.readsList() ?? [];
-  });
-  ipcMain.handle("reads:mark", async (event, docId: unknown, sha1: unknown): Promise<void> => {
-    assertTrustedSender(event);
-    await openBackend().markRead(docId, sha1);
-  });
-  // The text of the version last read, to show what changed since; null without one
-  ipcMain.handle("reads:snapshot", async (event, docId: unknown): Promise<string | null> => {
-    assertTrustedSender(event);
-    return openBackend().lastRead(docId);
-  });
-  ipcMain.handle("reads:unmark", async (event, docId: unknown): Promise<void> => {
-    assertTrustedSender(event);
-    await openBackend().markUnread(docId);
-  });
-  // Every document under a folder ("" for the whole workspace), at its current version
-  ipcMain.handle("reads:mark-folder", async (event, folder: unknown): Promise<void> => {
-    assertTrustedSender(event);
-    await openBackend().markFolderRead(folder);
-  });
-
-  // Marks: listing, highlights, bookmarks, the document's note, sending
-  // notes, threads, and missing documents' marks (relink, forget). The
-  // backend checks the arguments and tells the windows (notifyMarksChanged)
-  ipcMain.handle("marks:list", async (event): Promise<{ documents: DocumentMarks[]; missing: MissingMarks[] }> => {
-    assertTrustedSender(event);
-    return backend?.marksList() ?? { documents: [], missing: [] };
-  });
-  ipcMain.handle("marks:highlight-add", async (event, docId: unknown, body: unknown): Promise<Highlight> => {
-    assertTrustedSender(event);
-    return openBackend().addHighlight(docId, body);
-  });
-  ipcMain.handle("marks:highlight-update", async (event, docId: unknown, highlightId: unknown, body: unknown): Promise<Highlight> => {
-    assertTrustedSender(event);
-    return openBackend().updateHighlight(docId, highlightId, body);
-  });
-  ipcMain.handle("marks:highlight-delete", async (event, docId: unknown, highlightId: unknown): Promise<void> => {
-    assertTrustedSender(event);
-    await openBackend().deleteHighlight(docId, highlightId);
-  });
-  ipcMain.handle("marks:bookmark-add", async (event, docId: unknown, body: unknown): Promise<Bookmark> => {
-    assertTrustedSender(event);
-    return openBackend().addBookmark(docId, body);
-  });
-  ipcMain.handle("marks:bookmark-delete", async (event, docId: unknown, bookmarkId: unknown): Promise<void> => {
-    assertTrustedSender(event);
-    await openBackend().deleteBookmark(docId, bookmarkId);
-  });
-  ipcMain.handle("marks:note-set", async (event, docId: unknown, body: unknown): Promise<DocumentNote | null> => {
-    assertTrustedSender(event);
-    return openBackend().setNote(docId, body);
-  });
-  ipcMain.handle("marks:note-delete", async (event, docId: unknown): Promise<void> => {
-    assertTrustedSender(event);
-    await openBackend().deleteNote(docId);
-  });
-  // Sending notes (docs/design/sending-notes.md), with the user's message
-  // (send-message.md), and undoing it
-  ipcMain.handle("marks:send", async (event, docs: unknown, markSent: unknown, agent: unknown, message: unknown): Promise<SentRound> => {
-    assertTrustedSender(event);
-    return openBackend().send(docs, markSent, agent, message);
-  });
-  ipcMain.handle("marks:unsend", async (event, round: unknown): Promise<void> => {
-    assertTrustedSender(event);
-    await openBackend().unsend(round);
-  });
-  // Threads (docs/design/agent-integration.md): the user's replies, and
-  // that they saw a thread
-  ipcMain.handle(
-    "marks:reply",
-    async (event, docId: unknown, highlightId: unknown, text: unknown, choice: unknown): Promise<Highlight | DocumentNote> => {
-      assertTrustedSender(event);
-      return openBackend().reply(docId, highlightId, text, choice);
-    },
-  );
-  ipcMain.handle(
-    "marks:editReply",
-    async (event, docId: unknown, highlightId: unknown, replyId: unknown, text: unknown, choice: unknown): Promise<Highlight | DocumentNote> => {
-      assertTrustedSender(event);
-      return openBackend().editReply(docId, highlightId, replyId, text, choice);
-    },
-  );
-  ipcMain.handle(
-    "marks:deleteReply",
-    async (event, docId: unknown, highlightId: unknown, replyId: unknown): Promise<Highlight | DocumentNote> => {
-      assertTrustedSender(event);
-      return openBackend().deleteReply(docId, highlightId, replyId);
-    },
-  );
-  ipcMain.handle("marks:seen", async (event, docId: unknown, highlightId: unknown, status: unknown = null): Promise<void> => {
-    assertTrustedSender(event);
-    await openBackend().markSeen(docId, highlightId, status);
-  });
-  ipcMain.handle("marks:relink", async (event, recordId: unknown, docId: unknown): Promise<void> => {
-    assertTrustedSender(event);
-    await openBackend().relink(recordId, docId);
-  });
-  ipcMain.handle("marks:forget", async (event, recordId: unknown): Promise<void> => {
-    assertTrustedSender(event);
-    await openBackend().forget(recordId);
-  });
-
   // Settings → Stored data. The page names a row, never a path or a file
   ipcMain.handle("stored:list", async (event): Promise<StoredData> => {
     assertTrustedSender(event);
-    return storedDataView(await scanStored());
+    const open = settings.workspace;
+    return serverCall<StoredData>("GET", `/stored${open === null ? "" : `?open=${encodeURIComponent(open)}`}`);
   });
   ipcMain.handle("stored:remove", async (event, rowId: unknown, part: unknown): Promise<StoredRemoval> => {
     assertTrustedSender(event);
@@ -568,7 +393,7 @@ function registerIpcHandlers(): void {
   });
   ipcMain.handle("stored:reveal", async (event): Promise<void> => {
     assertTrustedSender(event);
-    await shell.openPath(stores.dataDir);
+    await shell.openPath(defaultDataDir());
   });
 
   // The settings panel: read, change, and the actions it offers
@@ -633,18 +458,19 @@ function registerIpcHandlers(): void {
   // (docs/design/folio-server.md, The desktop app): null without a server or
   // a workspace. The dev server's page calls its own origin, which Vite
   // forwards to the server (frontend/scripts/serverProxy.ts)
-  ipcMain.handle("server:workspace", async (event): Promise<{ origin: string; id: string; token: string } | null> => {
+  ipcMain.handle("server:workspace", async (event): Promise<PageServer> => {
     assertTrustedSender(event);
     const server = DEV_SERVER_URL === undefined ? (serverClient?.server ?? null) : await serverForPage();
-    if (server === null || settings.workspace === null || server.pid !== pageServer?.pid) return null;
+    if (server === null || server.pid !== pageServer?.pid) return { kind: "unavailable", message: lastServerError ?? "The Folio server didn't start." };
+    if (settings.workspace === null) return { kind: "none" };
     try {
-      const opened = await callSocket<{ id: string }>(server.socket, "POST", "/w", { root: settings.workspace });
+      const opened = await callSocket<{ id: string; error?: string }>(server.socket, "POST", "/w", { root: settings.workspace });
+      if (opened.status !== 200) return { kind: "unavailable", message: opened.body.error ?? `The Folio server answered ${opened.status}.` };
       const token = await callSocket<{ token: string }>(server.socket, "GET", `/w/${opened.body.id}/token`);
-      if (opened.status !== 200 || token.status !== 200) return null;
-      return { origin: DEV_SERVER_URL === undefined ? serverOrigin(server) : "", id: opened.body.id, token: token.body.token };
+      if (token.status !== 200) return { kind: "unavailable", message: `The Folio server answered ${token.status}.` };
+      return { kind: "server", origin: DEV_SERVER_URL === undefined ? serverOrigin(server) : "", id: opened.body.id, token: token.body.token };
     } catch (err) {
-      console.error(`Folio server: ${(err as Error).message}`);
-      return null;
+      return { kind: "unavailable", message: (err as Error).message };
     }
   });
 
@@ -676,7 +502,7 @@ function registerIpcHandlers(): void {
       // A nested repository's root: its base branch is chosen here too, beside its documents
       const repository =
         typeof repositoryAt === "string" && repositoryAt !== ""
-          ? await backend?.repository(repositoryAt)
+          ? repositoryAtLocation(repositoryAt)
           : undefined;
       const compare = repository === undefined ? [] : [null, compareWithItem(repository, await branchesOf(repository.root))];
       const endLoop = endLoopItems(agentPids);
@@ -819,27 +645,13 @@ function registerIpcHandlers(): void {
     if (file !== null) await openFileInEditor(win, file, lineNumber(line));
   });
 
-  // Requests (request-answers.md): the messages sent from this workspace and
-  // their answers; later changes are pushed ("requests:changed")
-  ipcMain.handle("requests:list", (event): MessageRequest[] => {
-    assertTrustedSender(event);
-    return backend?.requestsList() ?? [];
-  });
-  // The Messages panel's box: a message to sessions, or the user's answer to a request
-  ipcMain.handle("requests:send", async (event, value: unknown): Promise<MessageRequest | null> => {
-    assertTrustedSender(event);
-    return openBackend().sendRequest(value);
-  });
-  ipcMain.handle("requests:seen", async (event, ids: unknown): Promise<void> => {
-    assertTrustedSender(event);
-    await openBackend().requestsSeen(ids);
-  });
   // Delete Conversation: its requests. There's no undo, so it asks first,
   // unless there's only a message nobody answered
   ipcMain.handle("requests:remove", async (event, value: unknown): Promise<void> => {
     assertTrustedSender(event);
-    const workspace = openBackend();
-    const known = workspace.knownRequests(value);
+    const open = openWorkspaceOnServer();
+    const ids = Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
+    const known = (await open.call<MessageRequest[]>("GET", "requests")).filter((r) => ids.includes(r.id));
     const win = BrowserWindow.fromWebContents(event.sender);
     if (win !== null && (known.length > 1 || known.some((r) => r.answers.length > 0))) {
       const { response } = await dialog.showMessageBox(win, {
@@ -852,14 +664,9 @@ function registerIpcHandlers(): void {
       });
       if (response !== 0) return;
     }
-    await workspace.removeRequests(value);
+    await open.call("POST", "requests/remove", { ids });
   });
 
-  // Agents waiting for notes on the workspace; later changes are pushed (see agents.ts)
-  ipcMain.handle("agents:list", (event): AgentSession[] => {
-    assertTrustedSender(event);
-    return backend?.sessions() ?? [];
-  });
   // The status bar's Live pill: End Review Loop for its sessions, below the point (x, y)
   ipcMain.handle("agents:menu", (event, pids: unknown, x: unknown, y: unknown): void => {
     assertTrustedSender(event);
@@ -868,16 +675,11 @@ function registerIpcHandlers(): void {
     if (win === null || items.length === 0 || typeof x !== "number" || typeof y !== "number") return;
     Menu.buildFromTemplate(items).popup({ window: win, x: Math.round(x), y: Math.round(y) });
   });
-  // The workspace's repositories; later changes are pushed (see refreshGit)
-  ipcMain.handle("git:state", async (event): Promise<GitState | null> => {
-    assertTrustedSender(event);
-    return backend?.gitState() ?? null;
-  });
   // The status bar's branch menu, for the repository at `location`, below the point (x, y)
   ipcMain.handle("git:menu", async (event, location: unknown, x: unknown, y: unknown): Promise<void> => {
     assertTrustedSender(event);
     const win = BrowserWindow.fromWebContents(event.sender);
-    const repository = await backend?.repository(location);
+    const repository = repositoryAtLocation(location);
     if (win === null || repository === undefined || typeof x !== "number" || typeof y !== "number") return;
     const branches = await branchesOf(repository.root);
     Menu.buildFromTemplate(branchMenu(win, repository, branches)).popup({ window: win, x: Math.round(x), y: Math.round(y) });
@@ -890,24 +692,14 @@ function registerIpcHandlers(): void {
     if (win === null || workspace === null || typeof x !== "number" || typeof y !== "number") return;
     Menu.buildFromTemplate(workspaceMenu(workspace)).popup({ window: win, x: Math.round(x), y: Math.round(y) });
   });
-  // This round (round-summary.md): what's not committed in the repository at `location`
-  ipcMain.handle("git:round", async (event, location: unknown): Promise<WorkRound | null> => {
-    assertTrustedSender(event);
-    return backend?.round(location) ?? null;
-  });
   // The round's hand-off: the repository's folder in the editor, or the file manager without one
   ipcMain.handle("git:open-in-editor", async (event, location: unknown): Promise<void> => {
     assertTrustedSender(event);
     const win = BrowserWindow.fromWebContents(event.sender);
-    const repository = await backend?.repository(location);
+    const repository = repositoryAtLocation(location);
     if (win === null || repository === undefined) return;
     if (editorName(settings.editor) === null) await shell.openPath(repository.root);
     else await openFileInEditor(win, repository.root);
-  });
-  // A document's hover card: the last commit that touched it
-  ipcMain.handle("git:last-commit", async (event, docId: unknown): Promise<LastCommit | null> => {
-    assertTrustedSender(event);
-    return openBackend().lastCommit(docId);
   });
 
   // The renderer asks once on load; later changes are pushed (see applyTheme)
@@ -1011,82 +803,67 @@ function goForward(win: BrowserWindow): void {
 }
 
 // ---------------------------------------------------------------------------
-// Live reload
+// The open folder, on the Folio server (appWorkspace.ts)
 // ---------------------------------------------------------------------------
 
-/** Tell every window that markdown files in the workspace changed. */
-function notifyWorkspaceChanged(): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) win.webContents.send("workspace:changed");
-  }
-}
-
 /**
- * Open the backend on the settings' workspace, or, when it's the one open,
- * watch it again with the new skipped folders. Sessions on the workspace
- * closed that the new one doesn't hold end their loop: nothing can send
- * them notes any more.
+ * Open the settings' workspace on the Folio server. The one left ends its
+ * review loops, unless a browser tab is still open on it (the server
+ * checks): nothing else could send them notes.
  */
 function restartWatcher(): void {
   const folder = settings.workspace;
-  if (backend !== null && backend.root === folder) {
-    backend.rescan();
-    return;
-  }
-  const previous = backend;
-  backend = folder === null ? null : newBackend(folder);
+  // The same folder with new scan options: the server reads them from the shared settings
+  if (workspace !== null && workspace.root === folder) return;
+  const previous = workspace;
+  workspace = null;
   if (previous !== null) {
-    void previous.close({ next: folder, endLoops: true });
-    // The new backend tells only what it finds: nothing of the old one stays shown
-    sendToWindows("agents:changed", []);
-    sendToWindows("requests:changed", []);
-    sendToWindows("git:changed", null);
+    void previous.leave("closed").finally(() => previous.close());
     void agentPanel?.updateLoop([]);
   }
-  backend?.open();
+  if (folder !== null) void openOnServer(folder);
 }
 
-function sendToWindows(channel: string, ...args: unknown[]): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) win.webContents.send(channel, ...args);
+/** Open `folder` on the server, once it's there, unless another was chosen meanwhile. */
+async function openOnServer(folder: string): Promise<void> {
+  const server = (await serverClient?.ready(SERVER_WAIT_MS)) ?? null;
+  if (server === null || settings.workspace !== folder) return;
+  const opened = new AppWorkspace({ socket: server.socket, root: folder, onEvent: onWorkspaceEvent });
+  try {
+    await opened.open();
+  } catch (err) {
+    console.error(`Folio server: ${(err as Error).message}`);
+    return;
   }
+  if (settings.workspace !== folder || workspace !== null) {
+    opened.close();
+    return;
+  }
+  workspace = opened;
+  // The agent panel's own session among them: its header shows the loop
+  void agentPanel?.updateLoop(opened.sessions);
+  void checkReplies().catch(() => {});
 }
 
-/** The backend of `folder`, telling the windows what changes. */
-function newBackend(folder: string): Workspace {
-  return new Workspace({
-    root: folder,
-    dataDir: defaultDataDir(),
-    marks,
-    reads,
-    scanOptions,
-    chosenBase,
-    events: {
-      workspaceChanged: notifyWorkspaceChanged,
-      marksChanged: notifyMarksChanged,
-      readsChanged: notifyReadsChanged,
-      agentsChanged: (sessions) => {
-        sendToWindows("agents:changed", sessions);
-        // The agent panel's own session among them: its header shows the loop
-        void agentPanel?.updateLoop(sessions);
-      },
-      requestsChanged: (list) => sendToWindows("requests:changed", list),
-      requestNews: (news) => {
-        // In the background only: in front, the status bar says it
-        if (BrowserWindow.getFocusedWindow() !== null || !Notification.isSupported()) return;
-        const notification = new Notification({ ...newsText(news), silent: false });
-        notification.on("click", () => {
-          const win = mainWindow ?? BrowserWindow.getAllWindows()[0];
-          if (win === undefined) return;
-          if (win.isMinimized()) win.restore();
-          win.focus();
-          win.webContents.send("requests:show");
-        });
-        notification.show();
-      },
-      gitChanged: (state) => sendToWindows("git:changed", state),
-    },
+/** What main does with the open folder's events; the page follows them itself. */
+function onWorkspaceEvent(name: string, data: unknown): void {
+  if (name === "agents:changed") void agentPanel?.updateLoop(workspace?.sessions ?? []);
+  if (name === "marks:changed") void checkReplies().catch(() => {});
+  if (name === "requests:news") showRequestNews(data as RequestNews);
+}
+
+/** A notification of agents' answers to messages: in the background only, since in front the status bar says it. */
+function showRequestNews(news: RequestNews): void {
+  if (BrowserWindow.getFocusedWindow() !== null || !Notification.isSupported()) return;
+  const notification = new Notification({ ...newsText(news), silent: false });
+  notification.on("click", () => {
+    const win = mainWindow ?? BrowserWindow.getAllWindows()[0];
+    if (win === undefined) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+    win.webContents.send("requests:show");
   });
+  notification.show();
 }
 
 // ---------------------------------------------------------------------------
@@ -1102,13 +879,13 @@ function endLoopItems(pids: unknown): MenuItemConstructorOptions[] {
   const labels = sessionLabels(sessions, loopFolder);
   return sessions.map((s) => ({
     label: sessions.length === 1 ? "End Review Loop" : `End Review Loop: ${labels.get(s.pid) ?? s.client}`,
-    click: () => void backend?.agents.endLoop(s.pid),
+    click: () => void workspace?.endLoops([s.pid]),
   }));
 }
 
 /** The live sessions among `pids` (from the page, so checked against the sessions we know). */
 function liveSessions(pids: unknown): AgentSession[] {
-  return backend?.liveSessions(pids) ?? [];
+  return workspace?.liveSessions(pids) ?? [];
 }
 
 /** Where a session listens: its folder in the workspace, or the folder's name when it holds the workspace. */
@@ -1132,7 +909,7 @@ function liveMenuItems(pids: unknown): MenuItemConstructorOptions[] {
     { type: "separator" },
     ...endLoopItems(pids),
     ...(sessions.length > 1
-      ? [{ label: "End All Review Loops", click: () => sessions.forEach((s) => void backend?.agents.endLoop(s.pid)) }]
+      ? [{ label: "End All Review Loops", click: () => void workspace?.endLoops(sessions.map((s) => s.pid)) }]
       : []),
   ];
 }
@@ -1168,8 +945,7 @@ function compareWithItem(repository: Repository, branches: readonly string[]): M
   const { branch, base, baseChosen } = repository;
   const mainCheckout = repository.mainCheckout ?? repository.root;
   const compareWith = (choice: string | null) => {
-    chooseBase(mainCheckout, choice);
-    void backend?.git.reread();
+    void serverCall("POST", "/git-base", { repository: mainCheckout, base: choice }).catch((err: unknown) => console.error(`Folio server: ${(err as Error).message}`));
   };
   // The branch itself isn't offered: nothing would show as changed
   const others = branches.filter((name) => name !== branch && name !== base);
@@ -1388,19 +1164,6 @@ async function chooseNewProject(win: BrowserWindow): Promise<void> {
 }
 
 /**
- * The sample project's files and the demo's bundle with its seed marks:
- * packaged under the app's resources (electron-builder's extraResources),
- * and in the repository during development (`npm run demo:bundle` makes
- * the bundle).
- */
-function sampleSource(): SampleSource {
-  const root = app.isPackaged ? path.join(process.resourcesPath, "sample") : path.join(app.getAppPath(), "..", "demo");
-  return app.isPackaged
-    ? { files: path.join(root, "relay"), bundle: path.join(root, "bundle.json"), readme: path.join(root, "README.md") }
-    : { files: path.join(root, "relay"), bundle: path.join(root, "build", "bundle.json"), readme: path.join(root, "sample", "README.md") };
-}
-
-/**
  * The welcome page's Try It on a Sample… and Help → Try It on a Sample…:
  * choose where the sample goes (first-run.md §2), then Folio copies it into
  * a new folder there, with the notes a coding agent left on it, and opens
@@ -1418,10 +1181,10 @@ async function chooseSample(win: BrowserWindow): Promise<void> {
   const folder = result.filePath;
   if (result.canceled || folder === undefined || folder === "") return;
   try {
-    await installSample(sampleSource(), folder, marks, reads);
+    // The server's copy of the sample, with its notes, in the folder chosen
+    await serverCall("POST", "/sample", { folder });
   } catch (error) {
-    // EEXIST comes only from making the folder: it's made before anything is copied
-    const exists = (error as NodeJS.ErrnoException).code === "EEXIST";
+    const exists = error instanceof Error && error.message === "exists";
     await dialog.showMessageBox(win, {
       type: "warning",
       message: exists ? `“${path.basename(folder)}” already exists` : "Couldn't create the sample project",
@@ -1556,9 +1319,7 @@ function applySettings(next: Settings): void {
       // A new workspace starts at its first document
       if (workspaceChanged) void loadWorkspaceRoot(win);
     }
-    // New scan options: the open page refreshes its list, like after a file
-    // change (no reload, so an open settings panel stays open)
-    if (!workspaceChanged) notifyWorkspaceChanged();
+    // New scan options: the server tells the page, which refreshes its list
   }
   broadcastSettings();
 }
@@ -2118,8 +1879,8 @@ function createAgentPanel(win: BrowserWindow): AgentPanel {
     },
     openExternal,
     backgroundColor: windowBackgroundColor,
-    loops: () => backend?.sessions() ?? [],
-    endLoop: (pid) => void backend?.agents.endLoop(pid),
+    loops: () => workspace?.sessions ?? [],
+    endLoop: (pid) => void workspace?.endLoops([pid]),
     confirmLoopRestart: (reason) => confirmLoopRestart(win, reason),
     startInLoop: () => settings.agentPanelReviewLoop,
     chooseFolder: (choices, at) => popupChoice(win, choices.map((c, i) => ({ label: c.label, choice: i, checked: c.current })), at),
@@ -2318,11 +2079,34 @@ function recordDesktopApp(): void {
 
 /** The app as a client of the Folio server (server.ts), from startup to quit. */
 let serverClient: ServerClient | null = null;
+/** Why the app last couldn't reach the server, for the window to say; null once it did. */
+let lastServerError: string | null = null;
+
+/** The page's source of data (frontend/src/main.tsx): its workspace on the server, no folder, or why there's no server. */
+type PageServer = { kind: "server"; origin: string; id: string; token: string } | { kind: "none" } | { kind: "unavailable"; message: string };
 /** The server the window's page was served for (its CSP names its port), or null. */
 let pageServer: FoundServer | null = null;
 
 function serverOrigin(server: FoundServer): string {
   return `http://127.0.0.1:${server.port}`;
+}
+
+/**
+ * Compare With was kept in the app's data folder before the server kept it
+ * (~/.folio/git-bases.json): the choices go to the server once, and the
+ * app's file goes.
+ */
+async function handOverGitBases(): Promise<void> {
+  const older = path.join(app.getPath("userData"), "git-bases.json");
+  let text: string;
+  try {
+    text = await fs.readFile(older, "utf8");
+  } catch {
+    return;
+  }
+  const bases: unknown = JSON.parse(text === "" ? "{}" : text);
+  await serverCall("POST", "/git-base/adopt", { bases });
+  await fs.rm(older, { force: true });
 }
 
 /** The server for a page about to load: the one connected, else the one starting, waited for a while. */
@@ -2341,12 +2125,27 @@ function connectServer(): void {
   serverClient = new ServerClient({
     dataDir: defaultDataDir(),
     command: serverCommand(process.execPath, script),
-    onError: (error) => console.error(`Folio server: ${error.message}`),
+    onError: (error) => {
+      lastServerError = error.message;
+      console.error(`Folio server: ${error.message}`);
+    },
     // `/folio:open` in an agent, with the app running: as Open With does
-    onEvent: (event) => requestOpen([event.root]),
+    onEvent: (event) => {
+      if (event.event === "open") requestOpen([event.root]);
+      // Stored data: the server can't use the system's Trash
+      else void trashForServer(event.id, event.folder);
+    },
     // A new server (restarted): its port and tokens are new, so the page loads again
     onConnected: (server) => {
-      if (pageServer !== null && mainWindow !== null && server.pid !== pageServer.pid) mainWindow.webContents.reload();
+      lastServerError = null;
+      void handOverGitBases().catch((err: unknown) => console.error(`Folio server: ${(err as Error).message}`));
+      if (pageServer === null || server.pid === pageServer.pid) return;
+      // The open folder, on the new server
+      const previous = workspace;
+      workspace = null;
+      previous?.close();
+      if (settings.workspace !== null) void openOnServer(settings.workspace);
+      if (mainWindow !== null) mainWindow.webContents.reload();
     },
   });
   void serverClient.connect();
@@ -2383,16 +2182,8 @@ void app.whenReady().then(() => {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send("custom-css:changed", css);
   });
   restartWatcher();
-  // Marks and reads written by another process (an MCP server, the Folio server's tabs)
-  watchRecords(marks.folder, (id) => marks.changedOutside(id), notifyMarksChanged);
-  watchRecords(reads.folder, (id) => reads.changedOutside(id), notifyReadsChanged);
-  void checkReplies().catch(() => {});
-  // First what a removal cut short left: its records point at snapshots too
-  void finishRemovals(stores.dataDir, moveToTrash)
-    .then(() => collectSnapshots(stores))
-    .catch(() => {});
   // Coming back to the window: a branch made or checked out elsewhere shows
-  app.on("browser-window-focus", () => void backend?.refreshGit());
+  app.on("browser-window-focus", () => void workspace?.refreshGit().catch(() => {}));
   Menu.setApplicationMenu(buildMenu());
   mainWindow = createWindow();
   initUpdater(() => agentPanelMayEnd("update"));
@@ -2401,6 +2192,11 @@ void app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();
   });
 });
+
+/** Whether quitting already asked the server to end the open folder's loops. */
+let leftOnQuit = false;
+/** How long quitting waits for the server to end them. */
+const QUIT_WAIT_MS = 1_500;
 
 // View preferences are saved with a short delay: write what's pending.
 // Agents waiting for notes stop: none can come once the app is gone
@@ -2411,9 +2207,18 @@ app.on("before-quit", (event) => {
     void agentPanelMayEnd("quit").then((quit) => quit && app.quit());
     return;
   }
+  // The open folder's review loops end, unless a browser tab can still send
+  // them notes (the server checks): asked once, waiting a moment at most
+  const leaving = workspace;
+  if (leaving !== null && !leftOnQuit) {
+    event.preventDefault();
+    leftOnQuit = true;
+    void Promise.race([leaving.leave("quit"), new Promise((resolve) => setTimeout(resolve, QUIT_WAIT_MS))]).finally(() => app.quit());
+    return;
+  }
   if (hasPendingViewState()) saveViewState();
+  workspace?.close();
   serverClient?.close();
-  backend?.agents.endAllOnQuit();
   agentPanel?.dispose();
 });
 

@@ -34,13 +34,24 @@ export function serverCommand(execPath: string, script: string, env: NodeJS.Proc
 }
 
 /** What the server tells the app on its held request. */
-export type ServerEvent = { event: "open"; root: string };
+export type ServerEvent = { event: "open"; root: string } | { event: "trash"; id: string; folder: string };
+
+/** Whether `folder` is one Stored data set aside in the data folder (`removing-…`), the only kind the app trashes for the server. */
+export function trashable(dataDir: string, folder: string): boolean {
+  const inside = path.relative(dataDir, folder);
+  const first = inside.split(/[\\/]/)[0] ?? "";
+  return !path.isAbsolute(inside) && !inside.startsWith("..") && /^removing-\d+-[0-9a-f]+$/.test(first) && inside !== first;
+}
 
 /** An event from one line of the held request, or null for anything else (the first line, a newer server's events). */
 export function serverEvent(line: string): ServerEvent | null {
   try {
-    const value = JSON.parse(line) as { event?: unknown; root?: unknown };
+    const value = JSON.parse(line) as { event?: unknown; root?: unknown; id?: unknown; folder?: unknown };
     if (value.event === "open" && typeof value.root === "string" && path.isAbsolute(value.root)) return { event: "open", root: value.root };
+    // A folder the server set aside in its data folder, for the Trash (packages/mcp/src/serve/shells.ts)
+    if (value.event === "trash" && typeof value.id === "string" && typeof value.folder === "string" && path.isAbsolute(value.folder)) {
+      return { event: "trash", id: value.id, folder: value.folder };
+    }
   } catch {
     // Not JSON: ignored
   }

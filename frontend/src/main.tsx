@@ -11,17 +11,22 @@ import { tab } from "./http/tab";
 import "./index.css";
 
 async function start(): Promise<void> {
-  // The desktop app: its preload's API, with the data from the Folio server when there is one
+  // The desktop app: its preload's API, with the data from the Folio server
   const shell = window.folioShell;
   if (shell !== undefined) {
-    const server = await shell.server?.().catch(() => null);
-    if (server) {
-      const { shellOverServer } = await import("./http/shell");
+    const { NO_FOLDER, shellOverServer, showServerUnavailable, withServerData } = await import("./http/shell");
+    const server = await shell.server().catch((err: unknown) => ({ kind: "unavailable" as const, message: err instanceof Error ? err.message : String(err) }));
+    if (server.kind === "unavailable") {
+      showServerUnavailable(server.message);
+      return;
+    }
+    if (server.kind === "none") window.markdownApi = withServerData(shell, NO_FOLDER);
+    else {
       const loaded = shellOverServer(shell, server);
       window.markdownApi = loaded.api;
-      // The server restarted: the shell loads the page again, with the new one
+      // The server restarted: the app loads the page again, with the new one
       loaded.events.onRefused = () => {};
-    } else window.markdownApi = shell;
+    }
   }
   if (tab !== null && window.markdownApi === undefined) {
     const { loadHttpApi } = await import("./http/httpApi");

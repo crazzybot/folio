@@ -22,8 +22,15 @@ the `verify-desktop` skill.
   requests) lives in `packages/core/src/`, for the Folio server too.
 - **App state and preferences live in `userData`**: `settings.json` (the
   user's, validated by `normalizeSettings`), and app state such as
-  `recent.json`, `window-state.json`, `view-state.json`, `git-bases.json`.
-  Marks and reads live in `~/.folio`, through the core.
+  `recent.json`, `window-state.json`, `view-state.json`. What's in
+  `~/.folio` (marks, reads, requests, Compare With) is the Folio server's:
+  the app has no backend of its own.
+- **The app is the server's client.** The window's page takes its data
+  over HTTP (`server:workspace` gives it the origin and token); main
+  calls the socket through `src/appWorkspace.ts` (agents, git, events)
+  and `serverCall` (Stored data, the sample, Compare With). IPC carries
+  only what the app does itself: dialogs, menus, the Trash, the agent
+  panel, the editor.
 - **The app ships the Folio server.** `npm run build` also builds
   `packages/mcp` (run `npm install` there once), and packaging copies its
   `dist/` into the app's resources; `src/server.ts` starts it with the
@@ -36,6 +43,9 @@ the `verify-desktop` skill.
 - **`ELECTRON_RUN_AS_NODE=1`** set by a tool makes Electron start as
   Node: unset it before `npm start` or `npm run dev`.
 - **`main.ts` is long** (2,000 lines). Find a handler by its channel name
-  (`"marks:send"`), and put new logic in a module of its own.
+  (`"stored:remove"`), and put new logic in a module of its own.
+- **No server, no window.** Without one the page shows why and
+  **Try Again** (`showServerUnavailable` in `frontend/src/http/shell.ts`);
+  a server that restarts reloads the page.
 - **Native modules** (`node-pty`) need `npm install` in this folder;
   `desktop/scripts/fix-node-pty.mjs` runs after it.

@@ -41,22 +41,6 @@
     ],
     "extraResources": [
       {
-        "from": "../demo/relay",
-        "to": "sample/relay",
-        "filter": [
-          "**/*",
-          "!**/.DS_Store"
-        ]
-      },
-      {
-        "from": "../demo/build/bundle.json",
-        "to": "sample/bundle.json"
-      },
-      {
-        "from": "../demo/sample/README.md",
-        "to": "sample/README.md"
-      },
-      {
         "from": "../packages/mcp/dist",
         "to": "server"
       }

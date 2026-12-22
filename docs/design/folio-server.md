@@ -49,9 +49,8 @@ A workspace is a folder the server has open, keyed by its real path; its
 id is the first 16 hex digits of the path's SHA-256. Each one has a
 backend of its own, the core's `Workspace` class
 (`packages/core/src/workspace.ts`): the scan, its watcher, marks, reads,
-requests, agents and git, the same class the desktop app uses for its
-window. A workspace with no tab and no agent's session on it is closed
-after two minutes.
+requests, agents and git. A workspace with no tab, no agent's session
+and no desktop app on it is closed after two minutes.
 
 ## Sessions
 
@@ -205,8 +204,32 @@ dialogs, the editor, settings, Stored data) stays the preload's, which
 only the app's own pages get, so a page the server serves never has it.
 The preload exposes it as `folioShell`, and the page's entry builds
 `window.markdownApi` from it. When the server restarts, its port and
-tokens are new, and the window loads again. Without a server, the data
-still comes over IPC.
+tokens are new, and the window loads again. Without a server, the window
+says why, with **Try Again**; with no folder open, the page has no data
+to ask for.
+
+The app has no backend of its own: the server is the only writer of
+`~/.folio`. Main opens its folder on the server over the socket and
+follows its events (`desktop/src/appWorkspace.ts`), for the agent panel's
+review loops, End Review Loop, reply notifications and the folder and
+branch menus. What only the app can do stays in the app, with the
+server's work behind socket-only routes no page can reach:
+
+- **Stored data** (`packages/mcp/src/serve/stored.ts`): the app asks the
+  server what a removal or a move would do, shows its own dialog, then
+  tells it to go on. The server sets a folder aside in its data folder,
+  and the app moves it to the Trash (a `trash` event on `GET /hold`,
+  `packages/mcp/src/serve/shells.ts`); the app trashes only folders the
+  server set aside there.
+- **The sample**: the server installs it (`POST /sample`) from its own
+  bundle's copy, after the app's folder dialog.
+- **Compare With**: the branch each repository is compared with is the
+  server's, in `~/.folio/git-bases.json`, so a tab shows the same
+  comparison; the app sets it (`POST /git-base`) and hands over the
+  choices it kept in its own data folder before, once.
+- **Review loops**: when the app quits or opens another folder, the
+  server ends the loops on the folder it left, unless a browser tab is
+  still open on it (`POST /api/w/<id>/agents/end`, socket only).
 
 With live reload (`npm run dev` in `frontend/` and `desktop/`), the page
 comes from Vite on `http://localhost:3000`, an origin the server refuses

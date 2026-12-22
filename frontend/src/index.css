@@ -459,3 +459,44 @@ li > .folio-inline-notes,
     font-size: 10pt;
   }
 }
+
+/* A page with no app in it: a tab whose workspace was closed (http/refused.ts),
+   or the desktop window without its server (http/shell.ts) */
+.tab-refused {
+  max-width: 32rem;
+  margin: 18vh auto 0;
+  padding: 0 var(--space-6);
+  font-family: var(--font-sans);
+  color: var(--color-text);
+}
+
+.tab-refused h1 {
+  margin: 0 0 var(--space-3);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text-strong);
+}
+
+.tab-refused p {
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-content);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.tab-refused button {
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: #ffffff;
+  font: inherit;
+  font-size: var(--text-ui);
+  cursor: pointer;
+}
+
+.tab-refused button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

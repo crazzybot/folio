@@ -34,6 +34,12 @@ Checks: `npm run typecheck && npm test && npm run build`.
 - **Its security is in `src/serve/security.ts` and `daemon.ts`'s
   `refusal`**: per-workspace tokens, Host/Origin/Sec-Fetch-Site, the
   socket-only routes. Don't loosen them without a reason stated in the PR.
+- **The desktop app is a client too.** It holds `GET /hold` on the socket
+  (`src/serve/shells.ts`: `open` and `trash` events go back on it), and
+  calls the socket-only routes for Stored data (`src/serve/stored.ts`),
+  the sample, Compare With and ending loops. Its page gets CORS for
+  `app://bundle` on `/api/w/<id>/` only. The app ships this package's
+  `dist/` and runs it (docs/design/folio-server.md).
 
 ## Traps
 

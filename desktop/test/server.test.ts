@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FoundServer } from "../../packages/core/src/serverClient";
-import { ServerClient, serverCommand, serverEvent, serverScript } from "../src/server";
+import { ServerClient, serverCommand, serverEvent, serverScript, trashable } from "../src/server";
 import type { ServerEvent } from "../src/server";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -129,5 +129,25 @@ describe("the app's server client", () => {
     clients.push(client);
     expect(await client.connect()).toBeNull();
     expect(errors).toEqual(["The Folio server didn't start"]);
+  });
+});
+
+describe("the server's trash events", () => {
+  it("reads a folder to trash", () => {
+    expect(serverEvent('{"event":"trash","id":"a1","folder":"/home/.folio/removing-12-ab/marks"}')).toEqual({
+      event: "trash",
+      id: "a1",
+      folder: "/home/.folio/removing-12-ab/marks",
+    });
+    expect(serverEvent('{"event":"trash","id":"a1","folder":"relative"}')).toBeNull();
+  });
+
+  it("trashes only what Stored data set aside in the data folder", () => {
+    const data = path.join(os.tmpdir(), "folio-data");
+    expect(trashable(data, path.join(data, "removing-12-ab", "marks"))).toBe(true);
+    expect(trashable(data, path.join(data, "removing-12-ab"))).toBe(false);
+    expect(trashable(data, path.join(data, "marks"))).toBe(false);
+    expect(trashable(data, path.join(data, "removing-12-ab", "..", "..", "Documents"))).toBe(false);
+    expect(trashable(data, path.join(os.homedir(), "Documents"))).toBe(false);
   });
 });

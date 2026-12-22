@@ -144,6 +144,8 @@ const ROUTES: [string, string, Handler][] = [
 
   // Git
   ["GET", "git", async (w) => ({ state: await w.gitState() })],
+  // The window came to the front: what changed in git meanwhile (the desktop app asks)
+  ["POST", "git/refresh", (w) => w.refreshGit()],
   ["GET", "git/round", async (w, _, q) => ({ round: await w.round(q.get("location")) })],
   ["GET", "git/last-commit/:", async (w, [docId]) => ({ commit: await w.lastCommit(docId) })],
 ];

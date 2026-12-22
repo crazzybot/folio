@@ -28,7 +28,13 @@ turns them into the next release's section.
   tools and the background wait's command don't change.
 - The desktop app starts the Folio server too, from its own copy, and
   stays connected to it while it runs: `/folio:open` in an agent opens
-  the project in the running app through it.
+  the project in the running app through it. The app's documents, notes
+  and Messages come from the server, so the app and a browser tab on the
+  same folder show the same things at once. If the server can't start,
+  the window says why, with **Try Again**.
+- **Compare With** in the branch menu is kept by the Folio server, so a
+  browser tab compares with the same branch; the choices you made before
+  carry over.
 
 ### Fixed
 

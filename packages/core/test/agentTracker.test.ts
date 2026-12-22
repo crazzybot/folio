@@ -85,14 +85,6 @@ describe("AgentTracker", () => {
     expect(tracker.current()).toEqual([]);
   });
 
-  it("ends the loop of every session it shows when the app quits", async () => {
-    const { dataDir, tracker } = await tracking();
-
-    tracker.endAllOnQuit();
-    expect(tracker.current()).toEqual([]);
-    expect(await stopRequested(dataDir, process.pid)).toBe("quit");
-  });
-
   it("leaves a message only for the sessions it shows", async () => {
     const { dataDir, tracker } = await tracking();
     expect(await tracker.message([process.pid, 4242], "Go on.")).toBe(1);
