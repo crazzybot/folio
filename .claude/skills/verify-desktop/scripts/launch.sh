@@ -48,6 +48,13 @@ if [ "$agent" = claude ]; then
   # them. Links to the user's config give it their sign-in and plugins.
   ln -sfn "$HOME/.claude" "$scratch/home/.claude"
   ln -sfn "$HOME/.claude.json" "$scratch/home/.claude.json"
+  # On macOS the sign-in itself is in the login Keychain, which is found
+  # under $HOME/Library/Keychains: without it, Claude Code signs in and then
+  # can't store or read the token
+  if [ -d "$HOME/Library/Keychains" ]; then
+    mkdir -p "$scratch/home/Library"
+    ln -sfn "$HOME/Library/Keychains" "$scratch/home/Library/Keychains"
+  fi
 fi
 
 unset ELECTRON_RUN_AS_NODE
