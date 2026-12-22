@@ -17,8 +17,13 @@ interface NavigationState {
 // (see frontend/src/storage.ts and viewState.ts)
 const viewState = new Map<string, string>(Object.entries(ipcRenderer.sendSync("view-state:load") as Record<string, string>));
 
-contextBridge.exposeInMainWorld("markdownApi", {
+// Exposed as folioShell: the page's entry (frontend/src/main.tsx) builds
+// window.markdownApi from it, with the data over the Folio server's API
+// when there is one (an exposed object can't be replaced)
+contextBridge.exposeInMainWorld("folioShell", {
   platform: process.platform,
+  /** The page's source of data: its workspace on the Folio server (origin, id, token), no folder, or why there's no server. */
+  server: () => ipcRenderer.invoke("server:workspace"),
   viewState: {
     get: (key: string): string | null => viewState.get(key) ?? null,
     set: (key: string, value: string): void => {
@@ -30,10 +35,6 @@ contextBridge.exposeInMainWorld("markdownApi", {
   workspacePath: ipcRenderer.sendSync("workspace:path") as string | null,
   // Workspace images are served by the main process (images.ts) from the app's origin
   workspaceFileBaseUrl: "app://bundle/@workspace/",
-  listDocuments: () => ipcRenderer.invoke("documents:list"),
-  getDocumentContent: (id: string) => ipcRenderer.invoke("documents:content", id),
-  searchDocuments: (query: string) => ipcRenderer.invoke("documents:search", query),
-  listAttachments: () => ipcRenderer.invoke("attachments:list"),
   getNavigationState: () => ipcRenderer.invoke("navigation:state"),
   /** Subscribe to back/forward availability; returns an unsubscribe function. */
   onNavigationStateChange: (callback: (state: NavigationState) => void) => {
@@ -128,57 +129,10 @@ contextBridge.exposeInMainWorld("markdownApi", {
   openPath: (target: string) => ipcRenderer.invoke("workspace:open-path", target),
   /** The status bar's workspace menu (Open Folder…, Reveal, Copy Path, recent folders) at (x, y). */
   showWorkspaceMenu: (x: number, y: number) => ipcRenderer.invoke("workspace:menu", x, y),
-  /** Subscribe to markdown changes in the workspace; returns an unsubscribe function. */
-  onWorkspaceChange: (callback: () => void) => {
-    const listener = () => callback();
-    ipcRenderer.on("workspace:changed", listener);
-    return () => {
-      ipcRenderer.removeListener("workspace:changed", listener);
-    };
-  },
-  /** Highlights, bookmarks and document notes (see marks.ts); the same shapes as the REST API. */
-  marks: {
-    list: () => ipcRenderer.invoke("marks:list"),
-    addHighlight: (docId: string, body: unknown) => ipcRenderer.invoke("marks:highlight-add", docId, body),
-    updateHighlight: (docId: string, highlightId: string, body: unknown) =>
-      ipcRenderer.invoke("marks:highlight-update", docId, highlightId, body),
-    deleteHighlight: (docId: string, highlightId: string) =>
-      ipcRenderer.invoke("marks:highlight-delete", docId, highlightId),
-    addBookmark: (docId: string, body: unknown) => ipcRenderer.invoke("marks:bookmark-add", docId, body),
-    deleteBookmark: (docId: string, bookmarkId: string) => ipcRenderer.invoke("marks:bookmark-delete", docId, bookmarkId),
-    setNote: (docId: string, body: unknown) => ipcRenderer.invoke("marks:note-set", docId, body),
-    deleteNote: (docId: string) => ipcRenderer.invoke("marks:note-delete", docId),
-    relink: (recordId: string, docId: string) => ipcRenderer.invoke("marks:relink", recordId, docId),
-    forget: (recordId: string) => ipcRenderer.invoke("marks:forget", recordId),
-    send: (docs: unknown, markSent: boolean, agent: string | null = null, message: unknown = null) =>
-      ipcRenderer.invoke("marks:send", docs, markSent, agent, message),
-    unsend: (round: unknown) => ipcRenderer.invoke("marks:unsend", round),
-    reply: (docId: string, highlightId: string | null, text: string, choice?: number) =>
-      ipcRenderer.invoke("marks:reply", docId, highlightId, text, choice),
-    editReply: (docId: string, highlightId: string | null, replyId: string, text: string, choice?: number | null) =>
-      ipcRenderer.invoke("marks:editReply", docId, highlightId, replyId, text, choice),
-    deleteReply: (docId: string, highlightId: string | null, replyId: string) =>
-      ipcRenderer.invoke("marks:deleteReply", docId, highlightId, replyId),
-    markSeen: (docId: string, highlightId: string | null, status: string | null = null) =>
-      ipcRenderer.invoke("marks:seen", docId, highlightId, status),
-    /** Subscribe to marks changes from any window; returns an unsubscribe function. */
-    onChange: (callback: () => void) => {
-      const listener = () => callback();
-      ipcRenderer.on("marks:changed", listener);
-      return () => {
-        ipcRenderer.removeListener("marks:changed", listener);
-      };
-    },
-  },
   /** The workspace's git repositories: branches, worktrees and changed documents (see git.ts). */
   git: {
-    state: () => ipcRenderer.invoke("git:state"),
-    /** The last commit that touched a document, for its hover card. */
-    lastCommit: (docId: string) => ipcRenderer.invoke("git:last-commit", docId),
     /** The branch menu of the repository at `location`, at the point (x, y). */
     showMenu: (location: string, x: number, y: number) => ipcRenderer.invoke("git:menu", location, x, y),
-    /** What's not committed in the repository at `location`: the round (round-summary.md). */
-    round: (location: string) => ipcRenderer.invoke("git:round", location),
     /** Open the repository at `location` in the editor, or the file manager without one. */
     openInEditor: (location: string) => ipcRenderer.invoke("git:open-in-editor", location),
     /** The branch menu's This Round… for the repository at `location`; returns an unsubscribe function. */
@@ -191,28 +145,11 @@ contextBridge.exposeInMainWorld("markdownApi", {
         ipcRenderer.removeListener("round:show", listener);
       };
     },
-    /** Subscribe to changes (a checkout, a new worktree); returns an unsubscribe function. */
-    onChange: (callback: (state: unknown) => void) => {
-      const listener = (_event: IpcRendererEvent, state: unknown) => callback(state);
-      ipcRenderer.on("git:changed", listener);
-      return () => {
-        ipcRenderer.removeListener("git:changed", listener);
-      };
-    },
   },
   /** Agents waiting for review notes on the workspace (see agents.ts). */
   agents: {
-    list: () => ipcRenderer.invoke("agents:list"),
     /** End Review Loop for these sessions, in a menu at the point (x, y). */
     showMenu: (pids: number[], x: number, y: number) => ipcRenderer.invoke("agents:menu", pids, x, y),
-    /** Subscribe to agents starting, working and stopping; returns an unsubscribe function. */
-    onChange: (callback: (sessions: unknown) => void) => {
-      const listener = (_event: IpcRendererEvent, sessions: unknown) => callback(sessions);
-      ipcRenderer.on("agents:changed", listener);
-      return () => {
-        ipcRenderer.removeListener("agents:changed", listener);
-      };
-    },
     /** Subscribe to clicks on a reply notification; returns an unsubscribe function. */
     onShowReplies: (callback: () => void) => {
       const listener = () => callback();
@@ -224,43 +161,14 @@ contextBridge.exposeInMainWorld("markdownApi", {
   },
   /** Messages sent to agents from Folio, and their answers (see requests.ts). */
   requests: {
-    list: () => ipcRenderer.invoke("requests:list"),
-    /** A message from the Messages panel; `inReplyTo`: the request it answers. */
-    send: (message: { text: string; to: number[]; inReplyTo?: string; choice?: number; about?: { kind: "document" | "folder"; path: string } }) => ipcRenderer.invoke("requests:send", message),
-    seen: (ids: string[]) => ipcRenderer.invoke("requests:seen", ids),
     /** Delete a conversation: its requests. */
     remove: (ids: string[]) => ipcRenderer.invoke("requests:remove", ids),
-    /** Subscribe to requests sent, taken and answered; returns an unsubscribe function. */
-    onChange: (callback: (requests: unknown) => void) => {
-      const listener = (_event: IpcRendererEvent, requests: unknown) => callback(requests);
-      ipcRenderer.on("requests:changed", listener);
-      return () => {
-        ipcRenderer.removeListener("requests:changed", listener);
-      };
-    },
     /** Subscribe to clicks on an answer's notification; returns an unsubscribe function. */
     onShow: (callback: () => void) => {
       const listener = () => callback();
       ipcRenderer.on("requests:show", listener);
       return () => {
         ipcRenderer.removeListener("requests:show", listener);
-      };
-    },
-  },
-  /** Which version of each document was last read (see reads.ts). */
-  reads: {
-    list: () => ipcRenderer.invoke("reads:list"),
-    mark: (docId: string, sha1: string) => ipcRenderer.invoke("reads:mark", docId, sha1),
-    unmark: (docId: string) => ipcRenderer.invoke("reads:unmark", docId),
-    /** The text of the version last read; null without one. */
-    snapshot: (docId: string) => ipcRenderer.invoke("reads:snapshot", docId),
-    markFolder: (folder: string) => ipcRenderer.invoke("reads:mark-folder", folder),
-    /** Subscribe to changes from any window; returns an unsubscribe function. */
-    onChange: (callback: () => void) => {
-      const listener = () => callback();
-      ipcRenderer.on("reads:changed", listener);
-      return () => {
-        ipcRenderer.removeListener("reads:changed", listener);
       };
     },
   },

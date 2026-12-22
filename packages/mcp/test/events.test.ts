@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { writePresence } from "../../core/src/agents";
+import { stopFile, writePresence } from "../../core/src/agents";
 import { MarksStore, realPath } from "../../core/src/marks";
 import { ReadsStore } from "../../core/src/reads";
 import { answerRequest, writeRequest } from "../../core/src/requests";
@@ -111,7 +111,8 @@ describe("events", () => {
 
   it("tells a mark another process wrote to the files", async () => {
     const tab = await stream();
-    // As the desktop app or an MCP server writes it: its own store on the same folder
+    await sleep(300);
+    // As an MCP server writes it: its own store on the same folder
     await new MarksStore(dataDir).addHighlight(path.join(root, "docs", "plain.md"), highlight);
     expect(await until(tab.events, "marks:changed")).toBe(true);
     tab.close();
@@ -149,7 +150,33 @@ describe("events", () => {
     const answer = { id: randomUUID(), author: { kind: "agent" as const, name: "Claude Code" }, text: "Hello", at: new Date().toISOString() };
     expect(await answerRequest(dataDir, id, answer, true)).toBe(true);
     expect(await until(tab.events, "requests:changed")).toBe(true);
+    // News of it, for the desktop app's notification
+    expect(await until(tab.events, "requests:news")).toBe(true);
     tab.close();
+  });
+
+  it("ends a session's review loop for the desktop app, over the socket only", async () => {
+    await writePresence(dataDir, { pid: process.pid, root, client: "Claude Code", state: "waiting", since: new Date().toISOString(), until: new Date(Date.now() + 60_000).toISOString() });
+    const tab = await stream();
+    expect(await until(tab.events, "agents:changed")).toBe(true);
+    expect(await api("POST", "agents/end", { pids: [process.pid] })).toBe(404);
+    const ended = await callSocket<{ ended: number[] }>(daemon.files.socket, "POST", `/api/w/${id}/agents/end`, { pids: [process.pid, 999_999] });
+    expect(ended.body.ended).toEqual([process.pid]);
+    expect(existsSync(stopFile(dataDir, process.pid))).toBe(true);
+    tab.close();
+  });
+
+  it("ends every loop of a workspace the app leaves, unless a tab is open on it", async () => {
+    await writePresence(dataDir, { pid: process.pid, root, client: "Claude Code", state: "waiting", since: new Date().toISOString(), until: new Date(Date.now() + 60_000).toISOString() });
+    const tab = await stream();
+    expect(await until(tab.events, "agents:changed")).toBe(true);
+    const leave = () => callSocket<{ ended: number[] }>(daemon.files.socket, "POST", `/api/w/${id}/agents/end`, { leaving: "quit" });
+    expect((await leave()).body.ended).toEqual([]);
+    expect(existsSync(stopFile(dataDir, process.pid))).toBe(false);
+    tab.close();
+    await sleep(100);
+    expect((await leave()).body.ended).toEqual([process.pid]);
+    expect(readFileSync(stopFile(dataDir, process.pid), "utf8")).toContain("quit");
   });
 
   it("tells a change to the workspace's files", async () => {

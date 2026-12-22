@@ -28,6 +28,8 @@ export interface OpenWorkspace {
 interface Entry extends OpenWorkspace {
   tabs: number;
   sessions: number;
+  /** The desktop app's window and main process: clients, but not tabs (`/folio:open --browser` opens one). */
+  apps: number;
   closeTimer: NodeJS.Timeout | undefined;
 }
 
@@ -51,7 +53,7 @@ export class Workspaces {
     const id = workspaceId(real);
     let entry = this.open.get(id);
     if (entry === undefined) {
-      entry = { id, root: real, token: newToken(), backend: this.create(real, id), tabs: 0, sessions: 0, closeTimer: undefined };
+      entry = { id, root: real, token: newToken(), backend: this.create(real, id), tabs: 0, sessions: 0, apps: 0, closeTimer: undefined };
       this.open.set(id, entry);
       entry.backend.open();
       // Until a tab comes, it may never: closed after the grace like an empty one
@@ -65,13 +67,13 @@ export class Workspaces {
   }
 
   /**
-   * Count a tab, or an agent's session, on workspace `id` until the
-   * function returned is called; it closes once neither is left.
+   * Count a tab, an agent's session or the desktop app on workspace `id`
+   * until the function returned is called; it closes once none is left.
    */
-  attach(id: string, kind: "tab" | "session" = "tab"): () => void {
+  attach(id: string, kind: "tab" | "session" | "app" = "tab"): () => void {
     const entry = this.open.get(id);
     if (entry === undefined) return () => {};
-    const key = kind === "tab" ? "tabs" : "sessions";
+    const key = kind === "tab" ? "tabs" : kind === "session" ? "sessions" : "apps";
     entry[key]++;
     clearTimeout(entry.closeTimer);
     let released = false;
@@ -79,7 +81,7 @@ export class Workspaces {
       if (released) return;
       released = true;
       entry[key]--;
-      if (entry.tabs === 0 && entry.sessions === 0) this.closeLater(entry);
+      if (entry.tabs === 0 && entry.sessions === 0 && entry.apps === 0) this.closeLater(entry);
     };
   }
 

@@ -224,6 +224,34 @@ describe("security", () => {
     expect(await callTcp(port, "GET", api, { "x-folio-token": one.token, origin: `http://127.0.0.1:${port}`, "sec-fetch-site": "same-origin" })).not.toBe(403);
   });
 
+  it("lets the desktop app's page call a workspace's API, and nothing else", async () => {
+    const api = `/api/w/${one.id}/documents`;
+    const shell = { origin: "app://bundle", "sec-fetch-site": "cross-site" };
+    // Its preflight, then the call itself, with the CORS answer for that origin only
+    const preflight = await fetch(`http://127.0.0.1:${port}${api}`, {
+      method: "OPTIONS",
+      headers: { ...shell, "access-control-request-method": "GET", "access-control-request-headers": "x-folio-token" },
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-origin")).toBe("app://bundle");
+    expect(preflight.headers.get("access-control-allow-headers")).toContain("x-folio-token");
+    const called = await fetch(`http://127.0.0.1:${port}${api}`, { headers: { ...shell, "x-folio-token": one.token } });
+    expect(called.status).toBe(200);
+    expect(called.headers.get("access-control-allow-origin")).toBe("app://bundle");
+    // Still its token, and that workspace's
+    expect(await callTcp(port, "GET", api, shell)).toBe(401);
+    expect(await callTcp(port, "GET", api, { ...shell, "x-folio-token": two.token })).toBe(401);
+    // Not the UI's pages, the files, shutting down or the socket's routes
+    expect(await callTcp(port, "POST", "/shutdown", { ...shell, "x-folio-token": one.token })).toBe(403);
+    expect(await callTcp(port, "GET", `/w/${one.id}`, shell)).toBe(403);
+    expect(await callTcp(port, "GET", `/w/${one.id}/@workspace/a.png`, shell)).toBe(403);
+    expect(await callTcp(port, "OPTIONS", "/shutdown", shell)).toBe(403);
+    // Another origin gets no CORS answer
+    const other = await fetch(`http://127.0.0.1:${port}${api}`, { headers: { origin: "https://evil.example", "x-folio-token": one.token } });
+    expect(other.status).toBe(403);
+    expect(other.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
   it("opens a workspace's routes with its own token only", async () => {
     const api = `/api/w/${one.id}/documents`;
     expect(await callTcp(port, "GET", api)).toBe(401);

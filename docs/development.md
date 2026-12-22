@@ -11,9 +11,11 @@ its own `package.json` and lock file; run `npm install` in the one you work
 on.
 
 ```bash
+(cd frontend && npm install)
+(cd packages/mcp && npm install)   # the app ships the Folio server's bundle
 cd desktop
 npm install
-npm start            # build the frontend and the main process, launch the app
+npm start            # build the frontend, the server's bundle and the main process, launch the app
 npm run dist:mac     # package → release/*.dmg and *.zip (also dist:win, dist:linux)
 ```
 
@@ -30,8 +32,9 @@ frontend in a browser.
 **The sample project** (**Try It on a Sample…**) is the demo's:
 `demo/relay`, with its own README (`demo/sample/README.md`), and the
 bundle's seed marks. `npm run build` and `npm run dev` in `desktop/` make
-the bundle, and packaging ships all three as `sample/` in the app's
-resources. Edit the demo, and the sample changes with it.
+the bundle, the MCP package's build copies all three into its
+`dist/sample`, and the Folio server installs the sample from there.
+Edit the demo, and the sample changes with it.
 
 **Another agent in the agent panel:** `FOLIO_AGENT_COMMAND` replaces the
 panel's `claude` command, for trying out other agents or flags
@@ -46,11 +49,14 @@ settings, and must not be able to choose what the panel runs.
 
 ## How it fits together
 
-The `desktop/` package wraps the React frontend in an Electron app. The
-workspace scanner, the marks store and the read records
-(`packages/core/`) run in the main process, and the UI reaches them over
-IPC (`window.markdownApi`, from `desktop/src/preload.ts`). The page is
-served from an `app://` scheme with a strict Content-Security-Policy.
+The `desktop/` package wraps the React frontend in an Electron app. It
+starts the Folio server (`packages/mcp`, `folio-mcp serve`), which runs
+the workspace scanner, the marks store and the read records
+(`packages/core/`), and is its client: the page calls the server's HTTP
+API, main calls it over a Unix socket, and IPC (`window.folioShell`,
+from `desktop/src/preload.ts`) carries only what the app does itself:
+dialogs, menus, the agent panel. The page is served from an `app://`
+scheme with a strict Content-Security-Policy.
 
 The same frontend is built a second time as the live demo
 (`--mode demo`): its data source (`frontend/src/demo/`) reads a bundle of
@@ -93,13 +99,12 @@ folio/
 │   ├── scripts/                  # copy-renderer.mjs, demo-bundle.mjs
 │   └── src/
 │       ├── main.ts               # window, app:// scheme, IPC, menus, PDF export
-│       ├── preload.ts            # exposes window.markdownApi
-│       ├── git.ts, gitBases.ts   # branches, worktrees, changes on the branch
-│       ├── watcher.ts            # watches the workspace and ~/.folio for live reload
-│       ├── search.ts, images.ts, files.ts   # full-text search, served images and linked files
+│       ├── preload.ts            # exposes window.folioShell: the app's own calls
+│       ├── server.ts             # starts the Folio server and holds it
+│       ├── appWorkspace.ts       # the open folder on the server: agents, git, events
+│       ├── files.ts              # linked files
 │       ├── settings.ts, viewState.ts, windowState.ts, recent.ts
-│       ├── editor.ts, editorCommand.ts, cli.ts, openPaths.ts  # Open in Editor, the folio command, Open With
-│       ├── storedData.ts         # removing what's in ~/.folio, to the Trash or for good
+│       ├── editor.ts, cli.ts, openPaths.ts  # Open in Editor, the folio command, Open With
 │       ├── customCss.ts          # custom.css
 │       └── updater.ts            # updates from GitHub Releases
 │
@@ -108,7 +113,8 @@ folio/
     ├── scripts/                  # third-party licence notices and their allow-list check
     └── src/
         ├── App.tsx               # layout, data fetching
-        ├── api.ts, dataSource.ts # the IPC bridge, or the demo's bundle
+        ├── api.ts, dataSource.ts # window.markdownApi, or the demo's bundle
+        ├── http/                 # the data over the Folio server's HTTP API
         ├── demo/                 # the live demo's data source
         ├── index.css             # design tokens
         └── components/           # document list, viewer, marks, settings…

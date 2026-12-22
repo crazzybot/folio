@@ -52,6 +52,17 @@ export interface AgentPanelTabState {
   agent: string;
 }
 
+/** A workspace on the Folio server, as the desktop app gives it to its page. */
+export interface ServerWorkspace {
+  /** `http://127.0.0.1:<port>`; "" with live reload, whose page calls its own origin. */
+  origin: string;
+  id: string;
+  token: string;
+}
+
+/** What the desktop app tells its page about the server (desktop/src/main.ts, server:workspace). */
+export type PageServer = ({ kind: "server" } & ServerWorkspace) | { kind: "none" } | { kind: "unavailable"; message: string };
+
 interface MarkdownDesktopApi {
   /**
    * Set in a browser tab served by the Folio server (http/httpApi.ts): the
@@ -269,10 +280,27 @@ interface MarkdownDesktopApi {
   showDocumentMenu(docId: string, unread: boolean): Promise<"read" | "unread" | null>;
 }
 
+/**
+ * The desktop app's preload API (desktop/src/preload.ts): what only the
+ * app does. The data comes from the Folio server (http/shell.ts).
+ */
+export type ShellApi = Omit<
+  MarkdownDesktopApi,
+  "listDocuments" | "getDocumentContent" | "searchDocuments" | "listAttachments" | "marks" | "reads" | "onWorkspaceChange" | "git" | "agents" | "requests"
+> & {
+  git: Omit<MarkdownDesktopApi["git"], "state" | "lastCommit" | "round" | "onChange">;
+  agents: Omit<MarkdownDesktopApi["agents"], "list" | "onChange">;
+  requests: Omit<MarkdownDesktopApi["requests"], "list" | "send" | "seen" | "onChange">;
+  /** The page's source of data: its workspace on the Folio server, no folder open, or why there's no server. */
+  server(): Promise<PageServer>;
+};
+
 declare global {
   interface Window {
-    /** Present only when running inside the desktop app. */
+    /** The app's API: the desktop's (built from folioShell in main.tsx), or a tab's over HTTP. */
     markdownApi?: MarkdownDesktopApi;
+    /** The desktop app's preload API, from which main.tsx builds markdownApi. */
+    folioShell?: ShellApi;
   }
 }
 

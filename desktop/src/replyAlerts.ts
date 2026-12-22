@@ -53,7 +53,8 @@ function unseen(thread: AgentThread): { ids: string[]; agents: string[]; news: N
 }
 
 /** The notes of documents in `workspace` with agent replies the user hasn't seen. */
-export function unseenNotes(workspace: string, records: Iterable<MarksRecord>): UnseenNote[] {
+/** `records`: what a marks record has that matters here (the server's listing gives it per document). */
+export function unseenNotes(workspace: string, records: Iterable<Pick<MarksRecord, "path" | "highlights" | "documentNote">>): UnseenNote[] {
   const notes: UnseenNote[] = [];
   for (const record of records) {
     const document = path.relative(workspace, record.path);

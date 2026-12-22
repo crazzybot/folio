@@ -444,22 +444,6 @@ export class AgentTracker {
     await this.refresh();
   }
 
-  /**
-   * The app is quitting: end the loop of every session it shows, since
-   * nothing can send them notes now. Synchronous, so the files are written
-   * before the process exits.
-   */
-  endAllOnQuit(): void {
-    for (const session of this.sessions) {
-      try {
-        requestStopSync(this.dataDir, session.pid, "quit");
-      } catch {
-        // Unwritable data folder: that session waits until its timeout
-      }
-    }
-    this.sessions = [];
-  }
-
   async refresh(): Promise<void> {
     const workspace = this.workspace;
     const sessions = workspace === null ? [] : sessionsFor(workspace, await liveAgents(this.dataDir));

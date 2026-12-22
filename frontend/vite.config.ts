@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { formatNotices, packageDirOf, readPackage } from "./scripts/licenses.mjs";
+import { folioServerProxy } from "./scripts/serverProxy.mjs";
 
 // Vendor packages split into their own long-cached chunks
 const CHUNKS = {
@@ -92,7 +93,7 @@ function demoStart(): string {
 const VERSION = (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version;
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), thirdPartyNotices(), demoLinkPreview()],
+  plugins: [react(), thirdPartyNotices(), demoLinkPreview(), folioServerProxy()],
   define: {
     __DEMO_START__: JSON.stringify(mode === "demo" ? demoStart() : ""),
     __APP_VERSION__: JSON.stringify(VERSION),

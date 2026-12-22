@@ -1,5 +1,7 @@
 /**
- * main.tsx — The page's entry. In a browser tab served by the Folio server
+ * main.tsx — The page's entry. In the desktop app, the preload's API
+ * (window.folioShell) becomes window.markdownApi, its data over the Folio
+ * server's API when there is one (http/shell.ts). In a browser tab served by the Folio server
  * (http/), the desktop preload's API is put in place over HTTP first: the
  * app's modules read `window.markdownApi` as they load, so they're loaded
  * after it.
@@ -9,6 +11,23 @@ import { tab } from "./http/tab";
 import "./index.css";
 
 async function start(): Promise<void> {
+  // The desktop app: its preload's API, with the data from the Folio server
+  const shell = window.folioShell;
+  if (shell !== undefined) {
+    const { NO_FOLDER, shellOverServer, showServerUnavailable, withServerData } = await import("./http/shell");
+    const server = await shell.server().catch((err: unknown) => ({ kind: "unavailable" as const, message: err instanceof Error ? err.message : String(err) }));
+    if (server.kind === "unavailable") {
+      showServerUnavailable(server.message);
+      return;
+    }
+    if (server.kind === "none") window.markdownApi = withServerData(shell, NO_FOLDER);
+    else {
+      const loaded = shellOverServer(shell, server);
+      window.markdownApi = loaded.api;
+      // The server restarted: the app loads the page again, with the new one
+      loaded.events.onRefused = () => {};
+    }
+  }
   if (tab !== null && window.markdownApi === undefined) {
     const { loadHttpApi } = await import("./http/httpApi");
     const loaded = await loadHttpApi(tab);

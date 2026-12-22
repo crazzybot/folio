@@ -18,11 +18,13 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { processAlive } from "../../../core/src/agents";
+import { processAlive, requestStop } from "../../../core/src/agents";
 import { CONTENT_SECURITY_POLICY, MIME_TYPES } from "../../../core/src/csp";
 import { MarksStore } from "../../../core/src/marks";
 import { ReadsStore } from "../../../core/src/reads";
+import { GitBases, parseBases } from "../../../core/src/gitBases";
 import { installSample } from "../../../core/src/sample";
+import type { SampleSource } from "../../../core/src/sample";
 import { ViewState } from "../../../core/src/viewState";
 import type { ScanOptions } from "../../../core/src/scanner";
 import {
@@ -43,8 +45,10 @@ import { releaseLock, removeServerInfo, serverFiles, takeLock, writeServerInfo }
 import type { ServerFiles, ServerInfo } from "./files";
 import { ApiError, errorStatus, fields, handleApi } from "./api";
 import { EventStreams } from "./events";
-import { hostAllowed, originAllowed, TOKEN_HEADER } from "./security";
+import { hostAllowed, originAllowed, SHELL_CORS, SHELL_ORIGIN, shellRoute, TOKEN_HEADER } from "./security";
 import { Sessions } from "./sessions";
+import { Shells } from "./shells";
+import { StoredRoutes } from "./stored";
 import { CLOSE_GRACE_MS, Workspaces } from "./workspaces";
 
 export const IDLE_MS = 10 * 60_000;
@@ -121,6 +125,14 @@ export class Daemon {
   private stopped = false;
   info: ServerInfo | null = null;
   readonly workspaces: Workspaces;
+  /** The desktop apps holding the server (`GET /hold`): `/folio:open` and Stored data tell them things. */
+  readonly shells = new Shells();
+  /** Compare With: the branch each repository is compared with (core/src/gitBases.ts). */
+  readonly gitBases: GitBases;
+  /** Settings → Stored data, for the desktop app (stored.ts). */
+  readonly stored: StoredRoutes;
+  /** Whether a desktop app has connected since the server started: the first tidies the data folder. */
+  private tidied = false;
   /** The agents' MCP processes attached (sessions.ts). */
   readonly sessions: Sessions;
   readonly marks: MarksStore;
@@ -142,6 +154,16 @@ export class Daemon {
     this.viewState.load();
     this.workspaces = new Workspaces((root, id) => this.backend(root, id), options.closeGraceMs ?? CLOSE_GRACE_MS);
     this.sessions = new Sessions({ dataDir: options.dataDir, workspaces: this.workspaces, settings: () => this.settings() });
+    this.gitBases = new GitBases(path.join(options.dataDir, "git-bases.json"));
+    this.stored = new StoredRoutes({
+      stores: { dataDir: options.dataDir, marks: this.marks, reads: this.reads },
+      trash: (folder) => this.shells.trash(folder),
+      changed: () => {
+        this.events.sendAll("marks:changed");
+        this.events.sendAll("reads:changed");
+        for (const workspace of this.workspaces.all()) void workspace.backend.requests.refresh();
+      },
+    });
   }
 
   private settings(): Record<string, unknown> {
@@ -167,12 +189,15 @@ export class Daemon {
       marks: this.marks,
       reads: this.reads,
       scanOptions: () => this.scanOptions(),
+      chosenBase: (mainCheckout) => this.gitBases.chosen(mainCheckout),
       events: {
         workspaceChanged: send("workspace:changed"),
         marksChanged: send("marks:changed"),
         readsChanged: send("reads:changed"),
         agentsChanged: send("agents:changed"),
         requestsChanged: send("requests:changed"),
+        // For the desktop app's notification when an agent answers
+        requestNews: send("requests:news"),
         gitChanged: send("git:changed"),
       },
     });
@@ -294,10 +319,12 @@ export class Daemon {
   }
 
   /** Why a request on the TCP listener is refused before routing, or null (security.ts). */
-  private refusal(req: http.IncomingMessage): string | null {
+  private refusal(req: http.IncomingMessage, route: string): string | null {
     const port = this.info?.port ?? 0;
     const { host, origin } = req.headers;
     if (!hostAllowed(host, port)) return "Wrong host";
+    // The desktop app's page, cross-site by its scheme: a workspace's API only
+    if (origin === SHELL_ORIGIN) return shellRoute(route) ? null : "Wrong origin";
     if (!originAllowed(origin, host ?? "")) return "Wrong origin";
     // Sent by browsers on every request: a page of another site, even
     // through an <img> or a form, is refused
@@ -307,12 +334,19 @@ export class Daemon {
   }
 
   private async handle(req: http.IncomingMessage, res: http.ServerResponse, via: Listener): Promise<void> {
-    if (via === "tcp") {
-      const refused = this.refusal(req);
-      if (refused !== null) throw new ApiError(403, refused);
-    }
     const url = new URL(req.url ?? "/", "http://folio");
     const route = url.pathname;
+    if (via === "tcp") {
+      const refused = this.refusal(req, route);
+      if (refused !== null) throw new ApiError(403, refused);
+      if (req.headers.origin === SHELL_ORIGIN) {
+        for (const [name, value] of Object.entries(SHELL_CORS)) res.setHeader(name, value);
+        if (req.method === "OPTIONS") {
+          res.writeHead(204).end();
+          return;
+        }
+      }
+    }
     const token = req.headers[TOKEN_HEADER];
     if (req.method === "GET" && route === "/health") {
       sendJson(res, 200, { ok: true, pid: process.pid, serverVersion: this.serverVersion, apiVersion: this.apiVersion });
@@ -334,6 +368,73 @@ export class Daemon {
     }
     // The socket only: agents' sessions, opening a folder, a workspace's token for a tab, and asking its tabs for attention
     if (via === "socket") {
+      // A client that holds the server without being a session: the desktop shell.
+      // Its open connection is what counts (listener); the answer never ends,
+      // and carries the events for it, one JSON line each
+      if (req.method === "GET" && route === "/hold") {
+        res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
+        res.write(`${JSON.stringify({ held: true, pid: process.pid })}\n`);
+        this.shells.add(res);
+        if (!this.tidied) {
+          this.tidied = true;
+          void this.stored.tidy().catch(() => {});
+        }
+        return;
+      }
+      // The app's answer to a `trash` event (shells.ts)
+      if (req.method === "POST" && route === "/desktop/trashed") {
+        const f = fields(await readJson(req));
+        this.shells.trashed(String(f["id"]), typeof f["error"] === "string" ? f["error"] : null);
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+      // Try It on a Sample in the desktop app: the sample in the folder it chose, with its notes
+      if (req.method === "POST" && route === "/sample") {
+        const folder = fields(await readJson(req))["folder"];
+        if (typeof folder !== "string" || !path.isAbsolute(folder)) throw new ApiError(400, "Expected the folder's absolute path");
+        try {
+          await installSample(sampleSource(), folder, this.marks, this.reads);
+        } catch (err) {
+          // EEXIST comes only from making the folder: it's made before anything is copied
+          if ((err as NodeJS.ErrnoException).code === "EEXIST") throw new ApiError(409, "exists");
+          throw err;
+        }
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+      // Compare With in the desktop app's branch menu: every workspace compares again
+      if (req.method === "POST" && route === "/git-base") {
+        const f = fields(await readJson(req));
+        const repository = f["repository"];
+        const base = f["base"];
+        if (typeof repository !== "string" || !path.isAbsolute(repository)) throw new ApiError(400, "Expected the repository's absolute path");
+        if (base !== null && (typeof base !== "string" || base === "")) throw new ApiError(400, "Expected a branch, or null");
+        this.gitBases.choose(repository, base);
+        for (const workspace of this.workspaces.all()) void workspace.backend.git.reread();
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+      // The desktop app's choices from before, kept in its own data folder: handed over once
+      if (req.method === "POST" && route === "/git-base/adopt") {
+        this.gitBases.adopt(parseBases(JSON.stringify(fields(await readJson(req))["bases"] ?? {})));
+        for (const workspace of this.workspaces.all()) void workspace.backend.git.reread();
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+      // Settings → Stored data (stored.ts)
+      if (route === "/stored" || route.startsWith("/stored/")) {
+        const result = await this.stored.handle(req.method ?? "GET", route, url.searchParams, req.method === "GET" ? undefined : await readJson(req));
+        if (result === null) throw new ApiError(404, "Not found");
+        sendJson(res, 200, result);
+        return;
+      }
+      // `/folio:open` with the desktop app running: it opens the folder, as Open Folder does
+      if (req.method === "POST" && route === "/desktop/open") {
+        const root = fields(await readJson(req))["root"];
+        if (typeof root !== "string" || !path.isAbsolute(root)) throw new ApiError(400, "Expected the folder's absolute path");
+        sendJson(res, 200, { opened: this.shells.send({ event: "open", root }) });
+        return;
+      }
       if (req.method === "POST" && route === "/sessions") {
         await this.sessions.attach(await readJson(req), res);
         return;
@@ -377,10 +478,24 @@ export class Daemon {
       if (via === "tcp" && !this.workspaces.allows(id, token)) throw new ApiError(401, "Token required");
       const workspace = this.workspaces.get(id);
       if (workspace === undefined) throw new ApiError(404, "No such workspace");
-      // A tab's events: it's a client, and on the workspace, while the stream is open
+      // A tab's events: it's a client, and on the workspace, while the stream is open.
+      // The desktop app's (its window's page, its main process on the socket) count, but not as tabs
+      // The desktop app ends review loops (socket only): End Review Loop, `pids` among the
+      // workspace's sessions; or `leaving` the workspace (it quits, or opens another
+      // folder), all of them, unless a tab is still open on it to send them notes
+      if (via === "socket" && api[2] === "/agents/end" && req.method === "POST") {
+        const f = fields(await readJson(req));
+        const leaving = f["leaving"] === "quit" || f["leaving"] === "closed" ? f["leaving"] : null;
+        const sessions =
+          leaving === null ? workspace.backend.liveSessions(f["pids"]) : this.workspaces.tabs(id) > 0 ? [] : workspace.backend.sessions();
+        for (const session of sessions) await requestStop(this.options.dataDir, session.pid, leaving ?? undefined).catch(() => {});
+        if (sessions.length > 0) await workspace.backend.agents.refresh();
+        sendJson(res, 200, { ended: sessions.map((s) => s.pid) });
+        return;
+      }
       if (api[2] === "/events" && req.method === "GET") {
         const release = this.hold();
-        const detach = this.workspaces.attach(id);
+        const detach = this.workspaces.attach(id, via === "socket" || req.headers.origin === SHELL_ORIGIN ? "app" : "tab");
         this.events.open(id, res, () => {
           detach();
           release();
@@ -491,6 +606,8 @@ export class Daemon {
     clearTimeout(this.idleTimer);
     for (const stop of this.stopWatching.splice(0)) stop();
     this.events.close();
+    this.shells.endAll();
+    this.stored.close();
     this.sessions.endAll();
     void this.workspaces.closeAll();
     this.socketServer?.close();
@@ -556,11 +673,16 @@ export async function serve(dataDir: string, { idleMs = IDLE_MS, sample = false 
   if (sample) process.stdout.write(`${daemon.openFolder(await copySample(dataDir)).url}\n`);
 }
 
-/** A new copy of the sample repository, with the notes a coding agent left on it (core/src/sample.ts). */
-async function copySample(dataDir: string): Promise<string> {
+/** The sample shipped with the server (build.mjs). */
+function sampleSource(): SampleSource {
   const source = shippedDir("sample");
   if (source === null) throw new Error("This build has no sample: run `npm run demo:bundle` in desktop/, then build again");
+  return { files: path.join(source, "relay"), bundle: path.join(source, "bundle.json"), readme: path.join(source, "README.md") };
+}
+
+/** A new copy of the sample repository, with the notes a coding agent left on it (core/src/sample.ts). */
+async function copySample(dataDir: string): Promise<string> {
   const target = path.join(await fs.mkdtemp(path.join(os.tmpdir(), "folio-sample-")), "relay");
-  await installSample({ files: path.join(source, "relay"), bundle: path.join(source, "bundle.json"), readme: path.join(source, "README.md") }, target, new MarksStore(dataDir), new ReadsStore(dataDir));
+  await installSample(sampleSource(), target, new MarksStore(dataDir), new ReadsStore(dataDir));
   return target;
 }

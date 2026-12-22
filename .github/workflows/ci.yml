@@ -75,6 +75,9 @@ jobs:
               - desktop/scripts/**
               - frontend/package*.json
               - frontend/vite.config.ts
+              # The app ships the Folio server's bundle
+              - packages/mcp/package*.json
+              - packages/mcp/build.mjs
 
   # The desktop app and frontend share one version number
   # (scripts/release.mjs sets it); a hand edit that misses a file fails here.
@@ -312,10 +315,14 @@ jobs:
           cache-dependency-path: |
             frontend/package-lock.json
             desktop/package-lock.json
+            packages/mcp/package-lock.json
       - run: npm ci
         working-directory: frontend
       - run: npm ci
         working-directory: desktop
+      # The app ships its own copy of the Folio server (desktop/src/server.ts)
+      - run: npm ci
+        working-directory: packages/mcp
       - run: npm run build
         working-directory: desktop
       # --dir: the unpacked app, without the installers
