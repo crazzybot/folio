@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # labeled: the ci:macos label runs the macOS jobs on a pull request
+    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
@@ -159,11 +161,13 @@ jobs:
       - run: npx vitest run test/serve.test.ts
 
   # On pushes to main only, as desktop-macos: a pull request never waits
-  # for a macOS runner, which GitHub sometimes can't allocate for hours
+  # for a macOS runner, which GitHub sometimes can't allocate for hours.
+  # A pull request with the ci:macos label runs the macOS jobs too
   mcp-server-macos:
     needs: changes
-    if: github.event_name == 'push' && needs.changes.outputs.mcp == 'true'
-    runs-on: macos-15
+    if: (github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'ci:macos')) && needs.changes.outputs.mcp == 'true'
+    # Intel, as desktop-macos
+    runs-on: macos-15-intel
     defaults:
       run:
         working-directory: packages/mcp
@@ -260,9 +264,10 @@ jobs:
   # queued macOS runner never holds up a pull request
   desktop-macos:
     needs: changes
-    if: github.event_name == 'push' && needs.changes.outputs.desktop == 'true'
-    # Like the package job's macOS row
-    runs-on: macos-15
+    if: (github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'ci:macos')) && needs.changes.outputs.desktop == 'true'
+    # Intel, like package-macos: GitHub's Apple Silicon pool is the one that
+    # runs short ("not acquired by Runner … after multiple attempts")
+    runs-on: macos-15-intel
     defaults:
       run:
         working-directory: desktop
@@ -347,15 +352,16 @@ jobs:
   # and the release builds on macOS before anything ships
   package-macos:
     needs: changes
-    if: github.event_name == 'push' && needs.changes.outputs.package == 'true'
+    if: (github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'ci:macos')) && needs.changes.outputs.package == 'true'
     strategy:
       matrix:
         include:
-          # macos-15, not macos-latest (macos-26) as the release uses: the
-          # newest image's pool often runs short of runners
-          - os: macos-15
-            # Both architectures, like the release: native modules are
-            # rebuilt for each
+          # Intel, not macos-15 or macos-latest: GitHub's Apple Silicon
+          # pool runs short of runners, and a job it can't place in 15
+          # minutes is cancelled. Both architectures still build here, like
+          # the release (native modules are rebuilt for each); the smoke
+          # check runs the x64 app
+          - os: macos-15-intel
             target: --mac --x64 --arm64
     runs-on: ${{ matrix.os }}
     steps: *package-steps

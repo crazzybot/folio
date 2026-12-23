@@ -1,0 +1,42 @@
+# Reruns CI's macOS jobs on main when GitHub couldn't give them a runner.
+# A hosted macOS job that isn't placed within about 15 minutes is cancelled
+# ("not acquired by Runner … after multiple attempts"), and the shortage
+# comes in bursts: a rerun a little later usually gets one. Only when every
+# job that didn't pass is such a macOS job, so a real failure isn't rerun;
+# twice at most.
+name: Rerun macOS
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  rerun:
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      - name: Rerun the macOS jobs that got no runner
+        run: |
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100")
+          # Cancelled before a runner took it, on a macOS runner
+          unplaced='.conclusion == "cancelled" and (.runner_name // "") == "" and (.labels | any(startswith("macos")))'
+          waiting=$(jq "[.jobs[] | select($unplaced)] | length" <<< "$jobs")
+          others=$(jq "[.jobs[] | select((.conclusion == \"failure\" or .conclusion == \"cancelled\" or .conclusion == \"timed_out\") and (($unplaced) | not))] | length" <<< "$jobs")
+          echo "macOS jobs with no runner: $waiting; other jobs that didn't pass: $others"
+          if [ "$waiting" -eq 0 ] || [ "$others" -gt 0 ]; then exit 0; fi
+          # The shortage passes in bursts: not straight away
+          sleep 600
+          gh run rerun "$RUN" --failed --repo "$REPO"
