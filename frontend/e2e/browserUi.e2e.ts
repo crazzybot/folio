@@ -42,6 +42,8 @@ test("a tab has no agent panel or workspace menu", async ({ page }) => {
 
 test("Messages is a pane of the page: a message goes to the agent and stays", async ({ page }) => {
   await page.goto(url());
+  // The page puts its API in place once the server has answered its first calls (main.tsx)
+  await page.waitForFunction(() => window.markdownApi !== undefined);
   const root = await page.evaluate(async () => (await window.markdownApi?.settings.get())?.workspace ?? "");
   expect(root).not.toBe("");
   const folder = await standInAgent(root);
