@@ -139,19 +139,16 @@ jobs:
       - run: npm run build
 
   # The Folio server's start, sockets and security checks differ by OS
-  # (a named pipe on Windows): its tests on the other two
+  # (a named pipe on Windows): its tests on the other two. Windows here;
+  # macOS in mcp-server-macos, after the merge
   mcp-server:
     needs: changes
     if: needs.changes.outputs.mcp == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     defaults:
       run:
         working-directory: packages/mcp
-    steps:
+    steps: &mcp-server-steps
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -160,6 +157,17 @@ jobs:
           cache-dependency-path: packages/mcp/package-lock.json
       - run: npm ci
       - run: npx vitest run test/serve.test.ts
+
+  # On pushes to main only, as desktop-macos: a pull request never waits
+  # for a macOS runner, which GitHub sometimes can't allocate for hours
+  mcp-server-macos:
+    needs: changes
+    if: github.event_name == 'push' && needs.changes.outputs.mcp == 'true'
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: packages/mcp
+    steps: *mcp-server-steps
 
   # The browser UI against the Folio server (`folio-mcp serve --sample`),
   # in Playwright's Chromium: the frontend's build in the MCP package
@@ -292,6 +300,7 @@ jobs:
   # signing or publishing: a native dependency (node-pty, for the agent panel)
   # is rebuilt for Electron here, and a broken build fails on the PR instead
   # of on the release tag.
+  # Windows and Linux here; macOS in package-macos, after the merge
   package:
     needs: changes
     if: needs.changes.outputs.package == 'true'
@@ -299,18 +308,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macos-15, not macos-latest (macos-26) as the release uses: the
-          # newest image's pool often runs short of runners
-          - os: macos-15
-            # Both architectures, like the release: native modules are
-            # rebuilt for each
-            target: --mac --x64 --arm64
           - os: windows-latest
             target: --win
           - os: ubuntu-latest
             target: --linux
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &package-steps
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -338,3 +341,21 @@ jobs:
       # and stops it when it quits (scripts/smoke-server.mjs)
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node scripts/smoke-server.mjs
         working-directory: desktop
+
+  # The package job's macOS row, on pushes to main only, as desktop-macos:
+  # a pull request never waits for a macOS runner. A break shows on main,
+  # and the release builds on macOS before anything ships
+  package-macos:
+    needs: changes
+    if: github.event_name == 'push' && needs.changes.outputs.package == 'true'
+    strategy:
+      matrix:
+        include:
+          # macos-15, not macos-latest (macos-26) as the release uses: the
+          # newest image's pool often runs short of runners
+          - os: macos-15
+            # Both architectures, like the release: native modules are
+            # rebuilt for each
+            target: --mac --x64 --arm64
+    runs-on: ${{ matrix.os }}
+    steps: *package-steps
