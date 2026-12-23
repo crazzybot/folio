@@ -39,9 +39,9 @@ import {
 } from "../../../core/src/settings";
 import { watchRecords } from "../../../core/src/watcher";
 import { Workspace } from "../../../core/src/workspace";
-import { API_VERSION, VERSION } from "../version";
-import { callSocket, findServer } from "./client";
-import { releaseLock, removeServerInfo, serverFiles, takeLock, writeServerInfo } from "./files";
+import { API_VERSION, compareVersions, VERSION } from "../version";
+import { callSocket, findServer, VERSION_HEADER } from "./client";
+import { readRestart, releaseLock, removeRestart, removeServerInfo, serverFiles, takeLock, writeRestart, writeServerInfo } from "./files";
 import type { ServerFiles, ServerInfo } from "./files";
 import { ApiError, errorStatus, fields, handleApi } from "./api";
 import { EventStreams } from "./events";
@@ -52,6 +52,10 @@ import { StoredRoutes } from "./stored";
 import { CLOSE_GRACE_MS, Workspaces } from "./workspaces";
 
 export const IDLE_MS = 10 * 60_000;
+/** After Restart Folio Server, how long older clients leave starting the next server to the newest (client.ts). */
+export const RESTART_WAIT_MS = 20_000;
+// A version a client names: "0.12.0", "0.13.0-beta.1"
+const VERSION_FORMAT = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 
 /** Which listener a request came in on. */
 export type Listener = "socket" | "tcp";
@@ -131,6 +135,8 @@ export class Daemon {
   readonly gitBases: GitBases;
   /** Settings → Stored data, for the desktop app (stored.ts). */
   readonly stored: StoredRoutes;
+  /** The newest client that has called, when newer than this server: the UI offers Restart Folio Server. */
+  newer: string | null = null;
   /** Whether a desktop app has connected since the server started: the first tidies the data folder. */
   private tidied = false;
   /** The agents' MCP processes attached (sessions.ts). */
@@ -269,6 +275,9 @@ export class Daemon {
       const info = { pid: process.pid, serverVersion: this.serverVersion, port, socket: this.files.socket, startedAt: new Date().toISOString() };
       await writeServerInfo(this.files.json, info);
       this.info = { version: 1, ...info };
+      // The restart that asked for this version, or an older one, is done
+      const wanted = await readRestart(this.files.restart);
+      if (wanted !== null && compareVersions(this.serverVersion, wanted.version) >= 0) removeRestart(this.files.restart);
     } catch (err) {
       this.close();
       throw err;
@@ -348,8 +357,10 @@ export class Daemon {
       }
     }
     const token = req.headers[TOKEN_HEADER];
+    // Only a local client's version counts: a page could name any
+    if (via === "socket") this.clientVersion(req.headers[VERSION_HEADER]);
     if (req.method === "GET" && route === "/health") {
-      sendJson(res, 200, { ok: true, pid: process.pid, serverVersion: this.serverVersion, apiVersion: this.apiVersion });
+      sendJson(res, 200, { ok: true, pid: process.pid, serverVersion: this.serverVersion, apiVersion: this.apiVersion, newer: this.newer });
       return;
     }
     // A client that needs a newer API is refused, and says so: the user
@@ -362,8 +373,7 @@ export class Daemon {
     // Restart Folio Server, from a tab too: then with a token of its own
     if (req.method === "POST" && route === "/shutdown") {
       if (via === "tcp" && !this.workspaces.allowsAny(token)) throw new ApiError(401, "Token required");
-      sendJson(res, 200, { ok: true });
-      res.once("finish", () => setImmediate(() => this.stop()));
+      this.restart(res);
       return;
     }
     // The socket only: agents' sessions, opening a folder, a workspace's token for a tab, and asking its tabs for attention
@@ -513,6 +523,16 @@ export class Daemon {
         sendJson(res, 200, sharedSettingsView(this.settings()));
         return;
       }
+      // The server itself: a newer Folio installed than the one serving, and
+      // Restart Folio Server from a tab (the desktop app asks over the socket)
+      if (api[2] === "/server" && req.method === "GET") {
+        sendJson(res, 200, { serverVersion: this.serverVersion, newer: this.newer });
+        return;
+      }
+      if (api[2] === "/server/restart" && req.method === "POST") {
+        this.restart(res);
+        return;
+      }
       // The browser's view preferences: all at once when a page loads, then one by one
       if (api[2] === "/view-state" && req.method === "GET") {
         sendJson(res, 200, this.viewState.snapshot());
@@ -585,6 +605,31 @@ export class Daemon {
     });
     res.end(body);
     return true;
+  }
+
+  /** A client named its version: newer than this server's, the pages are told once, with each newer one. */
+  private clientVersion(header: string | string[] | undefined): void {
+    if (typeof header !== "string" || !VERSION_FORMAT.test(header)) return;
+    if (compareVersions(header, this.newer ?? this.serverVersion) <= 0) return;
+    this.newer = header;
+    this.events.sendAll("server:newer", { version: header });
+  }
+
+  /**
+   * Restart Folio Server: answer, then exit. With a newer client seen,
+   * `server.restart` names it for a while, so older clients leave starting
+   * the next server to it (client.ts); the server isn't started here.
+   */
+  private restart(res: http.ServerResponse): void {
+    if (this.newer !== null) {
+      try {
+        writeRestart(this.files.restart, { version: this.newer, until: Date.now() + RESTART_WAIT_MS });
+      } catch {
+        // Not written: the first client to come back starts the next one, as after any stop
+      }
+    }
+    sendJson(res, 200, { ok: true });
+    res.once("finish", () => setImmediate(() => this.stop()));
   }
 
   /** `POST /w` over the socket: open a folder, by its absolute path. */

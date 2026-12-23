@@ -42,4 +42,18 @@ describe("the desktop page over the Folio server", () => {
     expect(api.agentPanel).toBe(shell.agentPanel);
     expect(api.platform).toBe("darwin");
   });
+
+  it("asks the server whether a newer Folio is installed, and the app to restart it", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ serverVersion: "0.12.0", newer: "0.13.0" }), { status: 200 }));
+    const restartServer = vi.fn().mockResolvedValue(undefined);
+    const shell = { platform: "darwin", git: {}, agents: {}, requests: {}, restartServer } as unknown as ShellApi;
+    const client = apiClient({ id: "0123456789abcdef", token: "secret", base: "" }, fetcher, "http://127.0.0.1:5123");
+    const api = withServerData(shell, serverData(client, new EventStream(client)));
+    expect(await api.folioServer?.newer()).toBe("0.13.0");
+    expect(fetcher.mock.calls[0]?.[0]).toBe("http://127.0.0.1:5123/api/w/0123456789abcdef/server");
+    // The app restarts it over the socket, not the page over HTTP
+    await api.folioServer?.restart();
+    expect(restartServer).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
 });

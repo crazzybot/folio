@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -9,6 +9,7 @@ import type { Health } from "../src/serve/client";
 import { Daemon, TOO_OLD } from "../src/serve/daemon";
 import { API_VERSION, compareVersions } from "../src/version";
 import { readServerInfo, serverFiles } from "../src/serve/files";
+import { ensureServer as ensureAs } from "../../core/src/serverClient";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** A process id that ran and is gone. */
@@ -153,6 +154,17 @@ describe("finding or starting the server", () => {
     expect(readFileSync(path.join(serverFiles(dataDir).logs, "server.log"), "utf8")).toContain(`(pid ${info.pid})`);
     // A second client uses it
     expect((await ensureServer(dataDir, command())).pid).toBe(info.pid);
+  });
+
+  it("starts it the caller's way when it gives one: the desktop app's utility process", async () => {
+    const calls: [string[], string][] = [];
+    const start = (args: string[], log: string) => {
+      calls.push([args, log]);
+      spawn(process.execPath, [script, ...args], { detached: true, stdio: "ignore" }).unref();
+    };
+    const info = await ensureServer(dataDir, { node: "", script, args: ["--idle-seconds", "30"], start });
+    started.push(info.pid);
+    expect(calls).toEqual([[["serve", "--data-dir", dataDir, "--idle-seconds", "30"], path.join(serverFiles(dataDir).logs, "server.log")]]);
   });
 
   it("ends with one server when clients start at once", async () => {
@@ -309,5 +321,67 @@ describe("versions", () => {
     expect((refused as Error).message).toContain("Restart Folio Server");
     // It's never replaced on its own
     expect((await findServer(dataDir))?.pid).toBe(process.pid);
+  });
+
+  it("hears of a newer client on the socket, and tells the pages once", async () => {
+    const d = daemon({ serverVersion: "0.0.1" });
+    await d.start();
+    const socket = serverFiles(dataDir).socket;
+    const { body: opened } = await callSocket<{ id: string; token: string }>(socket, "POST", "/w", { root: dataDir });
+    const told: unknown[] = [];
+    const send = d.events.sendAll.bind(d.events);
+    d.events.sendAll = (name, data) => {
+      if (name === "server:newer") told.push(data);
+      send(name, data);
+    };
+    await findServer(dataDir, undefined, "0.5.0");
+    await findServer(dataDir, undefined, "0.5.0");
+    // An older one, or one that isn't a version, changes nothing
+    await findServer(dataDir, undefined, "0.4.0");
+    await callSocket(socket, "GET", "/health", undefined, undefined, undefined, { "x-folio-version": "latest" });
+    expect(told).toEqual([{ version: "0.5.0" }]);
+    const { body: health } = await callSocket<Health>(socket, "GET", "/health");
+    expect(health.newer).toBe("0.5.0");
+    const { body } = await callSocket<{ serverVersion: string; newer: string | null }>(socket, "GET", `/api/w/${opened.id}/server`);
+    expect(body).toEqual({ serverVersion: "0.0.1", newer: "0.5.0" });
+  });
+
+  it("doesn't take a page's word for a newer version", async () => {
+    const d = daemon({ serverVersion: "0.0.1" });
+    await d.start();
+    const { body: opened } = await callSocket<{ id: string; token: string }>(serverFiles(dataDir).socket, "POST", "/w", { root: dataDir });
+    const port = d.info?.port ?? 0;
+    expect(await callTcp(port, "GET", `/api/w/${opened.id}/server`, { "x-folio-token": opened.token, "x-folio-version": "9.0.0" })).toBe(200);
+    expect(d.newer).toBeNull();
+  });
+
+  it("restarts from a tab, leaving the next start to the newest client it saw", async () => {
+    const d = daemon({ serverVersion: "0.0.1" });
+    await d.start();
+    const files = serverFiles(dataDir);
+    const { body: opened } = await callSocket<{ id: string; token: string }>(files.socket, "POST", "/w", { root: dataDir });
+    await findServer(dataDir, undefined, "0.5.0");
+    expect(await callTcp(d.info?.port ?? 0, "POST", `/api/w/${opened.id}/server/restart`, { "x-folio-token": opened.token })).toBe(200);
+    await sleep(50);
+    expect(existsSync(files.json)).toBe(false);
+    expect(JSON.parse(readFileSync(files.restart, "utf8"))).toMatchObject({ version: "0.5.0" });
+    // An older client waits for the newer one, rather than start its own
+    // (its command would fail: there's no such script)
+    const older = ensureAs(dataDir, command, 5_000, "0.4.0");
+    await sleep(200);
+    const newer = daemon({ serverVersion: "0.5.0" });
+    await newer.start();
+    expect((await older).serverVersion).toBe("0.5.0");
+    expect(existsSync(files.restart)).toBe(false);
+  });
+
+  it("restarts without a newer client seen as it stops", async () => {
+    const d = daemon({ serverVersion: "0.0.1" });
+    await d.start();
+    const files = serverFiles(dataDir);
+    expect((await callSocket(files.socket, "POST", "/shutdown")).status).toBe(200);
+    await sleep(50);
+    expect(existsSync(files.json)).toBe(false);
+    expect(existsSync(files.restart)).toBe(false);
   });
 });
