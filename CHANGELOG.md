@@ -8,6 +8,8 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+## [0.23.0] — 2026-12-22
+
 ### Added
 
 - **Folio in a browser tab.** `/folio:open` in Claude Code opens the
@@ -1084,6 +1086,7 @@ the `folio-data` volume.
 First release: signed and notarized macOS builds (Apple Silicon and Intel),
 Windows and Linux builds, and in-app updates.
 
+[0.23.0]: https://github.com/crazzybot/folio/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/crazzybot/folio/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/crazzybot/folio/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/crazzybot/folio/compare/v0.19.0...v0.20.0
