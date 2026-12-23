@@ -19,6 +19,8 @@ turns them into the next release's section.
 
 ### Changed
 
+- The macOS download is about a fifth smaller (121 → 95 MB): the DMG is
+  compressed with LZMA.
 - When a newer Folio is installed than the Folio server running, the app
   and browser tabs say so, with **Restart Folio Server**. If the server
   is too old for the app, the window offers the same button.
