@@ -10,7 +10,7 @@ import { ensureServer as ensure, findServer as find } from "../../../core/src/se
 import type { FoundServer, ServerCommand } from "../../../core/src/serverClient";
 import { VERSION } from "../version";
 
-export { callSocket, ServerTooOld } from "../../../core/src/serverClient";
+export { callSocket, ServerTooOld, VERSION_HEADER } from "../../../core/src/serverClient";
 export type { FoundServer, Health, ServerCommand } from "../../../core/src/serverClient";
 
 export function findServer(dataDir: string, alive: (pid: number) => boolean = processAlive, clientVersion: string = VERSION): Promise<FoundServer | null> {

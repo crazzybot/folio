@@ -17,9 +17,10 @@ type DesktopApi = NonNullable<Window["markdownApi"]>;
 
 /** The shell's API with the data calls of the server's workspace. */
 export function withServerData(shell: ShellApi, data: ServerData): DesktopApi {
-  const { server: _pageServer, ...own } = shell;
+  const { server: _pageServer, restartServer, ...own } = shell;
   return {
     ...own,
+    folioServer: { ...data.folioServer, restart: restartServer },
     listDocuments: data.listDocuments,
     getDocumentContent: data.getDocumentContent,
     searchDocuments: data.searchDocuments,
@@ -51,6 +52,7 @@ export const NO_FOLDER: ServerData = {
   searchDocuments: async () => [],
   listAttachments: async () => [],
   onWorkspaceChange: unsubscribed,
+  folioServer: { newer: async () => null, onNewer: unsubscribed },
   marks: {
     list: async () => ({ documents: [], missing: [] }),
     addHighlight: nothingOpen,
@@ -84,21 +86,45 @@ export const NO_FOLDER: ServerData = {
 };
 
 export const UNAVAILABLE_TITLE = "Folio couldn't start its server";
+export const TOO_OLD_TITLE = "The Folio server running is older than this app";
 
-/** The window without a server: why, and Try Again, which loads the page again (the app starts the server for it). */
-export function showServerUnavailable(message: string, root: HTMLElement | null = document.getElementById("root")): void {
+/**
+ * The window without a server: why, and Try Again, which loads the page
+ * again (the app starts the server for it). A server too old for the app
+ * is still running, so trying again can't help: Restart Folio Server.
+ */
+export function showServerUnavailable(
+  message: string,
+  tooOld = false,
+  restart: () => Promise<void> = () => Promise.resolve(),
+  root: HTMLElement | null = document.getElementById("root"),
+): void {
   if (root === null) return;
   const box = document.createElement("main");
   box.className = "tab-refused";
   const title = document.createElement("h1");
-  title.textContent = UNAVAILABLE_TITLE;
+  title.textContent = tooOld ? TOO_OLD_TITLE : UNAVAILABLE_TITLE;
   const text = document.createElement("p");
   text.textContent = message;
-  const retry = document.createElement("button");
-  retry.type = "button";
-  retry.textContent = "Try Again";
-  retry.addEventListener("click", () => window.location.reload());
-  box.append(title, text, retry);
+  const button = document.createElement("button");
+  button.type = "button";
+  if (tooOld) {
+    button.textContent = "Restart Folio Server";
+    button.addEventListener("click", () => {
+      button.disabled = true;
+      restart().then(
+        () => window.location.reload(),
+        (err: unknown) => {
+          text.textContent = err instanceof Error ? err.message : String(err);
+          button.disabled = false;
+        },
+      );
+    });
+  } else {
+    button.textContent = "Try Again";
+    button.addEventListener("click", () => window.location.reload());
+  }
+  box.append(title, text, button);
   root.replaceChildren(box);
   document.title = "Folio";
 }

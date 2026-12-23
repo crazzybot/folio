@@ -10,6 +10,7 @@
  *   agents:changed     the sessions in a review loop on it
  *   git:changed        its repositories' state
  *   settings:changed   the shared settings, as a page shows them
+ *   server:newer       a newer Folio is installed than the server: its version
  *
  * A stream open is a tab on the workspace: the server counts it as a client.
  */
