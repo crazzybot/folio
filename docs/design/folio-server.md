@@ -40,6 +40,22 @@ and data folder. It writes `~/.folio/server.json` once it listens:
 - **Versions.** A client never replaces a running server. Each call says
   the API version it needs (`x-folio-api`); a server older than that
   answers 426, and the client's error says to restart the Folio server.
+- **Restart Folio Server.** A local client names its version on the
+  socket (`x-folio-version`); a page's word isn't taken. When one is
+  newer than the server, the server keeps it (`newer` in `/health` and
+  `GET /api/w/<id>/server`) and tells the pages (`server:newer`), which
+  show a banner with **Restart Folio Server**. A tab restarts it with
+  `POST /api/w/<id>/server/restart`, and then expires, as its token does;
+  the desktop app asks it over the socket (`POST /shutdown`) and starts
+  its own copy at once (`restart` in `desktop/src/server.ts`), and its
+  window loads again. A desktop app refused by a server too old for it
+  shows the same button in place of **Try Again**. On the way out, the
+  server writes `server.restart`, naming the newest client it saw, for
+  20 seconds: an older client that would start a server waits for that
+  one instead (`packages/core/src/serverClient.ts`), so the restart
+  doesn't bring the old version back. The desktop app knows its copy's
+  version from `version.json`, which the package's build writes beside
+  the bundle.
 - `serve --sample` also opens a copy of the sample project (the live
   demo's, with the notes an agent left on it) and prints its link.
 

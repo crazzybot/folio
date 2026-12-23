@@ -97,6 +97,12 @@ differences:
 - Running `/folio:open` again brings back the tab already open rather
   than opening another.
 
+The app, your browser tabs and your agents all share one Folio server.
+When a newer Folio is installed than the server running, for example
+after an update, the app and the tabs show a bar saying so: click
+**Restart Folio Server** to switch to the newer one. A tab closes with
+the old server; run `/folio:open` again for a new one.
+
 To try Folio in a browser without an agent, run
 `npx @crazzybot/folio-mcp serve --sample`: it opens a copy of the sample
 project, with the notes an agent left on it, and prints its link.

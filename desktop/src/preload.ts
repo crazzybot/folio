@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld("folioShell", {
   platform: process.platform,
   /** The page's source of data: its workspace on the Folio server (origin, id, token), no folder, or why there's no server. */
   server: () => ipcRenderer.invoke("server:workspace"),
+  /** Restart Folio Server: the app starts its own, newer copy (desktop/src/server.ts). */
+  restartServer: (): Promise<void> => ipcRenderer.invoke("server:restart"),
   viewState: {
     get: (key: string): string | null => viewState.get(key) ?? null,
     set: (key: string, value: string): void => {

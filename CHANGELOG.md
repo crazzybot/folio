@@ -19,6 +19,9 @@ turns them into the next release's section.
 
 ### Changed
 
+- When a newer Folio is installed than the Folio server running, the app
+  and browser tabs say so, with **Restart Folio Server**. If the server
+  is too old for the app, the window offers the same button.
 - The settings Folio's app and its MCP server share (skipped folders,
   depth, frameworks, the review notes' instructions, the theme and the
   editor) are kept in `~/.folio/settings.json`, copied once from the

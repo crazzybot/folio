@@ -8,6 +8,10 @@
  * 2. Otherwise take `server.lock`, start `folio-mcp serve` detached, with
  *    its output in `logs/`, and wait for `server.json`.
  * 3. A client that finds the lock taken waits for `server.json` instead.
+ *
+ * Restart Folio Server leaves `server.restart`, naming the newest client the
+ * server had seen: for a few seconds, an older client waits for that one to
+ * start the server rather than start its own, older copy again.
  */
 
 import { spawn } from "node:child_process";
@@ -15,7 +19,7 @@ import { mkdirSync, openSync, closeSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { processAlive } from "./agents";
-import { readServerInfo, releaseLock, serverFiles, takeLock } from "./serverFiles";
+import { readRestart, readServerInfo, releaseLock, serverFiles, takeLock } from "./serverFiles";
 import type { ServerInfo } from "./serverFiles";
 
 /**
@@ -38,6 +42,9 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+/** The header a local client names its version in: the server learns a newer Folio is installed. */
+export const VERSION_HEADER = "x-folio-version";
+
 const START_TIMEOUT_MS = 5_000;
 const POLL_MS = 50;
 const HEALTH_TIMEOUT_MS = 2_000;
@@ -48,12 +55,14 @@ export interface Health {
   pid: number;
   serverVersion: string;
   apiVersion: number;
+  /** The newest client the server has seen, when newer than itself. */
+  newer?: string | null;
 }
 
 /** A server that runs but is too old for this client: the user restarts it (**Restart Folio Server**). */
 export class ServerTooOld extends Error {
   constructor(readonly serverVersion: string) {
-    super(`The Folio server running is version ${serverVersion}, older than this client needs. Restart Folio Server (in Folio's browser tab), or stop the process, and it starts again in the newer version.`);
+    super(`The Folio server running is version ${serverVersion}, older than this client needs. Restart Folio Server (in Folio's window or browser tab), or stop the process, and it starts again in the newer version.`);
   }
 }
 
@@ -69,6 +78,7 @@ export function callSocket<T>(
   body?: unknown,
   timeoutMs = HEALTH_TIMEOUT_MS,
   signal?: AbortSignal,
+  headers: Record<string, string> = {},
 ): Promise<{ status: number; body: T }> {
   return new Promise((resolve, reject) => {
     const payload = body === undefined ? undefined : JSON.stringify(body);
@@ -81,6 +91,7 @@ export function callSocket<T>(
         path: route,
         headers: {
           "x-folio-api": String(API_VERSION),
+          ...headers,
           ...(payload === undefined ? {} : { "content-type": "application/json", "content-length": Buffer.byteLength(payload) }),
         },
         timeout: timeoutMs,
@@ -123,7 +134,7 @@ export async function findServer(
   const info = await readServerInfo(serverFiles(dataDir).json);
   if (info === null || !alive(info.pid)) return null;
   try {
-    const { status, body } = await callSocket<Health>(info.socket, "GET", "/health");
+    const { status, body } = await callSocket<Health>(info.socket, "GET", "/health", undefined, undefined, undefined, { [VERSION_HEADER]: clientVersion });
     if (status !== 200 || body.pid !== info.pid) return null;
     return { ...info, apiVersion: body.apiVersion ?? 0, older: compareVersions(body.serverVersion, clientVersion) < 0 };
   } catch {
@@ -182,7 +193,7 @@ export async function ensureServer(dataDir: string, command: ServerCommand, time
 }
 
 async function startedServer(dataDir: string, command: ServerCommand, timeoutMs: number, clientVersion: string): Promise<FoundServer> {
-  const running = await findServer(dataDir, processAlive, clientVersion);
+  const running = (await findServer(dataDir, processAlive, clientVersion)) ?? (await newerStarting(dataDir, clientVersion));
   if (running !== null) return running;
   mkdirSync(dataDir, { recursive: true });
   const { lock } = serverFiles(dataDir);
@@ -199,4 +210,16 @@ async function startedServer(dataDir: string, command: ServerCommand, timeoutMs:
   }
   if (started === null) throw new Error(`The Folio server didn't start; its log is in ${serverFiles(dataDir).logs}`);
   return started;
+}
+
+/**
+ * After Restart Folio Server, while a newer client than this one is to
+ * start the server: wait for it, up to the time `server.restart` gives.
+ * Null when there's none to wait for, or it didn't start in time.
+ */
+async function newerStarting(dataDir: string, clientVersion: string): Promise<FoundServer | null> {
+  const wanted = await readRestart(serverFiles(dataDir).restart);
+  if (wanted === null || compareVersions(wanted.version, clientVersion) <= 0) return null;
+  const ms = wanted.until - Date.now();
+  return ms > 0 ? waitForServer(dataDir, ms, clientVersion) : null;
 }

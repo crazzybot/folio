@@ -40,6 +40,8 @@ const notices = [...packages].sort().map((name) => {
   if (file === undefined || !existsSync(path.join(folder, file))) throw new Error(`No license file in ${folder}`);
   return `${name} ${v} (${license})\n\n${readFileSync(path.join(folder, file), "utf8").trim()}\n`;
 });
+// The desktop app ships dist/ and reads its copy's version from here (desktop/src/server.ts)
+writeFileSync("dist/version.json", `${JSON.stringify({ version })}\n`);
 writeFileSync("dist/THIRD_PARTY_LICENSES.txt", notices.join(`\n${"-".repeat(72)}\n\n`));
 console.log(`  dist/THIRD_PARTY_LICENSES.txt  ${packages.size} packages: ${[...packages].sort().join(", ")}`);
 

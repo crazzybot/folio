@@ -7,7 +7,7 @@
  * (docs/design/folio-server.md, The browser UI).
  */
 
-import type { DesktopSettings } from "../desktop";
+import type { DesktopSettings, FolioServerApi } from "../desktop";
 import type {
   AgentSession,
   Bookmark,
@@ -83,6 +83,7 @@ function navigationState(): NavigationState {
 
 /** The API's calls for a workspace's data, over the server's API and events: a tab's, and the desktop app page's (shell.ts). */
 export type ServerData = Pick<DesktopApi, "listDocuments" | "getDocumentContent" | "searchDocuments" | "listAttachments" | "marks" | "reads" | "onWorkspaceChange"> & {
+  folioServer: Pick<FolioServerApi, "newer" | "onNewer">;
   git: Pick<DesktopApi["git"], "state" | "lastCommit" | "onChange" | "round">;
   agents: Pick<DesktopApi["agents"], "list" | "onChange">;
   requests: Pick<DesktopApi["requests"], "list" | "send" | "seen" | "onChange">;
@@ -97,6 +98,10 @@ export function serverData(client: ApiClient, events: EventStream): ServerData {
     searchDocuments: (query) => call<SearchResult[]>("GET", `search?q=${enc(query)}`),
     listAttachments: () => call<string[]>("GET", "attachments"),
     onWorkspaceChange: (callback) => events.on("workspace:changed", () => callback()),
+    folioServer: {
+      newer: async () => (await call<{ newer: string | null }>("GET", "server")).newer,
+      onNewer: (callback) => on<{ version: string }>("server:newer")((data) => callback(data.version)),
+    },
     marks: {
       list: () => call<MarksListing>("GET", "marks"),
       addHighlight: (docId, body) => call<Highlight>("POST", `marks/${enc(docId)}/highlights`, body),
@@ -184,6 +189,8 @@ export function createHttpApi(
     git: { ...data.git, showMenu: nothing, openInEditor: nothing, onShowRound: unsubscribed },
     agents: { ...data.agents, showMenu: nothing, onShowReplies: unsubscribed },
     browser: true,
+    // The tab ends with the server: its tokens are new after (refused.ts)
+    folioServer: { ...data.folioServer, restart: () => call<void>("POST", "server/restart") },
     // The server's, for the folder's paths; the browser's without one
     platform: workspace?.platform ?? platform(),
     viewState: views,

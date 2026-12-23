@@ -61,7 +61,17 @@ export interface ServerWorkspace {
 }
 
 /** What the desktop app tells its page about the server (desktop/src/main.ts, server:workspace). */
-export type PageServer = ({ kind: "server" } & ServerWorkspace) | { kind: "none" } | { kind: "unavailable"; message: string };
+export type PageServer = ({ kind: "server" } & ServerWorkspace) | { kind: "none" } | { kind: "unavailable"; message: string; tooOld: boolean };
+
+/** The Folio server serving the page's data (docs/design/folio-server.md, Versions). */
+export interface FolioServerApi {
+  /** The newest Folio installed, when newer than the server running; null otherwise. */
+  newer(): Promise<string | null>;
+  /** A newer Folio has been seen since: its version. Returns an unsubscribe function. */
+  onNewer(callback: (version: string) => void): () => void;
+  /** Restart Folio Server: it exits, and the newest Folio starts it again. */
+  restart(): Promise<void>;
+}
 
 interface MarkdownDesktopApi {
   /**
@@ -70,6 +80,8 @@ interface MarkdownDesktopApi {
    * native menus and dialogs, the editor, Stored data) do nothing.
    */
   browser?: true;
+  /** The Folio server, with a folder open on it; absent in the live demo. */
+  folioServer?: FolioServerApi;
   /** Node's process.platform of the host, e.g. "darwin". */
   platform: string;
   /** View preferences, kept in view-state.json by the main process (see storage.ts). */
@@ -293,6 +305,8 @@ export type ShellApi = Omit<
   requests: Omit<MarkdownDesktopApi["requests"], "list" | "send" | "seen" | "onChange">;
   /** The page's source of data: its workspace on the Folio server, no folder open, or why there's no server. */
   server(): Promise<PageServer>;
+  /** Restart Folio Server: the app starts its own copy, and its window loads again. */
+  restartServer(): Promise<void>;
 };
 
 declare global {

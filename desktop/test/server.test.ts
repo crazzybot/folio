@@ -1,10 +1,10 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FoundServer } from "../../packages/core/src/serverClient";
-import { ServerClient, serverCommand, serverEvent, serverScript, trashable } from "../src/server";
+import { bundledVersion, ServerClient, serverCommand, serverEvent, serverScript, trashable } from "../src/server";
 import type { ServerEvent } from "../src/server";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -13,7 +13,18 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function fakeServer(dir: string, name = "server.sock") {
   const socket = process.platform === "win32" ? `\\\\.\\pipe\\folio-test-${process.pid}-${name}` : path.join(dir, name);
   const held: http.ServerResponse[] = [];
+  /** The version header of each `POST /shutdown`; the server goes after answering. */
+  const shutdowns: (string | undefined)[] = [];
   const server = http.createServer((req, res) => {
+    if (req.method === "POST" && req.url === "/shutdown") {
+      shutdowns.push(req.headers["x-folio-version"] as string | undefined);
+      res.writeHead(200, { "content-type": "application/json" }).end("{}");
+      setImmediate(() => {
+        server.closeAllConnections();
+        server.close();
+      });
+      return;
+    }
     if (req.url !== "/hold") {
       res.writeHead(404).end();
       return;
@@ -27,6 +38,7 @@ async function fakeServer(dir: string, name = "server.sock") {
   return {
     found,
     held,
+    shutdowns,
     /** The connections open now. */
     connections: () => new Promise<number>((resolve) => server.getConnections((_err, n) => resolve(n))),
     /** The server goes, as on a restart: its connections close. */
@@ -149,5 +161,40 @@ describe("the server's trash events", () => {
     expect(trashable(data, path.join(data, "marks"))).toBe(false);
     expect(trashable(data, path.join(data, "removing-12-ab", "..", "..", "Documents"))).toBe(false);
     expect(trashable(data, path.join(os.homedir(), "Documents"))).toBe(false);
+  });
+
+  it("reads its copy's version from beside the script", () => {
+    dir = mkdtempSync(path.join(os.tmpdir(), "folio-desk-server-"));
+    const script = path.join(dir, "folio-mcp.mjs");
+    expect(bundledVersion(script)).toBe("0.0.0");
+    writeFileSync(path.join(dir, "version.json"), `{"version":"0.13.0"}\n`);
+    expect(bundledVersion(script)).toBe("0.13.0");
+  });
+
+  it("restarts the server: asks it to exit, naming its version, and connects to the new one at once", async () => {
+    dir = mkdtempSync(path.join(os.tmpdir(), "folio-desk-server-"));
+    const first = await fakeServer(dir, "one.sock");
+    const second = await fakeServer(dir, "two.sock");
+    let current = first;
+    const connected: string[] = [];
+    const client = new ServerClient({
+      dataDir: dir,
+      command: serverCommand("node", "x"),
+      clientVersion: "0.13.0",
+      ensure: () => Promise.resolve(current.found),
+      onConnected: (s) => connected.push(s.socket),
+      // Longer than the test: the restart doesn't wait for a retry
+      retryMs: 60_000,
+    });
+    clients.push(client);
+    await client.connect();
+    current = second;
+    expect(await client.restart()).toBe(second.found);
+    expect(first.shutdowns).toEqual(["0.13.0"]);
+    expect(connected).toEqual([first.found.socket, second.found.socket]);
+    await sleep(50);
+    expect(await second.connections()).toBe(1);
+    client.close();
+    await second.stop();
   });
 });

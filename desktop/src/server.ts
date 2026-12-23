@@ -10,15 +10,23 @@
  * open a folder (docs/design/folio-server.md, `/folio:open`). When the
  * connection drops (the server was restarted, or crashed), the app
  * connects again, which starts the newest server.
+ *
+ * Restart Folio Server, when a newer Folio is installed than the server
+ * running: the app asks it to exit and starts its own copy at once
+ * (`restart`).
  */
 
+import { readFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { ensureServer } from "../../packages/core/src/serverClient";
+import { processAlive } from "../../packages/core/src/agents";
+import { callSocket, ensureServer, findServer, VERSION_HEADER } from "../../packages/core/src/serverClient";
 import type { FoundServer, ServerCommand } from "../../packages/core/src/serverClient";
 
 // Not again sooner than this after a connection that dropped: a server that keeps failing
 const RETRY_MS = 5_000;
+// How long a server asked to exit takes, at most
+const GONE_MS = 5_000;
 
 /** Where the app's copy of the MCP package's bundle is: its resources, or the repository's build. */
 export function serverScript(packaged: boolean, resourcesPath: string, appPath: string): string {
@@ -26,6 +34,16 @@ export function serverScript(packaged: boolean, resourcesPath: string, appPath: 
     ? path.join(resourcesPath, "server", "folio-mcp.mjs")
     : // `npm run build` in packages/mcp
       path.join(appPath, "..", "packages", "mcp", "dist", "folio-mcp.mjs");
+}
+
+/** The version of the app's copy, which its build writes beside it (packages/mcp/build.mjs); "0.0.0" when it can't be read. */
+export function bundledVersion(script: string): string {
+  try {
+    const { version } = JSON.parse(readFileSync(path.join(path.dirname(script), "version.json"), "utf8")) as { version?: unknown };
+    return typeof version === "string" ? version : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
 }
 
 /** How to start the server: this executable, as Node, running the bundle's `serve`. */
@@ -61,6 +79,8 @@ export function serverEvent(line: string): ServerEvent | null {
 export interface ServerClientOptions {
   dataDir: string;
   command: ServerCommand;
+  /** The version of the app's copy (bundledVersion): the server tells its pages when it's newer than itself. */
+  clientVersion?: string;
   /** Told each time the app is connected to a server, a new one after a restart. */
   onConnected?: (server: FoundServer) => void;
   /** An event the server sends the app: `{ event: "open", root }` from `/folio:open`. */
@@ -104,8 +124,10 @@ export class ServerClient {
 
   private async attempt(): Promise<FoundServer | null> {
     if (this.closed) return null;
+    // Held already: a retry after a restart that connected sooner
+    if (this.held !== null && this.server !== null) return this.server;
     try {
-      const server = await (this.options.ensure ?? ensureServer)(this.options.dataDir, this.options.command);
+      const server = await (this.options.ensure ?? ensureServer)(this.options.dataDir, this.options.command, undefined, this.options.clientVersion);
       await this.hold(server);
       this.server = server;
       this.options.onConnected?.(server);
@@ -159,6 +181,39 @@ export class ServerClient {
     if (this.closed) return;
     clearTimeout(this.retry);
     this.retry = setTimeout(() => void this.connect(), this.options.retryMs ?? RETRY_MS);
+  }
+
+  /**
+   * Restart Folio Server: the server running exits, connected or too old
+   * to connect to, and the app connects again at once, starting its own
+   * copy; older clients leave the start to it (packages/core/src/serverClient.ts).
+   * Resolves to the new server, or null when it didn't start (onError says why).
+   */
+  async restart(): Promise<FoundServer | null> {
+    const version = this.options.clientVersion ?? "0.0.0";
+    const running = this.server ?? (await findServer(this.options.dataDir, processAlive, version));
+    if (running !== null) {
+      const { status } = await callSocket(running.socket, "POST", "/shutdown", undefined, undefined, undefined, { [VERSION_HEADER]: version });
+      if (status !== 200) throw new Error(`The Folio server answered ${status}`);
+      // Let go now, so the connect below doesn't find the old one still held
+      const held = this.held;
+      this.held = null;
+      this.server = null;
+      held?.destroy();
+      await this.gone(running.pid);
+    }
+    clearTimeout(this.retry);
+    return this.connect();
+  }
+
+  /** Wait until server.json no longer names process `pid`, a few seconds at most. */
+  private async gone(pid: number): Promise<void> {
+    const deadline = Date.now() + GONE_MS;
+    while (Date.now() < deadline) {
+      const found = await findServer(this.options.dataDir, processAlive);
+      if (found === null || found.pid !== pid) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
   }
 
   /** The app is quitting: let go of the server, which stays up for its other clients. */

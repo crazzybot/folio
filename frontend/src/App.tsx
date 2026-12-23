@@ -60,6 +60,7 @@ import { unreadCount } from "./reads";
 import { useMarkReadWhenShown, useReads, useWhenShown } from "./useReads";
 import { IS_DEMO, openReviewLoopDocs } from "./demo/links";
 import DemoBanner from "./components/DemoBanner";
+import ServerBanner from "./components/ServerBanner";
 import DisplayMenu from "./components/DisplayMenu";
 import MoreMenu from "./components/MoreMenu";
 import { BookmarkIcon, EditorIcon, MarksIcon, OutlineIcon, PrintIcon } from "./components/HeaderIcons";
@@ -1868,6 +1869,9 @@ function AppInner(): React.ReactElement {
       style={{ "--reading-width": readingWidth.value, "--reading-font-size": fontSize.value } as React.CSSProperties}
     >
       {IS_DEMO && <DemoBanner />}
+      {window.markdownApi?.folioServer !== undefined && (
+        <ServerBanner server={window.markdownApi.folioServer} browser={!DESKTOP} inset={IS_MAC_DESKTOP} />
+      )}
       <div className={styles.workbench}>
         {/* ── Left panel (document list) ── */}
         <aside

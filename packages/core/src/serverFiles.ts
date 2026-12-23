@@ -6,11 +6,13 @@
  *   server.lock   taken by a client while it starts a server, so only one does
  *   server.pid    held by the server for its life: a second one exits
  *   server.sock   the socket local clients call (a named pipe on Windows)
+ *   server.restart  left by Restart Folio Server for a few seconds: the newest
+ *                 client the server had seen, which starts the next one
  *   logs/         the server's output, as a detached process has no terminal
  */
 
 import { createHash } from "node:crypto";
-import { promises as fs, readFileSync, rmSync } from "node:fs";
+import { promises as fs, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const VERSION = 1;
@@ -21,6 +23,7 @@ export interface ServerFiles {
   pid: string;
   socket: string;
   logs: string;
+  restart: string;
 }
 
 export function serverFiles(dataDir: string, platform: NodeJS.Platform = process.platform): ServerFiles {
@@ -34,6 +37,7 @@ export function serverFiles(dataDir: string, platform: NodeJS.Platform = process
         ? `\\\\.\\pipe\\folio-${createHash("sha1").update(path.resolve(dataDir)).digest("hex").slice(0, 16)}`
         : path.join(dataDir, "server.sock"),
     logs: path.join(dataDir, "logs"),
+    restart: path.join(dataDir, "server.restart"),
   };
 }
 
@@ -110,4 +114,30 @@ export function releaseLock(file: string): void {
   } catch {
     // Gone already
   }
+}
+
+/** What `server.restart` says: the version that should start the next server, until when. */
+export interface RestartWanted {
+  version: string;
+  /** Milliseconds since the epoch; past it, any client starts one. */
+  until: number;
+}
+
+export async function readRestart(file: string): Promise<RestartWanted | null> {
+  try {
+    const value = JSON.parse(await fs.readFile(file, "utf8")) as Record<string, unknown>;
+    const { version, until } = value;
+    return typeof version === "string" && typeof until === "number" ? { version, until } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Synchronous, as the server writes it on its way out. */
+export function writeRestart(file: string, wanted: RestartWanted): void {
+  writeFileSync(file, `${JSON.stringify(wanted)}\n`);
+}
+
+export function removeRestart(file: string): void {
+  rmSync(file, { force: true });
 }

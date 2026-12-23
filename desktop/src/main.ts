@@ -90,10 +90,10 @@ import { newsText } from "../../packages/core/src/requests";
 import type { RequestNews } from "../../packages/core/src/requests";
 import type { MessageRequest } from "../../packages/core/src/requests";
 import { contentSecurityPolicy, MIME_TYPES } from "../../packages/core/src/csp";
-import { callSocket } from "../../packages/core/src/serverClient";
+import { callSocket, ServerTooOld } from "../../packages/core/src/serverClient";
 import type { FoundServer } from "../../packages/core/src/serverClient";
 import { writeDesktopApp } from "../../packages/core/src/desktopApp";
-import { ServerClient, serverCommand, serverScript, trashable } from "./server";
+import { bundledVersion, ServerClient, serverCommand, serverScript, trashable } from "./server";
 import { AppWorkspace } from "./appWorkspace";
 import { DEFAULT_SIZE, loadWindowState, trackWindowState } from "./windowState";
 
@@ -461,17 +461,31 @@ function registerIpcHandlers(): void {
   ipcMain.handle("server:workspace", async (event): Promise<PageServer> => {
     assertTrustedSender(event);
     const server = DEV_SERVER_URL === undefined ? (serverClient?.server ?? null) : await serverForPage();
-    if (server === null || server.pid !== pageServer?.pid) return { kind: "unavailable", message: lastServerError ?? "The Folio server didn't start." };
+    if (server === null || server.pid !== pageServer?.pid) {
+      return { kind: "unavailable", message: lastServerError ?? "The Folio server didn't start.", tooOld: lastServerTooOld };
+    }
     if (settings.workspace === null) return { kind: "none" };
     try {
       const opened = await callSocket<{ id: string; error?: string }>(server.socket, "POST", "/w", { root: settings.workspace });
-      if (opened.status !== 200) return { kind: "unavailable", message: opened.body.error ?? `The Folio server answered ${opened.status}.` };
+      if (opened.status !== 200) return { kind: "unavailable", message: opened.body.error ?? `The Folio server answered ${opened.status}.`, tooOld: false };
       const token = await callSocket<{ token: string }>(server.socket, "GET", `/w/${opened.body.id}/token`);
-      if (token.status !== 200) return { kind: "unavailable", message: `The Folio server answered ${token.status}.` };
+      if (token.status !== 200) return { kind: "unavailable", message: `The Folio server answered ${token.status}.`, tooOld: false };
       return { kind: "server", origin: DEV_SERVER_URL === undefined ? serverOrigin(server) : "", id: opened.body.id, token: token.body.token };
     } catch (err) {
-      return { kind: "unavailable", message: (err as Error).message };
+      return { kind: "unavailable", message: (err as Error).message, tooOld: false };
     }
+  });
+
+  // Restart Folio Server (docs/design/folio-server.md, Versions): from the
+  // banner saying a newer Folio is installed, or the window refused by a
+  // server too old for the app. A new server reloads the window (onConnected)
+  ipcMain.handle("server:restart", async (event): Promise<void> => {
+    assertTrustedSender(event);
+    const refused = pageServer === null;
+    const server = (await serverClient?.restart()) ?? null;
+    if (server === null) throw new Error(lastServerError ?? "The Folio server didn't start.");
+    // Refused at start, the app never opened its folder: the page loads again for it
+    if (refused && settings.workspace !== null && workspace === null) void openOnServer(settings.workspace);
   });
 
   // The workspace folder, read once by the preload script (a new one reloads the page)
@@ -2081,9 +2095,11 @@ function recordDesktopApp(): void {
 let serverClient: ServerClient | null = null;
 /** Why the app last couldn't reach the server, for the window to say; null once it did. */
 let lastServerError: string | null = null;
+/** That reason was a server too old for the app: the window offers Restart Folio Server. */
+let lastServerTooOld = false;
 
 /** The page's source of data (frontend/src/main.tsx): its workspace on the server, no folder, or why there's no server. */
-type PageServer = { kind: "server"; origin: string; id: string; token: string } | { kind: "none" } | { kind: "unavailable"; message: string };
+type PageServer = { kind: "server"; origin: string; id: string; token: string } | { kind: "none" } | { kind: "unavailable"; message: string; tooOld: boolean };
 /** The server the window's page was served for (its CSP names its port), or null. */
 let pageServer: FoundServer | null = null;
 
@@ -2125,8 +2141,10 @@ function connectServer(): void {
   serverClient = new ServerClient({
     dataDir: defaultDataDir(),
     command: serverCommand(process.execPath, script),
+    clientVersion: bundledVersion(script),
     onError: (error) => {
       lastServerError = error.message;
+      lastServerTooOld = error instanceof ServerTooOld;
       console.error(`Folio server: ${error.message}`);
     },
     // `/folio:open` in an agent, with the app running: as Open With does
@@ -2138,6 +2156,7 @@ function connectServer(): void {
     // A new server (restarted): its port and tokens are new, so the page loads again
     onConnected: (server) => {
       lastServerError = null;
+      lastServerTooOld = false;
       void handOverGitBases().catch((err: unknown) => console.error(`Folio server: ${(err as Error).message}`));
       if (pageServer === null || server.pid === pageServer.pid) return;
       // The open folder, on the new server

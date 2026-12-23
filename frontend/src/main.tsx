@@ -15,9 +15,11 @@ async function start(): Promise<void> {
   const shell = window.folioShell;
   if (shell !== undefined) {
     const { NO_FOLDER, shellOverServer, showServerUnavailable, withServerData } = await import("./http/shell");
-    const server = await shell.server().catch((err: unknown) => ({ kind: "unavailable" as const, message: err instanceof Error ? err.message : String(err) }));
+    const server = await shell
+      .server()
+      .catch((err: unknown) => ({ kind: "unavailable" as const, message: err instanceof Error ? err.message : String(err), tooOld: false }));
     if (server.kind === "unavailable") {
-      showServerUnavailable(server.message);
+      showServerUnavailable(server.message, server.tooOld, () => shell.restartServer());
       return;
     }
     if (server.kind === "none") window.markdownApi = withServerData(shell, NO_FOLDER);
