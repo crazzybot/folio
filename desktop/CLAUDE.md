@@ -33,8 +33,8 @@ the `verify-desktop` skill.
   panel, the editor.
 - **The app ships the Folio server.** `npm run build` also builds
   `packages/mcp` (run `npm install` there once), and packaging copies its
-  `dist/` into the app's resources; `src/server.ts` starts it with the
-  app's own executable as Node (docs/design/folio-server.md).
+  `dist/` into the app's resources; main starts it in a utility process
+  (`forkServer`), which ends with the app (docs/design/folio-server.md).
 - **The CSP and sandboxing** (`CONTENT_SECURITY_POLICY`, `sandbox: true`)
   don't loosen without a reason stated in the PR.
 
@@ -42,6 +42,12 @@ the `verify-desktop` skill.
 
 - **`ELECTRON_RUN_AS_NODE=1`** set by a tool makes Electron start as
   Node: unset it before `npm start` or `npm run dev`.
+- **Fuses exist only in a packaged app.** `electronFuses` in
+  `package.json` (`runAsNode` off among them) don't apply to `npm start`,
+  so the dev app can't show what they break: the packaged executable
+  can't run as Node. `node scripts/smoke-server.mjs`, after
+  `electron-builder --dir`, checks a packaged app starts its server; CI's
+  package job runs it.
 - **`main.ts` is long** (2,000 lines). Find a handler by its channel name
   (`"stored:remove"`), and put new logic in a module of its own.
 - **No server, no window.** Without one the page shows why and

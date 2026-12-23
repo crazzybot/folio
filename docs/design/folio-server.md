@@ -204,11 +204,23 @@ keeps them in `~/.folio/browser-view-state.json`
 The desktop app is one more client (`desktop/src/server.ts`). At start it
 finds the server, or starts it from its own copy of the MCP package's
 bundle (`resources/server/`, built by `npm run build:server` in
-`desktop/`), run by its own executable as Node (`ELECTRON_RUN_AS_NODE`),
-so it never depends on the plugin or npm. It holds `GET /hold` on the
-socket while it runs, so the server counts it as a client, and the
-server sends it events there (`/folio:open`, below); when that drops, it
-connects again, which starts the newest server.
+`desktop/`), so it never depends on the plugin or npm. It holds `GET
+/hold` on the socket while it runs, so the server counts it as a client,
+and the server sends it events there (`/folio:open`, below); when that
+drops, it connects again, which starts the newest server.
+
+The app runs its copy in an Electron utility process
+(`utilityProcess.fork`, `forkServer` in `desktop/src/main.ts`), its
+output in `~/.folio/logs/server.log` as a detached server's. It can't
+run its own executable as Node: the packaged app's `runAsNode` fuse is
+off, so that no other program can run code as the signed app, and a
+packaged executable ignores `ELECTRON_RUN_AS_NODE`. A utility process
+is the app's child, so a server the app started stops when the app
+quits (it's sent SIGTERM and removes its files), rather than after its
+idle time; agents attached to it start their own server from their npm
+copy, as after a restart. A server an agent started runs detached as
+before, and the app connects to it. The core's `ensureServer` takes
+this way of starting from its caller (`ServerCommand.start`).
 
 The window's page stays the app's own files (`app://bundle`), and its
 data comes from the server's API with its workspace's token, as a tab's

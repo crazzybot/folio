@@ -58,20 +58,24 @@ afterEach(() => {
 });
 
 describe("the app's server client", () => {
-  it("runs the app's own copy of the server, with Electron as Node", () => {
+  it("runs the app's own copy of the server, in a process of its own", () => {
     expect(serverScript(true, "/Applications/Folio.app/Contents/Resources", "/x/app.asar")).toBe(
       path.join("/Applications/Folio.app/Contents/Resources", "server", "folio-mcp.mjs"),
     );
     expect(serverScript(false, "/unused", "/repo/desktop")).toBe(path.join("/repo", "packages", "mcp", "dist", "folio-mcp.mjs"));
-    const command = serverCommand("/Applications/Folio.app/Contents/MacOS/Folio", "/s/folio-mcp.mjs", { PATH: "/bin" });
-    expect(command).toEqual({ node: "/Applications/Folio.app/Contents/MacOS/Folio", script: "/s/folio-mcp.mjs", env: { PATH: "/bin", ELECTRON_RUN_AS_NODE: "1" } });
+    // Forked by the app, not run detached as Node: its executable can't be
+    const forked: [string, string[], string][] = [];
+    const command = serverCommand("/s/folio-mcp.mjs", (script, args, log) => forked.push([script, args, log]));
+    expect(command.script).toBe("/s/folio-mcp.mjs");
+    command.start?.(["serve", "--data-dir", "/d"], "/d/logs/server.log");
+    expect(forked).toEqual([["/s/folio-mcp.mjs", ["serve", "--data-dir", "/d"], "/d/logs/server.log"]]);
   });
 
   it("holds a connection to the server while the app runs, and lets go at quit", async () => {
     dir = mkdtempSync(path.join(os.tmpdir(), "folio-desk-server-"));
     const server = await fakeServer(dir);
     const connected: FoundServer[] = [];
-    const client = new ServerClient({ dataDir: dir, command: serverCommand("node", "x"), ensure: () => Promise.resolve(server.found), onConnected: (s) => connected.push(s) });
+    const client = new ServerClient({ dataDir: dir, command: serverCommand("x", () => {}), ensure: () => Promise.resolve(server.found), onConnected: (s) => connected.push(s) });
     clients.push(client);
     expect(await client.connect()).toBe(server.found);
     expect(connected).toEqual([server.found]);
@@ -90,7 +94,7 @@ describe("the app's server client", () => {
     const connected: string[] = [];
     const client = new ServerClient({
       dataDir: dir,
-      command: serverCommand("node", "x"),
+      command: serverCommand("x", () => {}),
       ensure: () => Promise.resolve(current.found),
       onConnected: (s) => connected.push(s.socket),
       retryMs: 50,
@@ -110,7 +114,7 @@ describe("the app's server client", () => {
     dir = mkdtempSync(path.join(os.tmpdir(), "folio-desk-server-"));
     const server = await fakeServer(dir);
     const events: ServerEvent[] = [];
-    const client = new ServerClient({ dataDir: dir, command: serverCommand("node", "x"), ensure: () => Promise.resolve(server.found), onEvent: (e) => events.push(e) });
+    const client = new ServerClient({ dataDir: dir, command: serverCommand("x", () => {}), ensure: () => Promise.resolve(server.found), onEvent: (e) => events.push(e) });
     clients.push(client);
     await client.connect();
     const root = path.join(dir, "project");
@@ -134,7 +138,7 @@ describe("the app's server client", () => {
     const errors: string[] = [];
     const client = new ServerClient({
       dataDir: dir,
-      command: serverCommand("node", "x"),
+      command: serverCommand("x", () => {}),
       ensure: () => Promise.reject(new Error("The Folio server didn't start")),
       onError: (e) => errors.push(e.message),
     });
@@ -179,7 +183,7 @@ describe("the server's trash events", () => {
     const connected: string[] = [];
     const client = new ServerClient({
       dataDir: dir,
-      command: serverCommand("node", "x"),
+      command: serverCommand("x", () => {}),
       clientVersion: "0.13.0",
       ensure: () => Promise.resolve(current.found),
       onConnected: (s) => connected.push(s.socket),

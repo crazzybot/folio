@@ -149,19 +149,30 @@ export interface ServerCommand {
   /** Flags after `serve`. */
   args?: readonly string[];
   env?: NodeJS.ProcessEnv;
+  /**
+   * Start it another way than a detached `node`: the desktop app runs it
+   * in a utility process of its own, since its packaged executable can't
+   * run as Node (desktop/src/server.ts). Given the script's arguments and
+   * the log file its output goes to.
+   */
+  start?: (args: string[], log: string) => void;
 }
 
 /** Start `serve` detached from this process, its output appended to `logs/server.log`. */
 function launch(dataDir: string, command: ServerCommand): void {
   const { logs } = serverFiles(dataDir);
   mkdirSync(logs, { recursive: true });
+  const args = ["serve", "--data-dir", dataDir, ...(command.args ?? [])];
+  if (command.start !== undefined) {
+    command.start(args, path.join(logs, "server.log"));
+    return;
+  }
   const log = openSync(path.join(logs, "server.log"), "a");
   try {
-    const child = spawn(command.node, [command.script, "serve", "--data-dir", dataDir, ...(command.args ?? [])], {
+    const child = spawn(command.node, [command.script, ...args], {
       detached: true,
       stdio: ["ignore", log, log],
       windowsHide: true,
-      // The desktop shell passes ELECTRON_RUN_AS_NODE, to run its Electron as node
       env: command.env ?? process.env,
     });
     child.unref();
