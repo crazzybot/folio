@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -153,6 +153,17 @@ describe("finding or starting the server", () => {
     expect(readFileSync(path.join(serverFiles(dataDir).logs, "server.log"), "utf8")).toContain(`(pid ${info.pid})`);
     // A second client uses it
     expect((await ensureServer(dataDir, command())).pid).toBe(info.pid);
+  });
+
+  it("starts it the caller's way when it gives one: the desktop app's utility process", async () => {
+    const calls: [string[], string][] = [];
+    const start = (args: string[], log: string) => {
+      calls.push([args, log]);
+      spawn(process.execPath, [script, ...args], { detached: true, stdio: "ignore" }).unref();
+    };
+    const info = await ensureServer(dataDir, { node: "", script, args: ["--idle-seconds", "30"], start });
+    started.push(info.pid);
+    expect(calls).toEqual([[["serve", "--data-dir", dataDir, "--idle-seconds", "30"], path.join(serverFiles(dataDir).logs, "server.log")]]);
   });
 
   it("ends with one server when clients start at once", async () => {

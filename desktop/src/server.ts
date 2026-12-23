@@ -1,10 +1,15 @@
 /**
  * server.ts — The desktop app as a client of the Folio server
- * (docs/design/folio-server.md, The desktop shell): it finds the server, or
- * starts it from its own copy of the MCP package, run by this very
- * executable as Node (`ELECTRON_RUN_AS_NODE`), so the app never depends on
- * the plugin or npm. Then it holds a connection to the socket for as long
- * as it runs, so the server counts it as a client and stays up.
+ * (docs/design/folio-server.md, The desktop app): it finds the server, or
+ * starts it from its own copy of the MCP package, so the app never depends
+ * on the plugin or npm. Then it holds a connection to the socket for as
+ * long as it runs, so the server counts it as a client and stays up.
+ *
+ * The app's copy runs in a utility process of the app (main.ts), not as a
+ * detached Node: the packaged app's `runAsNode` fuse is off, so its
+ * executable can't run as Node, and a utility process doesn't need it. So
+ * a server the app started ends when the app quits; one an agent started
+ * runs on, detached.
  *
  * The server sends events on that connection: `/folio:open` asks the app to
  * open a folder (docs/design/folio-server.md, `/folio:open`). When the
@@ -28,9 +33,13 @@ export function serverScript(packaged: boolean, resourcesPath: string, appPath: 
       path.join(appPath, "..", "packages", "mcp", "dist", "folio-mcp.mjs");
 }
 
-/** How to start the server: this executable, as Node, running the bundle's `serve`. */
-export function serverCommand(execPath: string, script: string, env: NodeJS.ProcessEnv = process.env): ServerCommand {
-  return { node: execPath, script, env: { ...env, ELECTRON_RUN_AS_NODE: "1" } };
+/** Runs `script` with `args` as a child of the app, its output appended to file `log`: Electron's utilityProcess, in main.ts. */
+export type ForkServer = (script: string, args: string[], log: string) => void;
+
+/** How to start the server: the bundle's `serve`, forked by the app. */
+export function serverCommand(script: string, fork: ForkServer): ServerCommand {
+  // `node` is for a detached start, which `start` replaces
+  return { node: "", script, start: (args, log) => fork(script, args, log) };
 }
 
 /** What the server tells the app on its held request. */

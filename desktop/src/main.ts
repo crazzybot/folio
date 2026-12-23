@@ -41,9 +41,10 @@ import {
   session,
   shell,
   systemPreferences,
+  utilityProcess,
 } from "electron";
-import type { IpcMainInvokeEvent, MenuItemConstructorOptions, WebContents } from "electron";
-import { existsSync, promises as fs, statSync } from "node:fs";
+import type { IpcMainInvokeEvent, MenuItemConstructorOptions, UtilityProcess, WebContents } from "electron";
+import { createWriteStream, existsSync, promises as fs, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -2119,12 +2120,32 @@ async function serverForPage(): Promise<FoundServer | null> {
 /** How long a page waits for the server to start before loading without it. */
 const SERVER_WAIT_MS = 8_000;
 
+/** The Folio server when the app started it: its child, stopped when the app quits. */
+let hostedServer: UtilityProcess | null = null;
+
+/**
+ * Start the app's copy of the server in a utility process (server.ts): the
+ * packaged executable can't run as Node, its `runAsNode` fuse being off.
+ */
+function forkServer(script: string, args: string[], log: string): void {
+  const out = createWriteStream(log, { flags: "a" });
+  out.on("error", () => {});
+  const child = utilityProcess.fork(script, args, { stdio: "pipe", serviceName: "Folio Server" });
+  child.stdout?.pipe(out, { end: false });
+  child.stderr?.pipe(out, { end: false });
+  child.once("exit", () => {
+    out.end();
+    if (hostedServer === child) hostedServer = null;
+  });
+  hostedServer = child;
+}
+
 /** Find or start the Folio server, and hold it while the app runs. Best effort: the app works without it for now. */
 function connectServer(): void {
   const script = serverScript(app.isPackaged, process.resourcesPath, app.getAppPath());
   serverClient = new ServerClient({
     dataDir: defaultDataDir(),
-    command: serverCommand(process.execPath, script),
+    command: serverCommand(script, forkServer),
     onError: (error) => {
       lastServerError = error.message;
       console.error(`Folio server: ${error.message}`);
@@ -2219,6 +2240,9 @@ app.on("before-quit", (event) => {
   if (hasPendingViewState()) saveViewState();
   workspace?.close();
   serverClient?.close();
+  // A server the app started goes with it, removing its files (SIGTERM);
+  // agents on it start their own
+  hostedServer?.kill();
   agentPanel?.dispose();
 });
 
