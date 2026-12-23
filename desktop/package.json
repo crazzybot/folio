@@ -39,6 +39,11 @@
       "renderer/**",
       "package.json"
     ],
+    "dmg": {
+      "format": "UDRO",
+      "writeUpdateInfo": false
+    },
+    "artifactBuildCompleted": "./scripts/compress-dmg.mjs",
     "extraResources": [
       {
         "from": "../packages/mcp/dist",

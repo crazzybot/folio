@@ -19,6 +19,8 @@ turns them into the next release's section.
 
 ### Changed
 
+- The macOS download is about a fifth smaller (121 → 95 MB): the DMG is
+  compressed with LZMA.
 - The settings Folio's app and its MCP server share (skipped folders,
   depth, frameworks, the review notes' instructions, the theme and the
   editor) are kept in `~/.folio/settings.json`, copied once from the
