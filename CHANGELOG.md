@@ -30,7 +30,8 @@ turns them into the next release's section.
   stays connected to it while it runs: `/folio:open` in an agent opens
   the project in the running app through it. The app's documents, notes
   and Messages come from the server, so the app and a browser tab on the
-  same folder show the same things at once. If the server can't start,
+  same folder show the same things at once. A server the app started
+  stops when the app quits. If the server can't start,
   the window says why, with **Try Again**.
 - **Compare With** in the branch menu is kept by the Folio server, so a
   browser tab compares with the same branch; the choices you made before

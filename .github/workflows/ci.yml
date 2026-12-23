@@ -78,6 +78,10 @@ jobs:
               # The app ships the Folio server's bundle
               - packages/mcp/package*.json
               - packages/mcp/build.mjs
+              # How the app starts the server it ships
+              - desktop/src/server.ts
+              - desktop/src/main.ts
+              - packages/core/src/serverClient.ts
 
   # The desktop app and frontend share one version number
   # (scripts/release.mjs sets it); a hand edit that misses a file fails here.
@@ -330,3 +334,7 @@ jobs:
         working-directory: desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      # Only a packaged app has Electron's fuses: it starts its Folio server
+      # and stops it when it quits (scripts/smoke-server.mjs)
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node scripts/smoke-server.mjs
+        working-directory: desktop
