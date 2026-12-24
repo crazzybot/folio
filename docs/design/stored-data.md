@@ -38,10 +38,11 @@ records are small, and disk space is rarely the reason.
 | `reads/` | Which versions of each document were read | A document, by its full path | Never |
 | `reads/workspaces.json` | The folders opened, and when first | A folder | Never |
 | `snapshots/` | The text of the versions read or sent | Every record that points at it | When Folio starts, once nothing points at it |
+| `images/` | The screenshots on notes, replies and messages ([note-screenshots.md](note-screenshots.md)) | Every record that points at it | When Folio starts, once nothing points at it and it's a day old |
 | `requests/` | Messages to agents and their answers | The folder they were sent from | One conversation at a time, in the open folder |
 | `agents/`, `bin/` | Files of running review loops, and the script they wait with | Folio itself | By Folio |
 
-The page covers the first five. `agents/` and `bin/` are working files, not
+The page covers the first six. `agents/` and `bin/` are working files, not
 the user's data: they count in the total and can't be removed here.
 
 Settings, the window's state and **Open Recent** aren't in `~/.folio`, and
@@ -96,7 +97,7 @@ opened. Nothing new is stored for it.
   agent left on a file in a folder never opened in Folio.
 - **Notes** are highlights with a note and notes on documents. Highlights
   without one and bookmarks are counted apart, when there are any.
-- **The size** of a row includes the snapshots only that row uses. One
+- **The size** of a row includes the snapshots and screenshots only that row uses. One
   shared by several rows counts in the total only.
 - **Files Folio can't read** (damaged, or written by a newer version) get a
   line at the foot: "2 files Folio can't read". They're never removed here,
@@ -167,8 +168,8 @@ in one folder named "Folio data - folio-old-worktree - 2026-12-14", laid
 out as `~/.folio` is. To put them back, the user quits Folio and copies the
 files into `~/.folio`. Emptying the Trash removes them for good.
 
-The snapshots that nothing points at any more go with them. Snapshots still
-used by another folder stay.
+The snapshots and screenshots that nothing points at any more go with them.
+Those still used by another folder stay.
 
 **Delete for Good…** is for data that shouldn't stay on the disk. It takes
 the same files, without the Trash, and asks once more, since there's no way

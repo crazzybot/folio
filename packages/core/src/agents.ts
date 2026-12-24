@@ -23,6 +23,8 @@ import type { FSWatcher } from "node:fs";
 import path from "node:path";
 import type { AgentSession } from "./desktopState";
 import { realPath } from "./marks";
+import { imagesOf } from "./markTypes";
+import type { NoteImage } from "./markTypes";
 import type { MessageAbout } from "./reviewNotes";
 import { hostName } from "./sessionLabels";
 
@@ -123,6 +125,8 @@ export interface AgentMessage {
   about?: MessageAbout;
   /** The request it answers (request-answers.md): the user's answer to the agent's question. */
   inReplyTo?: string;
+  /** Its screenshots (note-screenshots.md). */
+  images?: NoteImage[];
 }
 
 const MESSAGE = /^(\d+)\.message-([\w-]+)\.json$/;
@@ -141,9 +145,21 @@ export async function postMessage(
   pid: number,
   text: string,
   about?: MessageAbout,
-  { id = randomUUID(), at = new Date().toISOString(), inReplyTo }: { id?: string; at?: string; inReplyTo?: string | undefined } = {},
+  {
+    id = randomUUID(),
+    at = new Date().toISOString(),
+    inReplyTo,
+    images = [],
+  }: { id?: string; at?: string; inReplyTo?: string | undefined; images?: readonly NoteImage[] | undefined } = {},
 ): Promise<AgentMessage> {
-  const message: AgentMessage = { id, at, text, ...(about === undefined ? {} : { about }), ...(inReplyTo === undefined ? {} : { inReplyTo }) };
+  const message: AgentMessage = {
+    id,
+    at,
+    text,
+    ...(about === undefined ? {} : { about }),
+    ...(inReplyTo === undefined ? {} : { inReplyTo }),
+    ...(images.length === 0 ? {} : { images: [...images] }),
+  };
   const file = messageFile(dataDir, pid, message.id);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(`${file}.tmp`, JSON.stringify(message) + "\n", "utf8");
@@ -166,6 +182,7 @@ export async function messagesFor(dataDir: string, pid: number, { take = false }
     const file = path.join(folder, name);
     try {
       const value = JSON.parse(await fs.readFile(file, "utf8")) as Partial<AgentMessage> & { about?: unknown };
+      const images = imagesOf(value);
       if (typeof value.id === "string" && typeof value.at === "string" && typeof value.text === "string") {
         const about = messageAbout(value.about);
         const inReplyTo = typeof value.inReplyTo === "string" ? value.inReplyTo : undefined;
@@ -175,6 +192,7 @@ export async function messagesFor(dataDir: string, pid: number, { take = false }
           text: value.text,
           ...(about === null ? {} : { about }),
           ...(inReplyTo === undefined ? {} : { inReplyTo }),
+          ...(images.length === 0 ? {} : { images }),
         });
       }
       if (take) await fs.rm(file, { force: true });

@@ -8,6 +8,15 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Added
+
+- **Screenshots on notes.** Paste or drop a screenshot into a note, a
+  reply, the note on a document or a message, with a caption if you like,
+  up to 5 on each. The agent sees them with your text. They're kept in
+  `~/.folio` with your notes. Agents need the next version of
+  `@crazzybot/folio-mcp` to be shown the images; with an older one they get
+  the files' paths.
+
 ### Changed
 
 - With notes **Beside** the text, a card stays by its passage however many

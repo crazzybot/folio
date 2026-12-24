@@ -38,6 +38,7 @@ import type {
   NoteState,
   Round,
   SendDocument,
+  NoteImage,
   SendMessage,
   SentRound,
   TextAnchor,
@@ -65,7 +66,7 @@ export interface Marks {
   add(docId: string, anchor: TextAnchor, color: HighlightColor, note?: string | null): Promise<Highlight | null>;
   recolor(docId: string, highlightId: string, color: HighlightColor): Promise<void>;
   /** Set or (with null / blank) remove a highlight's note. */
-  setNote(docId: string, highlightId: string, note: string | null): Promise<void>;
+  setNote(docId: string, highlightId: string, note: string | null, images?: readonly NoteImage[]): Promise<void>;
   remove(docId: string, highlightId: string): Promise<void>;
   /**
    * A highlight's place in the review loop (docs/design/sending-notes.md):
@@ -91,9 +92,9 @@ export interface Marks {
    * Reply to a highlight's note (null: the document's note) as the user. The
    * note is open again, to go with the next round.
    */
-  reply(docId: string, highlightId: string | null, text: string, choice?: number): Promise<void>;
+  reply(docId: string, highlightId: string | null, text: string, choice?: number, images?: readonly NoteImage[]): Promise<void>;
   /** Change the user's latest reply to a note, while nobody has answered it. The note is open again. */
-  editReply(docId: string, highlightId: string | null, replyId: string, text: string, choice?: number | null): Promise<void>;
+  editReply(docId: string, highlightId: string | null, replyId: string, text: string, choice?: number | null, images?: readonly NoteImage[]): Promise<void>;
   /** Delete the user's latest reply to a note, before it's sent. The note goes back to its state before it. */
   deleteReply(docId: string, highlightId: string | null, replyId: string): Promise<void>;
   /**
@@ -111,6 +112,8 @@ export interface Marks {
   removeDocumentNote(docId: string): Promise<void>;
   /** Marks of files in the workspace that no longer exist. */
   missing: readonly MissingMarks[];
+  /** Where the notes' screenshots are kept, for **Copy** to name them. */
+  imagesFolder: string | undefined;
   /** Move a missing document's marks to `docId`. */
   relink(recordId: string, docId: string): Promise<void>;
   /** Delete a missing document's marks. */
@@ -130,6 +133,7 @@ function withNote(marks: DocMarks, note: DocumentNote | null): DocMarks {
 export default function useMarks(): Marks {
   const [byDoc, setByDoc] = useState<ReadonlyMap<string, DocMarks>>(new Map());
   const [missing, setMissing] = useState<readonly MissingMarks[]>([]);
+  const [imagesFolder, setImagesFolder] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -154,6 +158,7 @@ export default function useMarks(): Marks {
           ),
         );
         setMissing(listing.missing);
+        setImagesFolder(listing.imagesFolder);
         setLoaded(true);
       })
       .catch(() => {
@@ -231,8 +236,8 @@ export default function useMarks(): Marks {
   );
 
   const setNote = useCallback(
-    (docId: string, highlightId: string, note: string | null) =>
-      updateHighlight(docId, highlightId, { note: note?.trim() ? note : null }).then(saved(docId), failed("save the note")),
+    (docId: string, highlightId: string, note: string | null, images?: readonly NoteImage[]) =>
+      updateHighlight(docId, highlightId, { note: note?.trim() ? note : null, ...(images === undefined ? {} : { images }) }).then(saved(docId), failed("save the note")),
     [saved, failed],
   );
 
@@ -280,8 +285,8 @@ export default function useMarks(): Marks {
   );
 
   const reply = useCallback(
-    (docId: string, highlightId: string | null, text: string, choice?: number) =>
-      replyToNote(docId, highlightId, text, choice).then((note) => {
+    (docId: string, highlightId: string | null, text: string, choice?: number, images?: readonly NoteImage[]) =>
+      replyToNote(docId, highlightId, text, choice, images).then((note) => {
         if (highlightId === null) update(docId, (m) => withNote(m, note as DocumentNote));
         else saved(docId)(note as Highlight);
       }, failed("send the reply")),
@@ -289,8 +294,8 @@ export default function useMarks(): Marks {
   );
 
   const editReply = useCallback(
-    (docId: string, highlightId: string | null, replyId: string, text: string, choice?: number | null) =>
-      editNoteReply(docId, highlightId, replyId, text, choice).then((note) => {
+    (docId: string, highlightId: string | null, replyId: string, text: string, choice?: number | null, images?: readonly NoteImage[]) =>
+      editNoteReply(docId, highlightId, replyId, text, choice, images).then((note) => {
         if (highlightId === null) update(docId, (m) => withNote(m, note as DocumentNote));
         else saved(docId)(note as Highlight);
       }, failed("save the reply")),
@@ -413,6 +418,7 @@ export default function useMarks(): Marks {
     saveDocumentNote,
     removeDocumentNote,
     missing,
+    imagesFolder,
     relink,
     forget,
     error,

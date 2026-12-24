@@ -61,6 +61,13 @@ describe("placeInlineNotes", () => {
     expect(buildTextModel(root).text).toBe(buildTextModel(article("<p>One two.</p><p>Three four.</p>")).text);
   });
 
+  it("shows how many screenshots a note has, after its text", () => {
+    const root = article("<p>One two.</p>");
+    placeInlineNotes(root, [{ ...noteOn(root, "One"), images: 2 }, noteOn(root, "two")]);
+    const counts = [...root.querySelectorAll(".folio-inline-note-images")];
+    expect(counts.map((c) => [c.getAttribute("aria-label"), c.textContent])).toEqual([["2 screenshots", "2"]]);
+  });
+
   it("numbers a block's notes by where their passages end, leaving the text alone", () => {
     const root = article("<p>Alpha beta gamma delta.</p>");
     // Given out of order

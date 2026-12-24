@@ -16,8 +16,10 @@ import { severalRecipients } from "../agents";
 import type { Recipients } from "../agents";
 import { progressSentence, type AgentProgress } from "../sending";
 import { authorName, canReply, newReplies, replyTime } from "../threads";
-import type { Author, NoteState, Reply, Thread } from "../types";
+import { imagesOf, sameImages, textWith } from "../screenshots";
+import type { Author, NoteImage, NoteState, Reply, Thread } from "../types";
 import MessageText from "./MessageText";
+import { ScreenshotFields, Screenshots, useScreenshotBox } from "./Screenshots";
 import SessionMenu from "./SessionMenu";
 import styles from "./NoteThread.module.css";
 
@@ -25,14 +27,23 @@ const IS_MAC = navigator.platform.toUpperCase().includes("MAC");
 const SAVE_SHORTCUT = IS_MAC ? "⌘↩" : "Ctrl+Enter";
 const SEND_NOW_SHORTCUT = IS_MAC ? "⇧⌘↩" : "Ctrl+Shift+Enter";
 
+const NO_IMAGES: readonly NoteImage[] = [];
+
+/** A new reply being written (replyId null), or the user's latest one being edited. */
+interface Draft {
+  text: string;
+  replyId: string | null;
+  images: readonly NoteImage[];
+}
+
 interface NoteThreadProps {
   thread: Thread & { state?: NoteState | undefined };
   /** The note itself, shown as the first message (when it has replies). */
-  note?: { text: string; author?: Author | undefined; at: string } | undefined;
+  note?: { text: string; author?: Author | undefined; at: string; images?: readonly NoteImage[] | undefined } | undefined;
   /** Send the user's reply. */
-  onReply: (text: string) => void;
+  onReply: (text: string, images: readonly NoteImage[]) => void;
   /** Change the user's latest reply. */
-  onEditReply: (replyId: string, text: string) => void;
+  onEditReply: (replyId: string, text: string, images: readonly NoteImage[]) => void;
   /** Delete the user's latest reply: the note goes back to its state before it. */
   onDeleteReply: (replyId: string) => void;
   /** Whether the reply box is open: the popover keeps Escape for it while it is. */
@@ -42,7 +53,7 @@ interface NoteThreadProps {
   /** The session Send goes to, of those that take the document's notes: a menu picks it when there are several. */
   recipients?: Recipients | null;
   /** Save a new reply (replyId null) or the edit of the latest, and send the note to `sendTo` on its own. */
-  onSaveAndSend?: ((reply: { text: string; replyId: string | null }) => void) | undefined;
+  onSaveAndSend?: ((reply: Draft) => void) | undefined;
   /** Send the note to `sendTo` as it is: an edit of the latest reply that changed nothing, while the note isn't sent. */
   onSend?: (() => void) | undefined;
   /** Open with the user's latest reply in its editor: the note isn't sent yet. */
@@ -84,17 +95,23 @@ export default function NoteThread({
   // The store refuses an edit once someone has answered, so only the last reply offers it
   const last = replies[replies.length - 1];
   const editable = last?.author.kind === "user" ? last.id : null;
-  // A new reply (replyId null), or the user's latest one being edited
-  const [draft, setDraft] = useState<{ text: string; replyId: string | null } | null>(() =>
-    startEditing && last !== undefined && editable !== null ? { text: last.text, replyId: last.id } : null,
+  const [draft, setDraft] = useState<Draft | null>(() =>
+    startEditing && last !== undefined && editable !== null ? { text: last.text, replyId: last.id, images: imagesOf(last) } : null,
   );
   // The draft as of now, for keeping it as the thread closes: state would
   // still hold one just saved when the save also closes the thread
   const draftRef = useRef(draft);
-  const edit = (next: { text: string; replyId: string | null } | null) => {
+  const edit = (next: Draft | null) => {
     draftRef.current = next;
     setDraft(next);
   };
+  const box = useScreenshotBox(
+    draft?.images ?? NO_IMAGES,
+    (images) => {
+      if (draftRef.current !== null) edit({ ...draftRef.current, images });
+    },
+    draft === null ? null : (draft.replyId ?? "new"),
+  );
   // Opened editing, the field is focused by the popover once it's placed:
   // autoFocus would scroll the view to it first. Editors opened later focus themselves
   const [autoFocus, setAutoFocus] = useState(draft === null);
@@ -114,25 +131,27 @@ export default function NoteThread({
   // Open: not sent yet, so the agent hasn't seen it
   const deletable = (thread.state ?? "open") === "open";
 
-  // Nothing to save: an empty reply, or an edit that changed nothing
-  const unchanged =
-    draft === null ||
-    draft.text.trim() === "" ||
-    (draft.replyId !== null && draft.text.trim() === replies.find((r) => r.id === draft.replyId)?.text);
+  /** What a draft would save; null when there's nothing to: an empty reply, or an edit that changed nothing. */
+  const toSave = (writing: Draft | null): Draft | null => {
+    const text = writing === null ? null : (textWith(writing.text, writing.images)?.trim() ?? null);
+    if (writing === null || text === null) return null;
+    const was = writing.replyId === null ? undefined : replies.find((r) => r.id === writing.replyId);
+    if (was !== undefined && text === was.text && sameImages(writing.images, imagesOf(was))) return null;
+    return { ...writing, text };
+  };
+  const unchanged = toSave(draft) === null;
 
-  const write = (next: { text: string; replyId: string | null } | null) => {
+  const write = (next: Draft | null) => {
     edit(next);
     setAutoFocus(true);
     onWritingChange?.(next !== null);
   };
   /** Save the reply being written, or the edit of the latest: false when there's nothing to save. */
   const keep = (): boolean => {
-    const writing = draftRef.current;
-    const text = writing?.text.trim() ?? "";
-    if (writing === null || text === "") return false;
-    if (writing.replyId === null) onReply(text);
-    else if (text !== replies.find((r) => r.id === writing.replyId)?.text) onEditReply(writing.replyId, text);
-    else return false;
+    const writing = toSave(draftRef.current);
+    if (writing === null) return false;
+    if (writing.replyId === null) onReply(writing.text, writing.images);
+    else onEditReply(writing.replyId, writing.text, writing.images);
     return true;
   };
   // Closed while a reply is written (the popover or the note closes, another
@@ -143,6 +162,7 @@ export default function NoteThread({
   });
   useEffect(() => () => void keepRef.current(), []);
   const send = () => {
+    if (box.adding) return;
     const saved = keep();
     write(null);
     // Saved for the next round: nothing to wait for here. Send keeps the panel open for the answer
@@ -153,16 +173,16 @@ export default function NoteThread({
   const canSend = sendTo !== null && onSaveAndSend !== undefined;
   // A saved reply not sent yet can be sent as it is, without a change to save
   const sendAsIs = unchanged && deletable && onSend !== undefined && draft !== null && draft.replyId !== null;
-  const sendable = !unchanged || sendAsIs;
+  const sendable = !box.adding && (!unchanged || sendAsIs);
   const saveAndSend = () => {
-    const text = draft?.text.trim() ?? "";
-    if (!canSend || draft === null || !sendable) return;
-    if (sendAsIs) onSend?.();
-    else onSaveAndSend({ text, replyId: draft.replyId });
+    if (!canSend || !sendable) return;
+    const writing = toSave(draft);
+    if (writing === null) onSend?.();
+    else onSaveAndSend(writing);
     write(null);
   };
 
-  const onFieldKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const onFieldKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     // Its own keys: not the note editor's around it (⌘↩ saves and closes that)
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && canSend) {
       e.preventDefault();
@@ -182,7 +202,7 @@ export default function NoteThread({
 
   const editor = (editing: boolean) =>
     draft === null ? null : (
-      <div className={styles.editor}>
+      <div className={styles.editor} {...box.props}>
         <textarea
           className={styles.field}
           value={draft.text}
@@ -199,6 +219,7 @@ export default function NoteThread({
           maxLength={10_000}
           autoFocus={autoFocus}
         />
+        <ScreenshotFields box={box} onKeyDown={onFieldKeyDown} />
         <div className={styles.actions}>
           {canSend && severalRecipients(recipients) ? (
             <SessionMenu recipients={recipients} />
@@ -212,7 +233,7 @@ export default function NoteThread({
             type="button"
             className={canSend ? styles.secondaryBtn : styles.primaryBtn}
             onClick={send}
-            disabled={unchanged}
+            disabled={unchanged || box.adding}
             title={canSend ? `Save, to send with the next round (${SAVE_SHORTCUT})` : undefined}
           >
             Save
@@ -249,6 +270,7 @@ export default function NoteThread({
                 </time>
               </div>
               <MessageText text={note.text} />
+              <Screenshots images={note.images ?? NO_IMAGES} />
               {noteOptions !== undefined && openFrom !== "note" && <OptionList options={noteOptions} />}
             </li>
           )}
@@ -268,7 +290,7 @@ export default function NoteThread({
                   <button
                     type="button"
                     className={styles.editBtn}
-                    onClick={() => write({ text: reply.text, replyId: reply.id })}
+                    onClick={() => write({ text: reply.text, replyId: reply.id, images: imagesOf(reply) })}
                     aria-label="Edit reply"
                     title="Edit your reply: it goes with the next round"
                   >
@@ -287,7 +309,14 @@ export default function NoteThread({
                   </button>
                 )}
               </div>
-              {draft !== null && draft.replyId === reply.id ? editor(true) : <ReplyText reply={reply} options={optionsBefore[i] ?? []} />}
+              {draft !== null && draft.replyId === reply.id ? (
+                editor(true)
+              ) : (
+                <>
+                  <ReplyText reply={reply} options={optionsBefore[i] ?? []} />
+                  <Screenshots images={imagesOf(reply)} />
+                </>
+              )}
               {reply.options !== undefined && openFrom !== reply.id && <OptionList options={reply.options} />}
             </li>
           ))}
@@ -298,7 +327,7 @@ export default function NoteThread({
 
       {draft === null
         ? replyable && (
-            <button type="button" className={styles.replyBtn} onClick={() => write({ text: "", replyId: null })}>
+            <button type="button" className={styles.replyBtn} onClick={() => write({ text: "", replyId: null, images: [] })}>
               Reply
             </button>
           )

@@ -120,6 +120,9 @@ describe("request files", () => {
     expect(parsed).not.toHaveProperty("extra");
     expect(parsed).not.toHaveProperty("choice");
     expect(parsed?.to).toEqual([{ pid: 2, client: "Codex" }]);
+    const image = { sha1: "a".repeat(40), type: "png", width: 10, height: 10 };
+    expect(parseRequest({ version: 1, ...request(), images: [image, { ...image, sha1: "../x" }] })?.images).toEqual([image]);
+    expect(parsed).not.toHaveProperty("images");
     expect(parseRequest({ version: 1, ...request(), kind: "other" })).toBeNull();
     expect(parseRequest({ version: 2, ...request() })).toBeNull();
     expect(parseRequest({ version: 1, ...request(), id: "../x" })).toBeNull();

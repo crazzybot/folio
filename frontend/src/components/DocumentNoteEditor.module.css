@@ -67,6 +67,13 @@
   color: var(--color-text-muted);
 }
 
+/* The comment with its screenshots: what takes a paste or a drop */
+.comment {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .statusRow {
   display: flex;
   align-items: center;

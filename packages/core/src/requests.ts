@@ -18,7 +18,8 @@ import { agentsFolder, messageAbout, postMessage, waitingMessages } from "./agen
 import type { AgentSession, GitState } from "./desktopState";
 import { gitOrNull } from "./git";
 import { realPath } from "./marks";
-import type { Reply } from "./markTypes";
+import { imagesOf } from "./markTypes";
+import type { NoteImage, Reply } from "./markTypes";
 import type {
   MessageRequest,
   RequestAgentRecord,
@@ -114,6 +115,7 @@ export function parseRequest(value: unknown): RequestRecord | null {
   const r = round(v["round"]);
   const c = commit(v["committed"]);
   const n = notes(v["notes"]);
+  const images = imagesOf(v);
   return {
     version: VERSION,
     id: v["id"],
@@ -129,6 +131,7 @@ export function parseRequest(value: unknown): RequestRecord | null {
     ...(r === null ? {} : { round: r }),
     ...(c === null ? {} : { committed: c }),
     ...(isString(v["seen"]) ? { seen: v["seen"] } : {}),
+    ...(images.length === 0 ? {} : { images }),
   };
 }
 
@@ -178,6 +181,7 @@ export interface NewRequest {
   choice?: number | undefined;
   notes?: RequestNotes | undefined;
   round?: RequestRound | undefined;
+  images?: readonly NoteImage[] | undefined;
 }
 
 /** Write a new request (the app, when it sends). */
@@ -384,6 +388,7 @@ export interface Outgoing {
   choice?: number | undefined;
   notes?: RequestNotes | undefined;
   round?: RequestRound | undefined;
+  images?: readonly NoteImage[] | undefined;
 }
 
 /** The agent answers that are new to the user since the last check, for a notification. */
@@ -476,9 +481,10 @@ export class RequestTracker {
       choice: outgoing.choice,
       notes: outgoing.notes,
       round: outgoing.round,
+      images: outgoing.images,
     });
     for (const session of to) {
-      await postMessage(this.dataDir, session.pid, outgoing.text, outgoing.about, { id, at, inReplyTo: outgoing.inReplyTo });
+      await postMessage(this.dataDir, session.pid, outgoing.text, outgoing.about, { id, at, inReplyTo: outgoing.inReplyTo, images: outgoing.images });
     }
     await this.refresh();
     return this.requests.find((r) => r.id === record.id) ?? null;

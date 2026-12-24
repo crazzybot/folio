@@ -11,7 +11,8 @@
  * Node imports: the frontend compiles this for the browser too.
  */
 
-import type { Author, DocumentNote, Highlight, NoteKind, Reply } from "./markTypes";
+import { imagesOf, noteImageName } from "./markTypes";
+import type { Author, DocumentNote, Highlight, NoteImage, NoteKind, Reply } from "./markTypes";
 import { approvalPending, PRESETS, stepOf, UNIT_STATE_LABELS } from "./presets";
 import type { FrameworkUnit } from "./presets";
 import { locateInSource } from "./sourceMap";
@@ -94,12 +95,14 @@ export type ReviewHighlight = Pick<Highlight, "id" | "note" | "quote" | "positio
   options?: readonly string[] | undefined;
   replies?: readonly Reply[] | undefined;
   section?: readonly { text: string }[] | undefined;
+  images?: readonly NoteImage[] | undefined;
 };
 
 /** A document's note as formatted. */
 export type ReviewDocumentNote = Pick<DocumentNote, "text" | "requestedStatus"> & {
   replies?: readonly Reply[] | undefined;
   approval?: DocumentNote["approval"] | undefined;
+  images?: readonly NoteImage[] | undefined;
 };
 
 /**
@@ -123,6 +126,7 @@ export interface UserMessage {
   id?: string | undefined;
   /** The short id of the request it answers: the user's answer to the agent's question. */
   inReplyTo?: string | undefined;
+  images?: readonly NoteImage[] | undefined;
 }
 
 /**
@@ -173,8 +177,21 @@ export interface ReviewNote {
   located: boolean;
 }
 
+/** A screenshot named in the text, "Screenshot 2" (note-screenshots.md §4). */
+export interface ReviewImage {
+  /** Its number, through the whole text. */
+  n: number;
+  image: NoteImage;
+  /** What it's on, for its line before the image itself: "note 1a2b3c4d". */
+  on: string;
+  /** Added since the agent's last reply there: it hasn't seen it. */
+  fresh: boolean;
+}
+
 export interface ReviewNotes {
   text: string;
+  /** The screenshots, in the order of the text. */
+  images: ReviewImage[];
   notes: ReviewNote[];
   /** Notes copied without a line number (not found in the source). */
   withoutLine: number;
@@ -283,7 +300,7 @@ function byline(author: Author): string {
  * `indent`. The user's answer to a decision says the option it picked ("My
  * choice: 2. SQLite"), then their comment, if it isn't just the option.
  */
-function replyLines(note: Offering, indent: string): string[] {
+function replyLines(note: Offering, indent: string, shots: Shots): string[] {
   const offered = optionsBefore(note);
   return (note.replies ?? []).flatMap((reply, i) => {
     const option = reply.choice === undefined ? undefined : offered[i]?.[reply.choice];
@@ -292,9 +309,10 @@ function replyLines(note: Offering, indent: string): string[] {
     const indented = rest.map((line) => (line.trim() === "" ? "" : `${indent}${line}`));
     // An agent's reply that asks the user to pick: its options numbered, as a decision's
     const asked = reply.author.kind === "agent" && reply.options !== undefined ? ["", ...reply.options.map((o, n) => `${indent}${n + 1}. ${o}`)] : [];
-    if (option === undefined || reply.choice === undefined) return ["", `${indent}${byline(reply.author)}: ${first}`, ...indented, ...asked];
+    const images = shots(reply, indent, !(note.replies ?? []).slice(i + 1).some((r) => r.author.kind === "agent"));
+    if (option === undefined || reply.choice === undefined) return ["", `${indent}${byline(reply.author)}: ${first}`, ...indented, ...asked, ...images];
     const picked = `${indent}My choice: ${reply.choice + 1}. ${option}`;
-    return text === "" ? ["", picked] : ["", picked, `${indent}${first}`, ...indented];
+    return text === "" ? ["", picked, ...images] : ["", picked, `${indent}${first}`, ...indented, ...images];
   });
 }
 
@@ -374,6 +392,15 @@ function noteLines(h: ReviewHighlight, indent: string): string[] {
   return out;
 }
 
+/** The lines naming the screenshots of a note, reply or message; `fresh`: the agent hasn't seen them. */
+type Shots = (mark: { images?: readonly NoteImage[] | undefined }, indent: string, fresh: boolean) => string[];
+
+/** `name` in `folder`, with the folder's own separator. */
+function inFolder(folder: string, name: string): string {
+  const sep = folder.includes("\\") ? "\\" : "/";
+  return folder.endsWith(sep) ? folder + name : folder + sep + name;
+}
+
 /** The id the agent is given for a note: its first 8 hex digits, as `folio_reply` takes it. */
 export function shortNoteId(highlightId: string): string {
   return highlightId.slice(0, 8);
@@ -398,21 +425,38 @@ function shorten(quote: string): string {
  * user's message from the Send dialog (send-message.md), first, since it
  * frames the notes; with no notes, it goes alone, without the opening line.
  * Several messages (taken in one wait) each get their own line, with what
- * each is about.
+ * each is about. `imagesFolder`: where the screenshots are kept
+ * (~/.folio/images, absolute), for the path on each one's line.
  */
 export function formatReviewNotes(
   documents: readonly ReviewDocument[],
   intro?: string | null,
-  { noteIds = false, message }: { noteIds?: boolean; message?: string | UserMessage | readonly UserMessage[] | undefined } = {},
+  {
+    noteIds = false,
+    message,
+    imagesFolder = "~/.folio/images",
+  }: { noteIds?: boolean; message?: string | UserMessage | readonly UserMessage[] | undefined; imagesFolder?: string | undefined } = {},
 ): ReviewNotes {
   const out: string[] = [];
+  const images: ReviewImage[] = [];
+  const shotsOn =
+    (on: string): Shots =>
+    (mark, indent, fresh) => {
+      const lines = imagesOf(mark).map((image) => {
+        const n = images.length + 1;
+        images.push({ n, image, on, fresh });
+        const caption = image.caption === undefined ? "" : ` (${image.caption})`;
+        return `${indent}Screenshot ${n}${caption}: ${inFolder(imagesFolder, noteImageName(image))}`;
+      });
+      return lines.length === 0 ? [] : ["", ...lines];
+    };
   const messages = (typeof message === "string" ? [{ text: message }] : message === undefined ? [] : "text" in message ? [message] : message)
     .map((m) => ({ ...m, text: m.text.trim() }))
     .filter((m) => m.text !== "");
   const said = messages.length > 0;
   for (const m of messages) {
     const [first = "", ...rest] = m.text.split(/\r?\n/);
-    out.push(`${messageLead(m.about, m.id, m.inReplyTo)}${first}`, ...rest, "");
+    out.push(`${messageLead(m.about, m.id, m.inReplyTo)}${first}`, ...rest, ...shotsOn(m.id === undefined ? "the user's message" : `message ${m.id}`)(m, "", true), "");
   }
   const notes: ReviewNote[] = [];
   let withoutLine = 0;
@@ -455,10 +499,14 @@ export function formatReviewNotes(
     else if (noted) out.push(`Document: ${doc.path}`);
     if (approval !== null) out.push(approval, "");
     if (request !== null) out.push(request, "");
-    const replies = replyLines({ replies: doc.note?.replies }, "");
+    const shots = shotsOn(`the note on ${doc.name}`);
+    const answered = (thread: { replies?: readonly Reply[] | undefined } | undefined) => (thread?.replies ?? []).some((reply) => reply.author.kind === "agent");
+    // Numbered in the order they're read: the comment's before its replies'
+    const commentShots = comment === null || doc.note === undefined ? [] : shots(doc.note, "", !answered(doc.note));
+    const replies = replyLines({ replies: doc.note?.replies }, "", shots);
     if (comment !== null) {
       const [first = "", ...rest] = comment.split(/\r?\n/);
-      out.push(`Overall: ${first}`, ...rest, ...replies, "");
+      out.push(`Overall: ${first}`, ...rest, ...commentShots, ...replies, "");
     } else if (replies.length > 0) {
       // No comment to follow: the thread starts on the next line
       out.push(...replies.slice(1), "");
@@ -496,7 +544,9 @@ export function formatReviewNotes(
       out.push("");
       out.push(...noteLines(h, indent));
       if (h.author?.kind === "github") out.push(`${indent}— @${h.author.login}`);
-      out.push(...replyLines(h, indent));
+      const noteShots = shotsOn(`note ${shortNoteId(h.id)}`);
+      out.push(...noteShots(h, indent, !answered(h)));
+      out.push(...replyLines(h, indent, noteShots));
 
       notes.push({ docId: doc.docId, highlightId: h.id, lines: { start, end: out.length }, located: where !== null });
       out.push("");
@@ -504,7 +554,7 @@ export function formatReviewNotes(
   }
   // No trailing blank line
   while (out.length > 0 && out[out.length - 1] === "") out.pop();
-  return { text: out.join("\n"), notes, withoutLine, leftOut, documentNotes, requestsDone };
+  return { text: out.join("\n"), images, notes, withoutLine, leftOut, documentNotes, requestsDone };
 }
 
 /**

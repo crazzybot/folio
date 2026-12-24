@@ -27,6 +27,7 @@ export function withServerData(shell: ShellApi, data: ServerData): DesktopApi {
     listAttachments: data.listAttachments,
     onWorkspaceChange: data.onWorkspaceChange,
     marks: data.marks,
+    images: data.images,
     reads: data.reads,
     git: { ...shell.git, ...data.git },
     agents: { ...shell.agents, ...data.agents },
@@ -72,6 +73,7 @@ export const NO_FOLDER: ServerData = {
     markSeen: nothingOpen,
     onChange: unsubscribed,
   },
+  images: { add: nothingOpen, read: nothingOpen },
   reads: {
     list: async () => [],
     mark: nothingOpen,

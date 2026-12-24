@@ -10,6 +10,7 @@ import type {
   Highlight,
   MarksListing,
   MessageRequest,
+  NoteImage,
   NavigationState,
   OutgoingMessage,
   SearchResult,
@@ -182,15 +183,21 @@ interface MarkdownDesktopApi {
     /** Undo a round `send` recorded. */
     unsend(round: SentRound): Promise<void>;
     /** The user's reply to a note (highlightId null: the document's note). */
-    reply(docId: string, highlightId: string | null, text: string, choice?: number): Promise<Highlight | DocumentNote>;
+    reply(docId: string, highlightId: string | null, text: string, choice?: number, images?: readonly NoteImage[]): Promise<Highlight | DocumentNote>;
     /** Change the user's latest reply to a note, while nobody has answered it. */
-    editReply(docId: string, highlightId: string | null, replyId: string, text: string, choice?: number | null): Promise<Highlight | DocumentNote>;
+    editReply(docId: string, highlightId: string | null, replyId: string, text: string, choice?: number | null, images?: readonly NoteImage[]): Promise<Highlight | DocumentNote>;
     /** Delete the user's latest reply to a note, before it's sent. */
     deleteReply(docId: string, highlightId: string | null, replyId: string): Promise<Highlight | DocumentNote>;
     /** Record that the user saw a note's thread; for the document's note, with the document's status then. */
     markSeen(docId: string, highlightId: string | null, status?: string | null): Promise<void>;
     /** Subscribe to marks changes from any window; returns an unsubscribe function. */
     onChange(callback: () => void): () => void;
+  };
+  /** Screenshots on notes, kept in ~/.folio/images (packages/core/src/noteImages.ts). */
+  images: {
+    /** Keep one, for a note, reply or message to point at. */
+    add(image: Blob): Promise<NoteImage>;
+    read(sha1: string): Promise<Blob>;
   };
   /** Which version of each document was last read (packages/core/src/reads.ts). */
   reads: {
@@ -298,7 +305,7 @@ interface MarkdownDesktopApi {
  */
 export type ShellApi = Omit<
   MarkdownDesktopApi,
-  "listDocuments" | "getDocumentContent" | "searchDocuments" | "listAttachments" | "marks" | "reads" | "onWorkspaceChange" | "git" | "agents" | "requests"
+  "listDocuments" | "getDocumentContent" | "searchDocuments" | "listAttachments" | "marks" | "images" | "reads" | "onWorkspaceChange" | "git" | "agents" | "requests"
 > & {
   git: Omit<MarkdownDesktopApi["git"], "state" | "lastCommit" | "round" | "onChange">;
   agents: Omit<MarkdownDesktopApi["agents"], "list" | "onChange">;

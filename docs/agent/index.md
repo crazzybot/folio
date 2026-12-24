@@ -16,6 +16,7 @@ names still exist.
 | Area | Start from |
 |---|---|
 | Marks: highlights, notes, bookmarks, threads | `packages/core/src/marks.ts`, `frontend/src/useMarks.ts`, `frontend/src/components/MarksLayer.tsx` |
+| Screenshots on notes, replies and messages | `packages/core/src/noteImages.ts` (the files), `imagesOf` in `packages/core/src/markTypes.ts`, `frontend/src/screenshots.ts` (scaling), `frontend/src/components/Screenshots.tsx` (the box, for every editor), the `images` routes in `packages/mcp/src/serve/daemon.ts`, `shownImages` in `packages/mcp/src/folio.ts` |
 | Rendering Markdown | `frontend/src/components/MarkdownViewer.tsx`, `frontend/src/components/MarkdownLink.tsx`, `frontend/src/links.ts` |
 | Documents, IDs, reads, search | `packages/core/src/scanner.ts`, `packages/core/src/reads.ts`, `packages/core/src/search.ts` |
 | The Documents list: folder tree, sort orders | `frontend/src/components/DocumentList.tsx`, `frontend/src/documentTree.ts`, `frontend/src/documentSort.ts` |
@@ -54,7 +55,7 @@ Each feature's design doc is in `docs/design/`, named after it.
      demo: frontend/src/demo/                (http/httpApi.ts)
                                                   │
                           ~/.folio ◄──────────────┘  the server is its only writer
-                          marks/, reads/, snapshots/, agents/<pid>.json,
+                          marks/, reads/, snapshots/, images/, agents/<pid>.json,
                           <pid>.stop, requests/, git-bases.json
 ```
 

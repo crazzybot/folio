@@ -21,7 +21,7 @@ import type { AgentNoteRequest, DocumentMarks, DocumentNote, Highlight, NoteStat
 import { frameworkUnits, unitWithMain } from "../../core/src/presets";
 import type { FrameworkUnit } from "../../core/src/presets";
 import { answeredBy, formatReviewNotes, isPrivate, reviewPath, sendableNote, shortNoteId } from "../../core/src/reviewNotes";
-import type { MessageAbout, ReviewDocument } from "../../core/src/reviewNotes";
+import type { MessageAbout, ReviewDocument, ReviewImage } from "../../core/src/reviewNotes";
 import { scanWorkspace } from "../../core/src/scanner";
 import { findPassage } from "../../core/src/sourceMap";
 import type { DocumentMeta, ScanOptions } from "../../core/src/scanner";
@@ -124,9 +124,30 @@ export interface SendWaitRequest {
   alive?: (() => boolean) | undefined;
 }
 
+/** A screenshot shown to the agent as an image, besides its path in the text. */
+export interface ShownImage {
+  /** "Screenshot 2, note 1a2b3c4d": its number in the text and what it's on. */
+  label: string;
+  sha1: string;
+  type: "png" | "jpg";
+}
+
+// Claude Code limits a tool's result to 25,000 tokens by default, images
+// included, and one of 2000 × 1500 px takes about 3,900. The others have
+// their path in the text
+const MAX_SHOWN = 5;
+
+/** The images to show with a round: the latest the user added, those the agent hasn't seen. */
+function shownImages(images: readonly ReviewImage[]): { images?: ShownImage[] } {
+  const shown = images.filter((i) => i.fresh).slice(0, MAX_SHOWN);
+  return shown.length === 0 ? {} : { images: shown.map(({ n, on, image }) => ({ label: `Screenshot ${n}, ${on}`, sha1: image.sha1, type: image.type })) };
+}
+
 /** Notes the user sent, and the time to wait for the next ones after. */
 export interface SentNotes {
   text: string;
+  /** The screenshots the agent hasn't seen, to show it with the text (note-screenshots.md §4). */
+  images?: ShownImage[];
   notes: number;
   documents: number;
   since: string;
@@ -177,6 +198,7 @@ export interface FolioSession {
 /** Review notes as `folio_get_review_notes` gives them. */
 export interface ReviewNotes {
   text: string;
+  images?: ShownImage[];
   notes: number;
   documents: number;
 }
@@ -342,7 +364,7 @@ export class Folio implements FolioSession {
     const formatted = formatReviewNotes(
       picked.map((p) => p.review),
       reviewIntroSetting(this.settings()),
-      { noteIds: true },
+      { noteIds: true, imagesFolder: this.store.images.folder },
     );
     const roundId = newRoundId();
     for (const p of picked) {
@@ -354,7 +376,7 @@ export class Folio implements FolioSession {
         client,
       });
     }
-    return { text: formatted.text, notes: formatted.notes.length + formatted.documentNotes, documents: picked.length };
+    return { text: formatted.text, ...shownImages(formatted.images), notes: formatted.notes.length + formatted.documentNotes, documents: picked.length };
   }
 
   /** The spec-kit feature or OpenSpec change whose main document `doc` is, if it's one. */
@@ -556,11 +578,12 @@ export class Folio implements FolioSession {
         ...(m.inReplyTo === undefined ? {} : { inReplyTo: shortRequestId(m.inReplyTo) }),
       });
     }
-    const formatted = formatReviewNotes(picked, reviewIntroSetting(this.settings()), { noteIds: true, message: said });
+    const formatted = formatReviewNotes(picked, reviewIntroSetting(this.settings()), { noteIds: true, message: said, imagesFolder: this.store.images.folder });
     const about = messages[messages.length - 1]?.about;
     return {
       ...(requests.length === 0 ? {} : { requests }),
       text: formatted.text,
+      ...shownImages(formatted.images),
       notes: formatted.notes.length + formatted.documentNotes,
       documents: picked.length,
       since: new Date(latest).toISOString(),

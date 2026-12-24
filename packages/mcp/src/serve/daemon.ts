@@ -21,6 +21,7 @@ import path from "node:path";
 import { processAlive, requestStop } from "../../../core/src/agents";
 import { CONTENT_SECURITY_POLICY, MIME_TYPES } from "../../../core/src/csp";
 import { MarksStore } from "../../../core/src/marks";
+import { MAX_IMAGE_BYTES, NOTE_IMAGE_TYPES } from "../../../core/src/noteImages";
 import { ReadsStore } from "../../../core/src/reads";
 import { GitBases, parseBases } from "../../../core/src/gitBases";
 import { installSample } from "../../../core/src/sample";
@@ -86,18 +87,24 @@ export const TOO_OLD = "This Folio server is older than this client. Restart Fol
 // A request's body: the API's are small JSON
 const MAX_BODY = 1024 * 1024;
 
-/** A request's JSON body, or undefined without one. */
-export async function readJson(req: http.IncomingMessage): Promise<unknown> {
+/** A request's body, refused past `max` bytes. */
+async function readBody(req: http.IncomingMessage, max: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req as AsyncIterable<Buffer>) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new ApiError(413, "Request too large");
+    if (size > max) throw new ApiError(413, "Request too large");
     chunks.push(chunk);
   }
-  if (size === 0) return undefined;
+  return Buffer.concat(chunks);
+}
+
+/** A request's JSON body, or undefined without one. */
+export async function readJson(req: http.IncomingMessage): Promise<unknown> {
+  const body = await readBody(req, MAX_BODY);
+  if (body.length === 0) return undefined;
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return JSON.parse(body.toString("utf8"));
   } catch {
     throw new ApiError(400, "Expected JSON");
   }
@@ -510,6 +517,25 @@ export class Daemon {
           detach();
           release();
         });
+        return;
+      }
+      // A note's screenshots (note-screenshots.md §5): bytes, not JSON. The store
+      // reads what they are from the bytes, whatever the request says
+      if (api[2] === "/images" && req.method === "POST") {
+        sendJson(res, 200, await workspace.backend.addImage(await readBody(req, MAX_IMAGE_BYTES)));
+        return;
+      }
+      const shot = /^\/images\/([0-9a-f]{40})$/.exec(api[2] ?? "");
+      if (shot !== null && req.method === "GET") {
+        const image = await workspace.backend.noteImage(shot[1]);
+        if (image === null) throw new ApiError(404, "Not found");
+        res.writeHead(200, {
+          "content-type": NOTE_IMAGE_TYPES[image.type],
+          "content-length": image.bytes.length,
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+        });
+        res.end(image.bytes);
         return;
       }
       const body = req.method === "GET" || req.method === "HEAD" ? undefined : await readJson(req);

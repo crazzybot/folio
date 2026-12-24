@@ -25,10 +25,12 @@ import { panelAboutChoices } from "../sending";
 import type { AboutChoice } from "../sending";
 import { replyTime, timeOfDay } from "../threads";
 import type { MessageAbout } from "../reviewNotes";
-import type { AgentSession, DocumentMeta, MessageRequest, OutgoingMessage } from "../types";
+import { imagesOf, textWith } from "../screenshots";
+import type { AgentSession, DocumentMeta, MessageRequest, NoteImage, OutgoingMessage } from "../types";
 import listStyles from "./DocumentList.module.css";
 import FilterMenu from "./FilterMenu";
 import MessageText from "./MessageText";
+import { ScreenshotFields, Screenshots, useScreenshotBox } from "./Screenshots";
 import styles from "./MessagesPanel.module.css";
 
 const IS_MAC = navigator.platform.toUpperCase().includes("MAC");
@@ -94,11 +96,14 @@ export default function MessagesPanel({
 }: MessagesPanelProps): React.ReactElement {
   const items = useMemo(() => chatItems(requests), [requests]);
   const [text, setText] = useState("");
+  const [images, setImages] = useState<readonly NoteImage[]>([]);
   // What the user chose to write, with **Reply…**, **Answer…** or **New message**
   const [chosen, setChosen] = useState<Writing | null>(null);
   // What the box was for when they began typing: an answer that comes, or
   // another document opened, doesn't change it under their hands
   const [held, setHeld] = useState<Writing | null>(null);
+  // Nothing typed or added: the box can go to what the agent says next
+  const empty = text === "" && images.length === 0;
   // The thread a card opened the panel on, until the user writes elsewhere
   const [left, setLeft] = useState<{ id: string } | null>(null);
   const shown = focus === null || focus === left ? null : (threadWith(items, focus.id)?.request.id ?? null);
@@ -125,7 +130,7 @@ export default function MessagesPanel({
     location: d.location,
   });
   // The conversation the user chose to reply to, or is typing in: never hidden under their hands
-  const repliedTo = chosen !== null ? chosen.replyTo : text === "" ? null : (held?.replyTo ?? null);
+  const repliedTo = chosen !== null ? chosen.replyTo : empty ? null : (held?.replyTo ?? null);
   const kept = repliedTo === null ? null : (threadWith(items, repliedTo)?.request.id ?? null);
   const filterDoc = filter === null ? null : named(filter);
   const filtered =
@@ -137,8 +142,12 @@ export default function MessagesPanel({
   // **New message** is for the answer it was clicked on: the agent's next one,
   // with nothing typed, is answered by default again
   const lastAnswer = suggested?.answers[suggested.answers.length - 1]?.id;
-  const passed = chosen !== null && chosen.replyTo === null && text === "" && chosen.over !== lastAnswer;
-  const writing = (passed ? null : chosen) ?? (text === "" ? null : held) ?? { replyTo: suggested?.id ?? null };
+  const passed = chosen !== null && chosen.replyTo === null && empty && chosen.over !== lastAnswer;
+  const writing = (passed ? null : chosen) ?? (empty ? null : held) ?? { replyTo: suggested?.id ?? null };
+  const box = useScreenshotBox(images, (next) => {
+    if (empty) setHeld(writing);
+    setImages(next);
+  });
   // Null too when the request was removed meanwhile: there's nothing to answer
   const answering = requests.find((r) => r.id === writing.replyTo) ?? null;
   const answeringThread = answering === null ? null : (threadWith(items, answering.id)?.request.id ?? null);
@@ -269,19 +278,21 @@ export default function MessagesPanel({
     if (id === null) return;
     setSentHere((prev) => new Set([...prev, id]));
     setText("");
+    setImages([]);
     setChosen(null);
     if (message.inReplyTo === undefined) setLeft(focus);
   }
 
   function submit(): void {
-    const trimmed = text.trim();
-    if (trimmed === "" || targets.length === 0 || sending) return;
+    const trimmed = textWith(text, images)?.trim() ?? "";
+    if (trimmed === "" || targets.length === 0 || sending || box.adding) return;
     const said = answering === null && about !== undefined ? messageAbout?.(about) : undefined;
     void send({
       text: trimmed,
       to: targets.map((s) => s.pid),
       ...(answering === null ? {} : { inReplyTo: answering.id }),
       ...(said === undefined ? {} : { about: said }),
+      ...(images.length === 0 ? {} : { images }),
     });
   }
 
@@ -293,6 +304,19 @@ export default function MessagesPanel({
   }
 
   const noAgent = sessions.length === 0;
+  const onBoxKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      submit();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      // Back to what the box is for by default, then out of the panel
+      if (chosen !== null && !passed) {
+        setChosen(null);
+        setHeld({ replyTo: suggested?.id ?? null });
+      } else onClose();
+    }
+  };
   // The filter offers the open document, and the one it's on
   const offered = [filter, doc].filter((d, i, all): d is DocumentMeta => d !== null && all.findIndex((o) => o?.location === d.location) === i);
 
@@ -498,6 +522,7 @@ export default function MessagesPanel({
 
       <form
         className={styles.composer}
+        {...(noAgent ? {} : box.props)}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -548,23 +573,12 @@ export default function MessagesPanel({
           placeholder={noAgent ? "No agent is waiting: start a review loop to send a message" : `${answering === null ? "Message" : answering.state === "question" ? "Answer" : "Reply to"} ${targets[0]?.client ?? "the agent"}`}
           aria-label="Message to the agent"
           onChange={(e) => {
-            if (text === "") setHeld(writing);
+            if (empty) setHeld(writing);
             setText(e.target.value);
           }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              submit();
-            } else if (e.key === "Escape") {
-              e.preventDefault();
-              // Back to what the box is for by default, then out of the panel
-              if (chosen !== null && !passed) {
-                setChosen(null);
-                setHeld({ replyTo: suggested?.id ?? null });
-              } else onClose();
-            }
-          }}
+          onKeyDown={onBoxKeyDown}
         />
+        {!noAgent && <ScreenshotFields box={box} onKeyDown={onBoxKeyDown} />}
         <div className={styles.composerRow}>
           {answering === null && sessions.length > 1 ? (
             <select
@@ -585,7 +599,7 @@ export default function MessagesPanel({
           <button
             type="submit"
             className={styles.sendBtn}
-            disabled={noAgent || sending || text.trim() === "" || targets.length === 0}
+            disabled={noAgent || sending || box.adding || (text.trim() === "" && images.length === 0) || targets.length === 0}
             title={`Send (${SEND_SHORTCUT})`}
           >
             Send
@@ -715,6 +729,7 @@ function Item({ item, replying, onAnswer, onPick, onCollapse, onRemove, onOpenPa
         {/* A commit request's text is the agent's instructions, written by
             the app: its label above says all the user asked */}
         {request.kind !== "commit" && <MessageText text={request.text} />}
+        <Screenshots images={imagesOf(request)} />
       </div>
       {thread.map((entry) => (
         <Entry key={entryKey(entry)} entry={entry} />
@@ -763,6 +778,7 @@ function Entry({ entry }: { entry: ThreadEntry }): React.ReactElement {
           <span>· {replyTime(entry.at)}</span>
         </div>
         <MessageText text={entry.request.text} />
+        <Screenshots images={imagesOf(entry.request)} />
       </div>
     );
   }

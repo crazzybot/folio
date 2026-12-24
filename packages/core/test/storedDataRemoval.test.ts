@@ -2,12 +2,14 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { png } from "./fixtures";
 import { MarksStore, recordId } from "../src/marks";
+import { NoteImages } from "../src/noteImages";
 import { ReadsStore } from "../src/reads";
 import { answerRequest, readRequests, writeRequest } from "../src/requests";
 import { planMove, scanStoredData } from "../src/storedData";
 import type { MovePlan, ScannedRow } from "../src/storedData";
-import { confirmation, finishRemovals, forGoodConfirmation, moveConfirmation, moveStored, RemovalError, removeStored } from "../src/storedData";
+import { collectImages, confirmation, finishRemovals, forGoodConfirmation, moveConfirmation, moveStored, RemovalError, removeStored } from "../src/storedData";
 
 const NOTE = { quote: { exact: "A", prefix: "", suffix: "" }, position: { start: 0, end: 1 }, color: "yellow", note: "Mine" };
 const TODAY = new Date(2026, 11, 14);
@@ -307,5 +309,65 @@ describe("the confirmations", () => {
     expect(deleted.message).toBe("Remove Folio's data for 12 deleted documents in app?");
     expect(deleted.detail).toContain("gone09.md\nand 2 more");
     expect(forGoodConfirmation(app, "deleted").detail).toBe("12 notes, 12 not resolved\nThis can't be undone.");
+  });
+});
+
+describe("screenshots", () => {
+  const DAY = 24 * 60 * 60_000;
+  const kept = () => Object.keys(tree(path.join(dataDir, "images"))).sort();
+  let images: NoteImages;
+  beforeEach(() => {
+    images = new NoteImages(dataDir);
+  });
+
+  it("go with the folder's notes, replies and messages, but not one another folder uses", async () => {
+    const [own, replied, said, shared] = [await images.save(png(10, 10)), await images.save(png(20, 10)), await images.save(png(30, 10)), await images.save(png(40, 10))];
+    const bytes = (await row("app")).bytes;
+    const note = await marks.addHighlight(at("app/a.md"), NOTE);
+    await marks.updateHighlight(at("app/a.md"), note.id, { note: "Look", images: [own, shared] });
+    await marks.reply(at("app/a.md"), note.id, { author: { kind: "agent", name: "A" }, text: "Where?" });
+    await marks.reply(at("app/a.md"), note.id, { author: { kind: "user" }, text: "Here", images: [replied] });
+    await marks.setNote(at("other/b.md"), { text: "Same", requestedStatus: null, images: [shared] });
+    await writeRequest(dataDir, { id: "1b1b2c3d", at: "2026-12-01T10:00:00Z", kind: "message", text: "Hi", workspace: at("app"), to: [], images: [said] });
+    const app = await row("app");
+    expect(app.bytes - bytes).toBeGreaterThan(png(10, 10).length + png(20, 10).length + png(30, 10).length);
+
+    await removeStored(stores(), app, app, "all", { trash }, TODAY);
+    expect(kept()).toEqual([`${shared.sha1}.png`]);
+    const trashed = Object.keys(tree(path.join(bin, "Folio data - app - 2026-12-14"))).filter((n) => n.startsWith("images/"));
+    expect(trashed.sort()).toEqual([own, replied, said].map((i) => `images/${i.sha1}.png`).sort());
+  });
+
+  it("are put back when the Trash can't be used", async () => {
+    const image = await images.save(png(10, 10));
+    await marks.setNote(at("app/a.md"), { text: "Look", requestedStatus: null, images: [image] });
+    const app = await row("app");
+    await expect(removeStored(stores(), app, app, "all", { trash: noTrash })).rejects.toThrow(RemovalError);
+    expect(kept()).toEqual([`${image.sha1}.png`]);
+  });
+
+  it("are deleted a day after nothing points at them, and not sooner", async () => {
+    const [one, two] = [await images.save(png(10, 10)), await images.save(png(20, 10))];
+    const a = await marks.setNote(at("app/a.md"), { text: "Look", requestedStatus: null, images: [one] });
+    expect(a).not.toBeNull();
+    await marks.setNote(at("other/b.md"), { text: "Look", requestedStatus: null, images: [one] });
+    expect(await collectImages(stores())).toBe(0);
+    expect(await collectImages(stores(), Date.now() + 2 * DAY)).toBe(1);
+    expect(kept()).toEqual([`${one.sha1}.png`]);
+    expect(two.sha1).not.toBe(one.sha1);
+    // Shared by two notes: it stays until both are gone
+    await marks.deleteNote(at("app/a.md"));
+    expect(await collectImages(stores(), Date.now() + 2 * DAY)).toBe(0);
+    await marks.deleteNote(at("other/b.md"));
+    expect(await collectImages(stores(), Date.now() + 2 * DAY)).toBe(1);
+  });
+
+  it("stay when a record this version can't read points at them, or a removal is under way", async () => {
+    const image = await images.save(png(10, 10));
+    writeFileSync(path.join(dataDir, "marks", "newer.json"), JSON.stringify({ version: 99, pictures: [image.sha1] }));
+    expect(await collectImages(stores(), Date.now() + 2 * DAY)).toBe(0);
+    rmSync(path.join(dataDir, "marks", "newer.json"));
+    mkdirSync(path.join(dataDir, "removing-1-ab"));
+    expect(await collectImages(stores(), Date.now() + 2 * DAY)).toBe(0);
   });
 });

@@ -32,7 +32,7 @@ import type { HeadCard } from "./NotesColumn";
 import MarksLayer from "./MarksLayer";
 import { findBookmark, headingIdentities, sameHeading } from "../bookmarks";
 import type { MarkFocus } from "./MarksLayer";
-import type { Bookmark, BookmarkHeading, DocumentNote, Highlight, HighlightColor, NoteState, Round, TextAnchor } from "../types";
+import type { Bookmark, BookmarkHeading, DocumentNote, Highlight, HighlightColor, NoteImage, NoteState, Round, TextAnchor } from "../types";
 import FindBar from "./FindBar";
 import Outline from "./Outline";
 import MarksDropdown from "./MarksDropdown";
@@ -172,15 +172,16 @@ interface MarkdownViewerProps {
 export interface MarkHandlers {
   add: (anchor: TextAnchor, color: HighlightColor) => Promise<Highlight | null>;
   recolor: (id: string, color: HighlightColor) => void;
-  setNote: (id: string, note: string | null) => void;
+  /** `images`: its screenshots; absent, they stay as they are. */
+  setNote: (id: string, note: string | null, images?: readonly NoteImage[]) => void;
   remove: (id: string) => void;
   /** A note's place in the review loop (docs/design/sending-notes.md). */
   setLoop: (id: string, changes: { state?: NoteState; private?: boolean | null }) => void;
   /** The user's reply to a note, and that they saw its thread (docs/design/agent-integration.md). */
   /** `choice`: the option of an agent's decision the reply picks. */
-  reply: (id: string, text: string, choice?: number) => void;
+  reply: (id: string, text: string, choice?: number, images?: readonly NoteImage[]) => void;
   /** `choice`: undefined keeps the reply's pick, null takes it out. */
-  editReply: (id: string, replyId: string, text: string, choice?: number | null) => void;
+  editReply: (id: string, replyId: string, text: string, choice?: number | null, images?: readonly NoteImage[]) => void;
   deleteReply: (id: string, replyId: string) => void;
   markSeen: (id: string) => void;
   toggleHeadingBookmark: (heading: BookmarkHeading) => void;
@@ -197,9 +198,9 @@ export interface MarkHandlers {
   /** Agents in a loop on other folders only: the note editors say so. */
   elsewhere?: ElsewhereHint | null;
   /** Save a highlight's note (undefined: unchanged) and send it to `sendTo` on its own. */
-  saveAndSend?: (id: string, note: string | null | undefined) => void;
+  saveAndSend?: (id: string, note: string | null | undefined, images?: readonly NoteImage[]) => void;
   /** Save the user's reply to a highlight's note (replyId null: a new one) and send the note to `sendTo` on its own. */
-  replyAndSend?: (id: string, reply: { text: string; replyId: string | null; choice?: number | null }) => void;
+  replyAndSend?: (id: string, reply: { text: string; replyId: string | null; choice?: number | null; images?: readonly NoteImage[] }) => void;
 }
 
 /** "Scroll to the `occurrence`-th match in `docId`"; a new `nonce` asks again. */

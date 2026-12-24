@@ -7,6 +7,11 @@ function hasFiles(e: DragEvent): boolean {
   return e.dataTransfer?.types.includes("Files") ?? false;
 }
 
+/** Whether the drag is over a box that takes screenshots (components/Screenshots.tsx): the drop is its own. */
+function onImageBox(e: DragEvent): boolean {
+  return e.target instanceof Element && e.target.closest("[data-image-drop]") !== null;
+}
+
 /**
  * Desktop app: dropping a markdown file or a folder on the window opens it
  * (see openPath in desktop/src/main.ts). Returns whether files are being
@@ -26,7 +31,7 @@ export default function useFileDrop(): boolean {
       if (!hasFiles(e)) return;
       e.preventDefault();
       depth++;
-      setDragging(true);
+      setDragging(!onImageBox(e));
     }
     function onDragOver(e: DragEvent) {
       if (!hasFiles(e)) return;
@@ -44,6 +49,7 @@ export default function useFileDrop(): boolean {
       e.preventDefault();
       depth = 0;
       setDragging(false);
+      if (onImageBox(e)) return;
       const file = e.dataTransfer?.files[0];
       const target = file ? desktop.getPathForFile(file) : "";
       if (target) void desktop.openPath(target);

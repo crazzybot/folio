@@ -6,7 +6,7 @@
  * the frontend imports this.
  */
 
-import type { Reply } from "./markTypes";
+import type { NoteImage, Reply } from "./markTypes";
 import type { MessageAbout } from "./reviewNotes";
 
 export type RequestKind = "message" | "commit";
@@ -61,6 +61,8 @@ export interface RequestRecord {
   committed?: RequestCommit;
   /** When the user last saw its answers: those after it are new. */
   seen?: string;
+  /** The user's screenshots with it (note-screenshots.md). */
+  images?: NoteImage[];
 }
 
 /** `<id>.agent.json`: written by the MCP server only. */

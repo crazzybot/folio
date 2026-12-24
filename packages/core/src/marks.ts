@@ -18,7 +18,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, promises as fs, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { COLORS, MAX_ROUNDS, NOTE_KINDS, NOTE_STATES } from "./markTypes";
+import { COLORS, IMAGE_ONLY_TEXT, imagesOf, MAX_CAPTION, MAX_IMAGES, MAX_ROUNDS, NOTE_KINDS, NOTE_STATES, noteImage } from "./markTypes";
 import type {
   Author,
   Bookmark,
@@ -26,6 +26,7 @@ import type {
   Color,
   DocumentNote,
   Highlight,
+  NoteImage,
   NoteKind,
   NoteState,
   Reply,
@@ -34,11 +35,12 @@ import type {
 } from "./markTypes";
 import { UNIT_STATES, UNIT_STEPS } from "./presets";
 import type { Approval, UnitStepId } from "./presets";
+import { NoteImages } from "./noteImages";
 import { openOptions } from "./reviewNotes";
 import { findPassage } from "./sourceMap";
 
 export { COLORS, NOTE_KINDS, NOTE_STATES };
-export type { Author, Bookmark, BookmarkHeading, Color, DocumentNote, Highlight, NoteKind, NoteState, Reply, Round };
+export type { Author, Bookmark, BookmarkHeading, Color, DocumentNote, Highlight, NoteImage, NoteKind, NoteState, Reply, Round };
 
 // Note states, privacy and rounds (docs/design/sending-notes.md) are optional
 // fields a version-1 app keeps as they are, so they don't need a new version:
@@ -215,6 +217,39 @@ function author(value: unknown): Author {
   }
 }
 
+/** A body's `images`: undefined when absent, else a list of images, each kept already (checked by the store). */
+function imageList(body: Record<string, unknown>): NoteImage[] | undefined {
+  const value = body["images"];
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) throw new MarkError(400, "images must be a list");
+  return value.map((item: unknown, i) => {
+    const caption = isObject(item) ? item["caption"] : undefined;
+    if (caption !== undefined) string(caption, `images[${i}].caption`, MAX_CAPTION);
+    const image = noteImage(item);
+    if (image === null) throw new MarkError(400, `images[${i}] isn't an image`);
+    return image;
+  });
+}
+
+/** Refuses more images than a note can have; one that already has more (two notes merged) can keep as many. */
+function checkCount(images: readonly NoteImage[], before = 0): void {
+  if (images.length > Math.max(MAX_IMAGES, before)) throw new MarkError(400, `A note can have at most ${MAX_IMAGES} images`);
+}
+
+/** `mark` with `images` (undefined: as it was); the field is absent when there are none. */
+function withImages<T extends { images?: NoteImage[] }>(mark: T, images: readonly NoteImage[] | undefined): T {
+  if (images === undefined) return mark;
+  checkCount(images, mark.images?.length);
+  const next = { ...mark };
+  if (images.length === 0) delete next.images;
+  else next.images = [...images];
+  return next;
+}
+
+function sameImages(a: readonly NoteImage[] = [], b: readonly NoteImage[] = []): boolean {
+  return a.length === b.length && a.every((image, i) => image.sha1 === b[i]?.sha1 && image.caption === b[i]?.caption);
+}
+
 /** A reply body: `{author, text, addressed?, passage?, choice?, options?, kind?}`. */
 function replyBody(body: unknown): {
   author: Author;
@@ -224,15 +259,17 @@ function replyBody(body: unknown): {
   choice: number | null;
   options: string[] | null;
   asks: boolean;
+  images: NoteImage[];
 } {
   if (!isObject(body)) throw new MarkError(400, "Expected a JSON object");
-  const text = string(body["text"], "text", MAX_REPLY, 1);
-  if (text.trim() === "") throw new MarkError(400, "text must not be blank");
+  const images = imageList(body) ?? [];
+  const text = replyText(body["text"], images);
   const passage = body["passage"] === undefined ? null : string(body["passage"], "passage", MAX_EXACT, 1);
   if (passage !== null && passage.trim() === "") throw new MarkError(400, "passage must not be blank");
   const choice = body["choice"] === undefined || body["choice"] === null ? null : optionIndex(body["choice"]);
   const options = body["options"] === undefined || body["options"] === null ? null : optionList(body["options"], "options");
   const by = author(body["author"]);
+  if (images.length > 0 && by.kind !== "user") throw new MarkError(400, "Only the user's replies have images");
   const addressed = body["addressed"] === true;
   // Options ask the user to pick: the agent's, on a reply that doesn't say it's done
   if (options !== null && (by.kind !== "agent" || addressed)) throw new MarkError(400, "options go on an agent's question, not with addressed");
@@ -240,7 +277,15 @@ function replyBody(body: unknown): {
   // A question leaves the note waiting on the user: the agent's, on a reply that doesn't say it's done
   const asks = body["kind"] === "question";
   if (asks && (by.kind !== "agent" || addressed)) throw new MarkError(400, "kind: question goes on an agent's reply, not with addressed");
-  return { author: by, text, addressed, passage, choice, options, asks };
+  return { author: by, text, addressed, passage, choice, options, asks, images };
+}
+
+/** A reply's text: screenshots can stand alone, as on a note. */
+function replyText(value: unknown, images: readonly NoteImage[] | undefined): string {
+  const text = string(value, "text", MAX_REPLY);
+  if (text.trim() !== "") return text;
+  if (images === undefined || images.length === 0) throw new MarkError(400, "text must not be blank");
+  return IMAGE_ONLY_TEXT;
 }
 
 function optionIndex(value: unknown): number {
@@ -314,6 +359,7 @@ function withEditedReply<T extends Thread & Looped>(
   text: string,
   at: string,
   choice?: number | null,
+  images?: readonly NoteImage[],
 ): T {
   const replies = mark.replies ?? [];
   const last = replies[replies.length - 1];
@@ -323,7 +369,7 @@ function withEditedReply<T extends Thread & Looped>(
   }
   const { choice: oldChoice, ...rest } = last;
   const kept = choice === undefined ? oldChoice : (choice ?? undefined);
-  const edited: Reply = { ...rest, text, at, ...(kept === undefined ? {} : { choice: kept }) };
+  const edited: Reply = withImages({ ...rest, text, at, ...(kept === undefined ? {} : { choice: kept }) }, images);
   return { ...withLoop(mark, { state: "open" }), replies: [...replies.slice(0, -1), edited] };
 }
 
@@ -350,13 +396,15 @@ function approvalOf(value: unknown): Approval | null {
  */
 function documentNoteBody(
   body: unknown,
-): Pick<DocumentNote, "text" | "requestedStatus"> & { state?: NoteState; private?: boolean | null; approval?: Approval | null } {
+): Pick<DocumentNote, "text" | "requestedStatus"> & { state?: NoteState; private?: boolean | null; approval?: Approval | null; images?: NoteImage[] } {
   if (!isObject(body)) throw new MarkError(400, "Expected a JSON object");
   const approval = body["approval"];
   const checked = approval === null || approval === undefined ? null : approvalOf(approval);
   if (approval != null && checked === null) throw new MarkError(400, "approval must be {step, state} with a known step and state");
+  const images = imageList(body);
   return {
-    text: note(body["text"]),
+    text: note(body["text"]) ?? ((images ?? []).length > 0 ? IMAGE_ONLY_TEXT : null),
+    ...(images === undefined ? {} : { images }),
     requestedStatus: requestedStatus(body["requestedStatus"]),
     ...("state" in body ? { state: noteState(body["state"]) } : {}),
     ...("private" in body ? { private: privacy(body["private"]) } : {}),
@@ -367,7 +415,7 @@ function documentNoteBody(
 /** A record's saved note, or null when it has none (or one this version can't read). */
 export function storedNote(value: unknown): DocumentNote | null {
   if (!isObject(value)) return null;
-  const { text, requestedStatus: status, created, updated, state, resolvedFrom, private: locked, statusSeen, approval, ...unknown } = value;
+  const { text, requestedStatus: status, created, updated, state, resolvedFrom, private: locked, statusSeen, approval, images: _images, ...unknown } = value;
   const textOrNull = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v : null);
   if (typeof created !== "string" || typeof updated !== "string") return null;
   // Fields this version doesn't know are kept, as on a highlight
@@ -381,6 +429,8 @@ export function storedNote(value: unknown): DocumentNote | null {
   if (from !== undefined && from !== "open") found.resolvedFrom = from;
   if (typeof locked === "boolean") found.private = locked;
   if (typeof statusSeen === "string") found.statusSeen = statusSeen;
+  const images = imagesOf(value);
+  if (images.length > 0) found.images = images;
   return found;
 }
 
@@ -392,11 +442,13 @@ function hasMarks(record: MarksRecord): boolean {
 /** A note moved onto a document that has one: its comment added below, its status only if there's none. */
 function mergedNote(dest: DocumentNote | null, moved: DocumentNote | null): DocumentNote | null {
   if (dest === null || moved === null) return dest ?? moved;
+  const images = [...(dest.images ?? []), ...(moved.images ?? [])];
   return {
     ...dest,
     text: [dest.text, moved.text].filter((t): t is string => t !== null).join("\n\n") || null,
     requestedStatus: dest.requestedStatus ?? moved.requestedStatus,
     ...((dest.approval ?? moved.approval) === undefined ? {} : { approval: dest.approval ?? moved.approval }),
+    ...(images.length === 0 ? {} : { images }),
     ...(dest.replies || moved.replies ? { replies: mergedReplies(dest.replies, moved.replies) } : {}),
     updated: now(),
   };
@@ -576,8 +628,19 @@ export class MarksStore {
   // What this store last left in each record it changed: its text, null if removed
   private readonly written = new Map<string, string | null>();
 
+  /** The screenshots its notes point at. */
+  readonly images: NoteImages;
+
   constructor(dataDir: string) {
     this.folder = path.join(dataDir, "marks");
+    this.images = new NoteImages(dataDir);
+  }
+
+  /** Refuses a record pointing at an image that isn't kept. */
+  private async checkKept(images: readonly NoteImage[] = []): Promise<void> {
+    for (const image of images) {
+      if (!(await this.images.has(image))) throw new MarkError(400, "The image isn't in Folio's folder any more: add it again");
+    }
   }
 
   private file(id: string): string {
@@ -746,6 +809,9 @@ export class MarksStore {
     const changes: Partial<Pick<Highlight, "color" | "note">> = {};
     if ("color" in body) changes.color = color(body["color"]);
     if ("note" in body) changes.note = note(body["note"]);
+    // A note deleted takes its screenshots with it, unless they're given: then they're the whole note
+    const images = imageList(body) ?? (changes.note === null ? [] : undefined);
+    if (changes.note === null && images !== undefined && images.length > 0) changes.note = IMAGE_ONLY_TEXT;
     const loop: { state?: NoteState; private?: boolean | null } = {};
     if ("state" in body) loop.state = noteState(body["state"]);
     if ("private" in body) loop.private = privacy(body["private"]);
@@ -753,16 +819,19 @@ export class MarksStore {
     const section = "section" in body ? sectionPath(body["section"]) : undefined;
     // Where the agent's passage was found: it becomes the quote
     const replacement = "replacement" in body ? anchorOf(body["replacement"]) : undefined;
-    const edited = Object.keys(changes).length > 0 || Object.keys(loop).length > 0;
+    const edited = Object.keys(changes).length > 0 || Object.keys(loop).length > 0 || images !== undefined;
     const id = recordId(file);
     return this.serially(async () => {
+      await this.checkKept(images);
       const record = await this.writable(id);
       const old = find(record, highlightId);
+      if (images !== undefined && images.length > 0 && changes.note === undefined && old.note === null) changes.note = IMAGE_ONLY_TEXT;
       // New wording is new feedback: it goes with the next round, whatever the note's state
-      if (changes.note !== undefined && changes.note !== old.note && loop.state === undefined) loop.state = "open";
+      const reworded = (changes.note !== undefined && changes.note !== old.note) || (images !== undefined && !sameImages(images, old.images));
+      if (reworded && loop.state === undefined) loop.state = "open";
       const { section: oldSection, ...rest } = withLoop(old, loop);
       const highlight: Highlight = {
-        ...rest,
+        ...withImages(rest, images),
         ...changes,
         ...withSection(section ?? oldSection ?? []),
         updated: edited ? now() : old.updated,
@@ -829,9 +898,12 @@ export class MarksStore {
    * removed. Returns it, or null.
    */
   setNote(file: string, body: unknown): Promise<DocumentNote | null> {
-    const { text, requestedStatus: status, approval: asked, ...loop } = documentNoteBody(body);
+    const { text, requestedStatus: status, approval: asked, images: given, ...loop } = documentNoteBody(body);
+    // A comment deleted takes its screenshots with it
+    const images = given ?? (text === null ? [] : undefined);
     const id = recordId(file);
     return this.serially(async () => {
+      await this.checkKept(images);
       const record = (await this.writable(id)) ?? emptyRecord();
       const old = storedNote(record.documentNote);
       const time = now();
@@ -839,14 +911,17 @@ export class MarksStore {
       // new feedback goes with the next round
       const approval = asked === undefined ? old?.approval : (asked ?? undefined);
       const sameApproval = approval?.step === old?.approval?.step && approval?.state === old?.approval?.state;
-      const edited = old !== null && (text !== old.text || status !== old.requestedStatus || !sameApproval);
+      const edited = old !== null && (text !== old.text || status !== old.requestedStatus || !sameApproval || (images !== undefined && !sameImages(images, old.images)));
       if (edited && loop.state === undefined) loop.state = "open";
       const { approval: _old, ...kept } = old ?? {};
       const saved =
         text === null && status === null && approval === undefined
           ? null
           : withLoop(
-              { ...kept, text, requestedStatus: status, ...(approval === undefined ? {} : { approval }), created: old?.created ?? time, updated: time },
+              withImages<DocumentNote>(
+                { ...kept, text, requestedStatus: status, ...(approval === undefined ? {} : { approval }), created: old?.created ?? time, updated: time },
+                images,
+              ),
               loop,
             );
       await this.write(id, await refreshed(withNote(record, saved), file));
@@ -871,11 +946,13 @@ export class MarksStore {
    * the note with its replies.
    */
   reply(file: string, highlightId: string | null, body: unknown): Promise<Highlight | DocumentNote> {
-    const { author: by, text, addressed, passage, choice, options, asks } = replyBody(body);
+    const { author: by, text, addressed, passage, choice, options, asks, images } = replyBody(body);
+    checkCount(images);
     if (passage !== null && highlightId === null) throw new MarkError(400, "A passage goes with a note on a passage");
     if ((choice !== null || options !== null) && highlightId === null) throw new MarkError(400, "Options and choices go with a note on a passage");
     const id = recordId(file);
     return this.serially(async () => {
+      await this.checkKept(images);
       const record = await this.writable(id);
       const reply: Reply = {
         id: randomBytes(8).toString("hex"),
@@ -885,6 +962,7 @@ export class MarksStore {
         ...(choice === null ? {} : { choice }),
         ...(options === null ? {} : { options }),
         ...(asks ? { kind: "question" as const } : {}),
+        ...(images.length === 0 ? {} : { images }),
       };
       if (highlightId === null) {
         const old = storedNote(record?.documentNote);
@@ -914,25 +992,27 @@ export class MarksStore {
    */
   editReply(file: string, highlightId: string | null, replyId: string, body: unknown): Promise<Highlight | DocumentNote> {
     if (!isObject(body)) throw new MarkError(400, "Expected a JSON object");
-    const text = string(body["text"], "text", MAX_REPLY, 1);
-    if (text.trim() === "") throw new MarkError(400, "text must not be blank");
+    // Absent keeps the reply's screenshots
+    const images = imageList(body);
+    const text = replyText(body["text"], images);
     // Absent keeps the reply's choice, null removes it
     const choice = !("choice" in body) ? undefined : body["choice"] === null ? null : optionIndex(body["choice"]);
     if (choice != null && highlightId === null) throw new MarkError(400, "A choice goes with a decision");
     const id = recordId(file);
     return this.serially(async () => {
+      await this.checkKept(images);
       const record = await this.writable(id);
       const at = now();
       if (highlightId === null) {
         const old = storedNote(record?.documentNote);
         if (record === null || old === null) throw new MarkError(404, "The document has no note");
-        const note = { ...withEditedReply(old, replyId, text, at), updated: at };
+        const note = { ...withEditedReply(old, replyId, text, at, undefined, images), updated: at };
         await this.write(id, await refreshed(withNote(record, note), file));
         return note;
       }
       const old = find(record, highlightId);
       checkChoice(old, choice ?? null, { kind: "user" });
-      const highlight = { ...withEditedReply(old, replyId, text, at, choice), updated: at };
+      const highlight = { ...withEditedReply(old, replyId, text, at, choice, images), updated: at };
       const highlights = (record as MarksRecord).highlights.map((h) => (h === old ? highlight : h));
       await this.write(id, await refreshed({ ...(record as MarksRecord), highlights }, file));
       return highlight;

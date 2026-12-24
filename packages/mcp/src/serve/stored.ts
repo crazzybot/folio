@@ -14,6 +14,7 @@ import { liveAgents } from "../../../core/src/agents";
 import { filesOnOtherBranches } from "../../../core/src/git";
 import { realPath } from "../../../core/src/marks";
 import {
+  collectImages,
   collectSnapshots,
   confirmation,
   finishRemovals,
@@ -51,10 +52,11 @@ export class StoredRoutes {
 
   constructor(private readonly options: StoredOptions) {}
 
-  /** At the app's start: finish what a removal cut short, and drop the versions nothing uses. */
+  /** At the app's start: finish what a removal cut short, and drop the versions and screenshots nothing uses. */
   async tidy(): Promise<void> {
     await finishRemovals(this.options.stores.dataDir, this.options.trash);
     await collectSnapshots(this.options.stores);
+    await collectImages(this.options.stores);
   }
 
   private async scanWithAgents(open: string | null): Promise<StoredScan> {

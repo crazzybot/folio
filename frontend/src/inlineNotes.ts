@@ -21,6 +21,7 @@
 
 import { NOTE_ICON_LABELS, noteIconMarkup } from "./noteIcons";
 import type { NoteIconKind } from "./noteIcons";
+import { countLabel, SCREENSHOT_ICON_PATH } from "./screenshots";
 import type { LatestMessage } from "./threads";
 
 export interface InlineNote {
@@ -34,6 +35,8 @@ export interface InlineNote {
   by?: string | null;
   /** Its place in the review loop, shown as the margin icon is (noteIcons.ts). */
   icon?: NoteIconKind;
+  /** How many screenshots the text shown has. */
+  images?: number;
   /** With replies: the latest message, shown in place of the note; the whole thread is in the popover. */
   latest?: LatestMessage | null;
 }
@@ -85,6 +88,17 @@ function skipped<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   el.setAttribute("contenteditable", "false");
   el.className = className;
   return el;
+}
+
+/** The icon with the count after a note's text; nothing for a note without screenshots. */
+function screenshotCount(count = 0): HTMLElement[] {
+  if (count === 0) return [];
+  const el = skipped("span", "folio-inline-note-images");
+  el.title = countLabel(count);
+  el.setAttribute("role", "img");
+  el.setAttribute("aria-label", countLabel(count));
+  el.innerHTML = `<svg width="1em" height="1em" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${SCREENSHOT_ICON_PATH}"/></svg>${count}`;
+  return [el];
 }
 
 /** A cell's text as shown: KaTeX math by its rendered text, not its MathML and TeX source as well. */
@@ -168,14 +182,15 @@ export function placeInlineNotes(article: HTMLElement, notes: readonly InlineNot
           fresh.textContent = "New";
           summary.append(" ", fresh);
         }
-        item.append(by, text, summary);
+        // Beside the name: the text is cut after three lines, and is a block of its own
+        item.append(by, ...screenshotCount(note.images), text, summary);
       } else {
         if (note.by) {
           const by = skipped("strong", "folio-inline-note-by");
           by.textContent = `${note.by}: `;
           item.append(by);
         }
-        item.append(note.note);
+        item.append(note.note, ...screenshotCount(note.images));
       }
       list.append(item);
     });
