@@ -42,6 +42,10 @@ pick them up as they arrive.
    Otherwise, after a message alone, wait again as in step 1, with the
    `since` it came with.
 
+   Look at the screenshots of a note or message before you act on it. The
+   new ones come as images after the text, named as in it ("Screenshot 1");
+   open the others from their path when you need them.
+
    When it returns notes, address them as `/folio:review` does:
    - Revise each document with your own editing tools. Keep its structure
      and language, and change only what the notes ask for. A status change

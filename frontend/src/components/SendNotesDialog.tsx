@@ -4,7 +4,9 @@ import { defaultSelection, picked } from "../sending";
 import type { Picked, SendGroup, SendItem } from "../sending";
 import { getItem, setItem } from "../storage";
 import { threadSummary } from "../threads";
-import type { AgentSession, SendMessage } from "../types";
+import { textWith } from "../screenshots";
+import type { AgentSession, NoteImage, SendMessage } from "../types";
+import { ScreenshotFields, useScreenshotBox } from "./Screenshots";
 import { agentNames, listed, recipientsOf, sessionLabels } from "../agents";
 import LivePill from "./LivePill";
 import SessionMenu from "./SessionMenu";
@@ -18,6 +20,7 @@ const TAB_KEY = "folio.sendDialogTab";
 // closing the dialog doesn't lose it, and never stored. A message on its
 // own, and what it's about, are written in Messages (request-answers.md)
 let draft = "";
+let draftImages: readonly NoteImage[] = [];
 
 /**
  * Write `text` to the clipboard. False when the page can't: outside a secure
@@ -125,6 +128,11 @@ export default function SendNotesDialog({
   const [showSent, setShowSent] = useState(false);
   const [status, setStatus] = useState<"idle" | "copied" | "sent" | "manual">("idle");
   const [message, setMessage] = useState(draft);
+  const [images, setImages] = useState(draftImages);
+  const box = useScreenshotBox(images, (next) => {
+    draftImages = next;
+    setImages(next);
+  });
   const live = agents.length > 0;
   const recorded = useRef(false);
 
@@ -143,9 +151,9 @@ export default function SendNotesDialog({
   const picks = useMemo(() => picked(groups, selected), [groups, selected]);
   const count = picks.reduce((n, p) => n + p.highlights.length + (p.note === undefined ? 0 : 1), 0);
   // The message goes with the notes: none ticked, none sent
-  const said = count > 0 ? message.trim() : "";
-  const notes = useMemo(() => format(picks, { text: said }), [format, picks, said]);
-  const ready = count > 0;
+  const said = count > 0 ? (textWith(message, images)?.trim() ?? "") : "";
+  const notes = useMemo(() => format(picks, { text: said, ...(said === "" ? {} : { images }) }), [format, picks, said, images]);
+  const ready = count > 0 && !box.adding;
   // Each ticked document's notes go to one session: the menu picks it when
   // several take them. None ticked yet: who would get the listed ones
   const { targets, choice } = useMemo(
@@ -194,9 +202,10 @@ export default function SendNotesDialog({
     if (recorded.current) return;
     recorded.current = true;
     const to = agent === null ? [] : targets.map((a) => a.pid);
-    onSent(picks, markSent, agent, said === "" ? null : { text: said, to });
+    onSent(picks, markSent, agent, said === "" ? null : { text: said, to, ...(images.length === 0 ? {} : { images }) });
     // Said: the next dialog starts empty
     draft = "";
+    draftImages = [];
   };
 
   const changeMessage = (text: string) => {
@@ -418,7 +427,7 @@ export default function SendNotesDialog({
 
         {/* A message frames the notes it goes with; one on its own is written in Messages */}
         {count > 0 && (
-          <div className={styles.message}>
+          <div className={styles.message} {...box.props}>
             <label htmlFor={messageId} className={styles.messageLabel}>
               Message with these notes
             </label>
@@ -430,6 +439,7 @@ export default function SendNotesDialog({
               placeholder={live ? `Tell ${agentNames(targets)} what to do with these notes` : "Goes first in the text, before the notes"}
               onChange={(e) => changeMessage(e.target.value)}
             />
+            <ScreenshotFields box={box} />
           </div>
         )}
 

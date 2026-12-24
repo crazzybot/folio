@@ -97,6 +97,8 @@ export function createDemoSource(base: string, storage: MarksStorage | null = br
       snapshot: async (docId) => (await reads()).snapshot(docId),
       markFolder: async (folder) => (await reads()).markFolder(folder),
     },
+    // Its marks are in localStorage, which a few images would fill
+    images: null,
     marks: {
       list: async () => (await marks()).list(),
       addHighlight: async (docId, body) => (await marks()).addHighlight(docId, body),

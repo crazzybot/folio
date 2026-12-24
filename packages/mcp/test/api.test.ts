@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { stableId } from "../../core/src/scanner";
+import { png } from "../../core/test/fixtures";
 import { callSocket } from "../src/serve/client";
 import { Daemon } from "../src/serve/daemon";
 
@@ -156,5 +157,37 @@ describe("git", () => {
     expect(round.documents.map((d) => d.location)).toEqual(["docs/plain.md"]);
     expect((await api("GET", w("git/round?location=elsewhere"))).body).toEqual({ round: null });
     expect((await api("GET", w(`git/last-commit/${PLAIN}`))).body).toMatchObject({ commit: { subject: "Fixture" } });
+  });
+});
+
+describe("screenshots", () => {
+  const upload = (body: Buffer | string, headers: Record<string, string> = { "x-folio-token": token }) =>
+    fetch(`${base}${w("images")}`, { method: "POST", headers: { "content-type": "image/png", ...headers }, body: new Uint8Array(Buffer.from(body as string)) });
+
+  it("keeps an image, gives it back, and puts it on a note", async () => {
+    const kept = await upload(png(800, 600));
+    expect(kept.status).toBe(200);
+    const image = (await kept.json()) as { sha1: string };
+    expect(image).toMatchObject({ type: "png", width: 800, height: 600 });
+    const got = await fetch(`${base}${w(`images/${image.sha1}`)}`, { headers: { "x-folio-token": token } });
+    expect(got.headers.get("content-type")).toBe("image/png");
+    expect(Buffer.from(await got.arrayBuffer()).equals(png(800, 600))).toBe(true);
+
+    const added = (await api("POST", w(`marks/${PLAIN}/highlights`), highlight)).body as { id: string };
+    const noted = await api("PATCH", w(`marks/${PLAIN}/highlights/${added.id}`), { note: "Look", images: [image] });
+    expect(noted.body).toMatchObject({ note: "Look", images: [image] });
+    const replied = await api("POST", w(`marks/${PLAIN}/replies`), { highlightId: added.id, text: "And here", images: [image] });
+    expect(replied.body).toMatchObject({ replies: [{ text: "And here", images: [image] }] });
+    expect((await api("GET", w("marks"))).body).toMatchObject({ imagesFolder: path.join(dataDir, "images") });
+    await api("DELETE", w(`marks/${PLAIN}/highlights/${added.id}`));
+  });
+
+  it("refuses one without the token, too large, or that isn't a PNG or JPEG", async () => {
+    expect((await upload(png(800, 600), {})).status).toBe(401);
+    expect((await fetch(`${base}${w(`images/${"a".repeat(40)}`)}`)).status).toBe(401);
+    expect((await upload('<svg xmlns="http://www.w3.org/2000/svg"/>')).status).toBe(400);
+    expect((await upload(Buffer.concat([png(10, 10), Buffer.alloc(5 * 1024 * 1024)]))).status).toBe(413);
+    expect((await api("GET", w(`images/${"a".repeat(40)}`))).status).toBe(404);
+    expect((await api("GET", w("images/..%2Fmarks"))).status).toBe(404);
   });
 });

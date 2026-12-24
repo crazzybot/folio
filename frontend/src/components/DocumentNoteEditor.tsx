@@ -6,7 +6,8 @@ import type { NoteChanges } from "../dataSource";
 import { answeredBy, loopKind, UNRESOLVE_TITLE, type AgentProgress } from "../sending";
 import { documentNoteUnsent, normaliseStatus, requestPending, statusChoices, statusNew } from "../status";
 import { canReply, newReplies } from "../threads";
-import type { DocumentNote, NoteState } from "../types";
+import { imagesOf, sameImages } from "../screenshots";
+import type { DocumentNote, NoteImage, NoteState } from "../types";
 import { useDragOffset } from "../useDragOffset";
 import { visibleWidth } from "../viewport";
 import AgentElsewhere from "./AgentElsewhere";
@@ -14,6 +15,7 @@ import type { ElsewhereHint } from "./AgentElsewhere";
 import LockIcon from "./LockIcon";
 import NoteStateIcon from "./NoteStateIcon";
 import NoteThread from "./NoteThread";
+import { ScreenshotFields, useScreenshotBox } from "./Screenshots";
 import StatusIcon from "./StatusIcon";
 import SessionMenu from "./SessionMenu";
 import styles from "./DocumentNoteEditor.module.css";
@@ -51,7 +53,7 @@ interface DocumentNoteEditorProps {
   /** Save what changed (null: nothing) and send the note to `sendTo` on its own. */
   onSaveAndSend?: (changes: NoteChanges | null) => void;
   /** Save the user's reply (replyId null: a new one) and send the note to `sendTo` on its own. */
-  onReplyAndSend?: (reply: { text: string; replyId: string | null }) => void;
+  onReplyAndSend?: (reply: { text: string; replyId: string | null; images: readonly NoteImage[] }) => void;
   /** The agent working on the sent note ("Claude Code"): it took it. Null while it waits. */
   pickedBy?: string | null;
   /** The agent the note was sent to, while the user waits on its answer. */
@@ -60,8 +62,8 @@ interface DocumentNoteEditorProps {
   /** Change where the note is in the review loop (docs/design/sending-notes.md). */
   onSetState: (state: NoteState) => void;
   /** The user's reply to the note, and that they saw its thread (docs/design/agent-integration.md). */
-  onReply: (text: string) => void;
-  onEditReply: (replyId: string, text: string) => void;
+  onReply: (text: string, images: readonly NoteImage[]) => void;
+  onEditReply: (replyId: string, text: string, images: readonly NoteImage[]) => void;
   onDeleteReply: (replyId: string) => void;
   /** The note was opened with new replies, or with the status it asked for newly reached. */
   onSeen: () => void;
@@ -104,6 +106,8 @@ export default function DocumentNoteEditor({
   );
   const [other, setOther] = useState(requested !== null && !statuses.includes(requested) ? requested : "");
   const [text, setText] = useState(note?.text ?? "");
+  const [images, setImages] = useState<readonly NoteImage[]>(() => imagesOf(note ?? {}));
+  const box = useScreenshotBox(images, setImages);
   // Replied to: the comment is part of the conversation, and stays as it was answered
   const answered = (note?.replies?.length ?? 0) > 0;
   // Not for the agent: the comment stays out of the loop; a status change is still sent
@@ -123,7 +127,9 @@ export default function DocumentNoteEditor({
             ? requested
             : null
           : choice,
+    // Screenshots with no words get theirs from the store
     text: text.trim() === "" ? null : text,
+    images,
     private: locked ? true : null,
   });
   const dirty = () => {
@@ -131,6 +137,7 @@ export default function DocumentNoteEditor({
     return (
       next.requestedStatus !== (note?.requestedStatus ?? null) ||
       next.text !== (note?.text ?? null) ||
+      !sameImages(images, imagesOf(note ?? {})) ||
       locked !== (note?.private === true)
     );
   };
@@ -149,9 +156,9 @@ export default function DocumentNoteEditor({
   // Not for a private note, which is never sent, or before there's a note
   const canSend = sendTo !== null && onSaveAndSend !== undefined && note?.private !== true;
   // Save waits for a change: a status, the comment or Not for the agent
-  const changed = dirty();
+  const changed = dirty() && !box.adding;
   // Send also sends a saved note that hasn't gone yet, or a status change still to make
-  const unsent = changed || documentNoteUnsent(currentStatus, note);
+  const unsent = !box.adding && (changed || documentNoteUnsent(currentStatus, note));
   const saveAndSend = () => {
     if (!canSend || !unsent) return;
     onSaveAndSend(dirty() ? changes() : null);
@@ -204,7 +211,7 @@ export default function DocumentNoteEditor({
           saveAndSend();
         } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
           e.preventDefault();
-          save();
+          if (!box.adding) save();
         } else if (e.key === "Escape") {
           // Closing keeps what was written, however it's closed
           e.preventDefault();
@@ -298,7 +305,7 @@ export default function DocumentNoteEditor({
 
       {/* Answered: the comment is the thread's first message, no longer editable */}
       {!answered && (
-        <>
+        <div className={styles.comment} {...box.props}>
           <label className={styles.label} htmlFor={`${id}-text`}>
             Comment
           </label>
@@ -311,7 +318,8 @@ export default function DocumentNoteEditor({
             rows={4}
             maxLength={10_000}
           />
-        </>
+          <ScreenshotFields box={box} />
+        </div>
       )}
 
       {/* The thread: the saved note's replies, or a reply to an imported note */}
@@ -319,7 +327,7 @@ export default function DocumentNoteEditor({
         <div className={styles.thread}>
           <NoteThread
             thread={note}
-            note={answered && note.text !== null ? { text: note.text, author: note.author, at: note.created } : undefined}
+            note={answered && note.text !== null ? { text: note.text, author: note.author, at: note.created, images: imagesOf(note) } : undefined}
             onReply={onReply}
             onEditReply={onEditReply}
             onDeleteReply={onDeleteReply}

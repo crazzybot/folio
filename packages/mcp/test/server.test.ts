@@ -6,6 +6,7 @@ import type { JSONRPCMessage } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
 import { postMessage } from "../../core/src/agents";
 import { MarksStore, realPath } from "../../core/src/marks";
+import { png } from "../../core/test/fixtures";
 import { Folio } from "../src/folio";
 import { createServer } from "../src/server";
 import type { ServerOptions } from "../src/server";
@@ -134,5 +135,23 @@ describe("the MCP server", () => {
     const { text } = await callTool("folio_wait_for_review", { timeoutSeconds: 10 });
     expect(text.startsWith(`Message from the user, about ${doc}: Implement it\n\n---\n`)).toBe(true);
     expect(text).toContain(`It's about the document ${doc}: read it first`);
+  });
+
+  it("returns a note's screenshots as images, each named", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "folio-mcp-root-"));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "folio-mcp-data-"));
+    const doc = path.join(root, "plan.md");
+    writeFileSync(doc, "# Plan\n\nWe ship on Friday.\n");
+    const store = new MarksStore(dataDir);
+    const image = await store.images.save(png(800, 600));
+    const h = await store.addHighlight(doc, { color: "yellow", quote: { exact: "ship on Friday", prefix: "", suffix: "" }, position: { start: 3, end: 17 } });
+    await store.updateHighlight(doc, h.id, { note: "Which Friday?", images: [image] });
+    const { request } = await session(new Folio({ root, dataDir, settings: () => ({}), watch: false }), "claude-code");
+    const { result } = (await request("tools/call", { name: "folio_get_review_notes", arguments: {} })) as { result: { content: Record<string, string>[] } };
+    expect(result.content[0]?.["text"]).toContain("look at each before you act on its note");
+    expect(result.content.slice(1)).toEqual([
+      { type: "text", text: `Screenshot 1, note ${h.id.slice(0, 8)}` },
+      { type: "image", mimeType: "image/png", data: png(800, 600).toString("base64") },
+    ]);
   });
 });

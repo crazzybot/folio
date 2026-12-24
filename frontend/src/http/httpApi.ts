@@ -20,12 +20,13 @@ import type {
   Highlight,
   MarksListing,
   MessageRequest,
+  NoteImage,
   NavigationState,
   SearchResult,
   SentRound,
   WorkRound,
 } from "../types";
-import { apiClient } from "./client";
+import { ApiError, apiClient } from "./client";
 import type { ApiClient } from "./client";
 import { EventStream } from "./events";
 import { MessagesPane } from "./messagesPane";
@@ -82,7 +83,7 @@ function navigationState(): NavigationState {
 }
 
 /** The API's calls for a workspace's data, over the server's API and events: a tab's, and the desktop app page's (shell.ts). */
-export type ServerData = Pick<DesktopApi, "listDocuments" | "getDocumentContent" | "searchDocuments" | "listAttachments" | "marks" | "reads" | "onWorkspaceChange"> & {
+export type ServerData = Pick<DesktopApi, "listDocuments" | "getDocumentContent" | "searchDocuments" | "listAttachments" | "marks" | "images" | "reads" | "onWorkspaceChange"> & {
   folioServer: Pick<FolioServerApi, "newer" | "onNewer">;
   git: Pick<DesktopApi["git"], "state" | "lastCommit" | "onChange" | "round">;
   agents: Pick<DesktopApi["agents"], "list" | "onChange">;
@@ -115,13 +116,24 @@ export function serverData(client: ApiClient, events: EventStream): ServerData {
       forget: (recordId) => call<void>("POST", "marks/forget", { recordId }),
       send: (docs, markSent, agent = null, message = null) => call<SentRound>("POST", "marks/send", { docs, markSent, agent, message }),
       unsend: (round) => call<void>("POST", "marks/unsend", { round }),
-      reply: (docId, highlightId, text, choice) => call<Highlight | DocumentNote>("POST", `marks/${enc(docId)}/replies`, { highlightId, text, choice }),
-      editReply: (docId, highlightId, replyId, text, choice) =>
-        call<Highlight | DocumentNote>("PATCH", `marks/${enc(docId)}/replies/${enc(replyId)}`, { highlightId, text, choice }),
+      reply: (docId, highlightId, text, choice, images) =>
+        call<Highlight | DocumentNote>("POST", `marks/${enc(docId)}/replies`, { highlightId, text, choice, images }),
+      editReply: (docId, highlightId, replyId, text, choice, images) =>
+        call<Highlight | DocumentNote>("PATCH", `marks/${enc(docId)}/replies/${enc(replyId)}`, { highlightId, text, choice, images }),
       deleteReply: (docId, highlightId, replyId) =>
         call<Highlight | DocumentNote>("DELETE", `marks/${enc(docId)}/replies/${enc(replyId)}${highlightId === null ? "" : `?highlight=${enc(highlightId)}`}`),
       markSeen: (docId, highlightId, status = null) => call<void>("POST", `marks/${enc(docId)}/seen`, { highlightId, status }),
       onChange: (callback) => events.on("marks:changed", () => callback()),
+    },
+
+    images: {
+      add: (image) =>
+        client.upload<NoteImage>("images", image).catch((err: unknown) => {
+          // A server from before there were screenshots, still running after an update
+          if (err instanceof ApiError && err.status === 404) throw new ApiError(404, "Restart the Folio server to add screenshots: the one running is older");
+          throw err;
+        }),
+      read: (sha1) => client.bytes(`images/${enc(sha1)}`),
     },
 
     reads: {

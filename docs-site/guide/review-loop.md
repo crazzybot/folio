@@ -228,7 +228,8 @@ Review Loop** (below).
   before the notes; **Copy** puts it at the top of the copied text.
   Enter starts a new line; `⌘↩` / `Ctrl+Enter` sends. What you type
   stays in the box until you send it, also if you close the dialog. To
-  send a message on its own, use **Messages** (below).
+  send a message on its own, use **Messages** (below). Both take
+  [screenshots](./marking-up#screenshots).
 - **Notes in other documents.** Opened from a document's **Send**, the
   dialog lists that document's notes only. When other documents have notes
   you haven't sent, such as answers to the agent's questions, a bar at the
@@ -500,6 +501,12 @@ followed by its replies so far, yours and the agent's. A message from the
 **Message** box comes first, as "Message from the user: …", or
 "Message from the user, about /path/to/spec.md: …".
 Highlights without a note, and notes marked **Not for the agent**, are never sent.
+
+Your [screenshots](./marking-up#screenshots) are named under their note, with
+their caption and their file in `~/.folio/images`. An agent that gets your
+notes through Folio's MCP server is also shown the new ones, up to 5 at a
+time. One you paste the copied text to has to open the files, and may ask
+you first.
 
 `⇧⌘C` / `Ctrl+Shift+C` copies the unsent notes without opening the dialog.
 **Settings → Review notes** changes the instructions at the top of the text,

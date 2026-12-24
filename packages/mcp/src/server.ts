@@ -10,8 +10,9 @@ import type { CallToolResult, ServerContext } from "@modelcontextprotocol/server
 import { z } from "zod";
 import { addNotesInput, listInput, notesInput, replyInput } from "./schemas";
 import { defaultDataDir } from "../../core/src/marks";
+import { NOTE_IMAGE_TYPES, NoteImages } from "../../core/src/noteImages";
 import { agentName, FolioError } from "./folio";
-import type { FolioSession } from "./folio";
+import type { FolioSession, ShownImage } from "./folio";
 import { launcherWord, shellWord } from "./launcher";
 import { ServerTooOld } from "./serve/client";
 import { openDeps, openWorkspace } from "./serve/open";
@@ -19,9 +20,30 @@ import type { OpenDeps } from "./serve/open";
 import { VERSION } from "./version";
 
 const text = (value: string): CallToolResult => ({ content: [{ type: "text", text: value }] });
+
+/**
+ * `value` with the round's new screenshots after it, each named first. The
+ * process reads the files itself: the Folio server only names them. One
+ * that can't be read still has its path in the text.
+ */
+async function withImages(value: string, images: readonly ShownImage[] = [], dataDir: string): Promise<CallToolResult> {
+  const kept = new NoteImages(dataDir);
+  const content: CallToolResult["content"] = [{ type: "text", text: value }];
+  for (const { label, sha1 } of images) {
+    const image = await kept.read(sha1);
+    if (image === null) continue;
+    content.push({ type: "text", text: label }, { type: "image", data: image.bytes.toString("base64"), mimeType: NOTE_IMAGE_TYPES[image.type] });
+  }
+  return { content };
+}
+
 // Under the tool-call timeouts of the clients we know; the agent calls again
 const DEFAULT_WAIT_SECONDS = 240;
 const PROGRESS_MS = 15_000;
+
+/** What to do with the screenshots after the text, when there are some. */
+const lookAt = (images: readonly ShownImage[] | undefined): string =>
+  images === undefined ? "" : "The user's new screenshots follow this text, named as in it: look at each before you act on its note. ";
 
 const refusal =(value: string): CallToolResult => ({ content: [{ type: "text", text: value }], isError: true });
 
@@ -95,6 +117,7 @@ export function createServer(folio: FolioSession, options: ServerOptions = {}): 
       description:
         "Get the review notes the user left in Folio on documents in this project: each quoted passage with its file, lines and section, " +
         "the user's comment, the replies so far, and notes on documents as a whole (including status changes to make). " +
+        "A note's screenshots are named in the text with their file; the new ones come as images after it: look at them before acting on the note. " +
         "Without paths, every document with notes not yet sent to you. " +
         "Then edit the documents yourself to address the notes, keeping each document's structure and language; Folio never edits files. " +
         "Answer every note you acted on or have a question about with folio_reply. " +
@@ -111,12 +134,15 @@ export function createServer(folio: FolioSession, options: ServerOptions = {}): 
               "notes the user marked private are never sent.",
           );
         }
-        return text(
+        return withImages(
           `${notes.text}\n\n---\n` +
+            lookAt(notes.images) +
             "Answer each note with folio_reply: noteId as given after \"note\" on its location line; " +
             "for a document's overall note or status change, its path instead. " +
             "Set addressed when you changed the document to address it, recording the user's answer to your question included; leave it out to ask a question or explain why not. " +
             "When your edit replaced a note's quoted text, give the new text as passage.",
+          notes.images,
+          folio.dataDir,
         );
       }),
   );
@@ -203,22 +229,28 @@ export function createServer(folio: FolioSession, options: ServerOptions = {}): 
                 "A message that asks you to stop the loop needs no answer. ";
           if (sent.notes === 0) {
             // A message alone, from the Send dialog: nothing to reply to
-            return text(
+            return withImages(
               `${sent.text}\n\n---\n` +
+                lookAt(sent.images) +
                 "This is a message from the user, sent from Folio, with no notes: do what it asks, as if they had typed it here. " +
                 about +
                 answerIt +
                 "If it asks you to stop the review loop, stop and tell them in one line. " +
                 `Otherwise, once it's done, call folio_wait_for_review with since: "${sent.since}" for the next round.`,
+              sent.images,
+              folio.dataDir,
             );
           }
-          return text(
+          return withImages(
             `${sent.text}\n\n---\n` +
+              lookAt(sent.images) +
               (sent.message === undefined ? "" : "The message at the top is from the user: it frames these notes, so do what it asks with them. " + about + answerIt) +
               "Answer each note with folio_reply: noteId as given after \"note\" on its location line; " +
               "for a document's overall note or status change, its path instead. " +
               "Set addressed when you changed the document to address it, recording the user's answer to your question included; leave it out to ask a question or explain why not. " +
               `Then call folio_wait_for_review with since: "${sent.since}" for the next round, unless the user asked you to stop.`,
+            sent.images,
+            folio.dataDir,
           );
         } finally {
           clearInterval(progress);

@@ -13,9 +13,11 @@ import { existsSync, promises as fs } from "node:fs";
 import type { Dirent } from "node:fs";
 import path from "node:path";
 import { processAlive } from "./agents";
+import { imagesOf, noteImageName } from "./markTypes";
 import type { Reply } from "./markTypes";
 import { isRecordId, locationKey, parseMarksRecord, realPath, storedNote } from "./marks";
 import type { MarksRecord, MarksStore } from "./marks";
+import { mentionedImages } from "./noteImages";
 import { parseReadRecord, versionsOf } from "./reads";
 import type { ReadsStore } from "./reads";
 import { parseAgentRecord, parseRequest, relocateRequest } from "./requests";
@@ -27,7 +29,6 @@ export type * from "./storedDataTypes";
 const DAY_MS = 24 * 60 * 60_000;
 const READ_AT_ONCE = 64;
 const REQUEST = /^([0-9a-f-]{8,64})\.json$/i;
-const SNAPSHOT = /^([0-9a-f]{40})\.md\.gz$/;
 const OTHER = "other";
 
 /** A file as it was read: one whose text differs from this changed since. */
@@ -47,6 +48,8 @@ export interface StoredItem {
   bytes: number;
   /** The versions it points at, by SHA-1: their snapshots may go with it. */
   versions: string[];
+  /** The screenshots on its notes or message, by file name: they may go with it too. */
+  images: string[];
   /** The latest time in it, in milliseconds; NaN when there's none. */
   used: number;
   counts: StoredCounts;
@@ -115,6 +118,12 @@ function marksCounts(record: MarksRecord): StoredCounts {
     highlights: record.highlights.length - noted.length,
     bookmarks: record.bookmarks.length,
   };
+}
+
+function marksImages(record: MarksRecord): string[] {
+  const own = storedNote(record.documentNote);
+  const threads = [...record.highlights, ...(own === null ? [] : [own])];
+  return threads.flatMap((t) => [t, ...(Array.isArray(t.replies) ? t.replies : [])].flatMap(imagesOf).map(noteImageName));
 }
 
 function marksUsed(record: MarksRecord): number {
@@ -191,7 +200,7 @@ async function readItems(dataDir: string): Promise<{ documents: StoredItem[]; re
         if (record === null) unreadable++;
         else {
           const versions = (record.rounds ?? []).map((r) => r.sha1);
-          documents.push({ ...base, path: record.path, versions, used: marksUsed(record), counts: marksCounts(record) });
+          documents.push({ ...base, path: record.path, versions, images: marksImages(record), used: marksUsed(record), counts: marksCounts(record) });
         }
       } else {
         const record = parseReadRecord(text);
@@ -199,7 +208,7 @@ async function readItems(dataDir: string): Promise<{ documents: StoredItem[]; re
         else {
           const read = versionsOf(record);
           const used = latest(read.map((v) => v.at));
-          documents.push({ ...base, path: record.path, versions: read.map((v) => v.sha1), used, counts: { ...NONE, read: 1 } });
+          documents.push({ ...base, path: record.path, versions: read.map((v) => v.sha1), images: [], used, counts: { ...NONE, read: 1 } });
         }
       }
     }
@@ -229,6 +238,7 @@ async function readItems(dataDir: string): Promise<{ documents: StoredItem[]; re
       ],
       bytes: Buffer.byteLength(text) + Buffer.byteLength(agentText ?? ""),
       versions: [],
+      images: imagesOf(record).map(noteImageName),
       used: latest([record.at, record.seen, record.committed?.at, agent?.taken, ...(agent?.answers ?? []).map((a) => a.at)]),
       counts: { ...NONE, messages: 1 },
     });
@@ -350,29 +360,31 @@ export async function scanStoredData(dataDir: string, context: StoredContext): P
   const elsewhere = files.length === 0 ? new Map<string, string>() : await context.onOtherBranches(files).catch(() => null);
   const deleted = new Set(elsewhere === null ? [] : gone.filter((g) => !elsewhere.has(g.file)).map((g) => g.item));
 
-  // A snapshot counts for a row when no other row points at it
+  // A snapshot or a screenshot counts for a row when no other row points at it
   const users = new Map<string, Set<unknown>>();
   const uses = (row: unknown, items: readonly StoredItem[]) => {
-    for (const version of items.flatMap((item) => item.versions)) {
-      users.set(version, (users.get(version) ?? new Set()).add(row));
+    for (const name of items.flatMap((item) => [...item.versions.map((version) => `snapshots/${version}.md.gz`), ...item.images.map((image) => `images/${image}`)])) {
+      users.set(name, (users.get(name) ?? new Set()).add(row));
     }
   };
   for (const folder of folders.values()) uses(folder, folder.items);
   uses(OTHER, others);
-  const snapshotBytes = new Map<unknown, number>();
-  for (const name of await list(path.join(dataDir, "snapshots"))) {
-    const rows = users.get(SNAPSHOT.exec(name)?.[1] ?? "");
-    const [only] = rows ?? [];
-    if (rows?.size !== 1) continue;
-    const size = await fs.stat(path.join(dataDir, "snapshots", name)).then((s) => s.size, () => 0);
-    snapshotBytes.set(only, (snapshotBytes.get(only) ?? 0) + size);
+  const ownBytes = new Map<unknown, number>();
+  for (const folder of ["snapshots", "images"]) {
+    for (const name of await list(path.join(dataDir, folder))) {
+      const rows = users.get(`${folder}/${name}`);
+      const [only] = rows ?? [];
+      if (rows?.size !== 1) continue;
+      const size = await fs.stat(path.join(dataDir, folder, name)).then((s) => s.size, () => 0);
+      ownBytes.set(only, (ownBytes.get(only) ?? 0) + size);
+    }
   }
 
   const measure = (row: unknown, items: readonly StoredItem[], first: readonly string[]) => {
     const used = Math.max(...[...items.map((item) => item.used), latest(first)].filter((ms) => !Number.isNaN(ms)));
     return {
       counts: sum(items),
-      bytes: items.reduce((total, item) => total + item.bytes, 0) + (snapshotBytes.get(row) ?? 0),
+      bytes: items.reduce((total, item) => total + item.bytes, 0) + (ownBytes.get(row) ?? 0),
       lastUsed: Number.isFinite(used) ? new Date(used).toISOString() : null,
     };
   };
@@ -501,7 +513,7 @@ export function itemsOf(row: ScannedRow, part: StoredPart): StoredItem[] {
  * No Electron imports, so it can be tested: the Trash is an argument.
  */
 
-const FOLDERS = ["marks", "reads", "requests", "snapshots"] as const;
+const FOLDERS = ["marks", "reads", "requests", "snapshots", "images"] as const;
 const REMOVING = /^removing-(\d+)-[0-9a-f]+$/;
 const DELETING = /^deleting-\d+-[0-9a-f]+$/;
 const NAMES_SHOWN = 10;
@@ -651,6 +663,16 @@ export async function removeStored(
         await fs.rename(path.join(dataDir, "snapshots", name), path.join(staged, "snapshots", name)).catch(() => {});
       }
     });
+    // The screenshots nothing left points at
+    const images = new Set(taken.flatMap((item) => item.images));
+    if (images.size > 0) {
+      const mentioned = await mentionedImages(dataDir);
+      await fs.mkdir(path.join(staged, "images"), { recursive: true });
+      for (const name of images) {
+        if (mentioned.has(name.slice(0, 40))) continue;
+        await fs.rename(path.join(dataDir, "images", name), path.join(staged, "images", name)).catch(() => {});
+      }
+    }
     if (how === "for-good") await fs.rename(removing, deleting);
     else if (taken.length > 0) await how.trash(staged);
   } catch (err) {
@@ -706,6 +728,17 @@ async function usedVersions({ marks, reads }: Pick<Stores, "marks" | "reads">): 
  */
 export function collectSnapshots(stores: Pick<Stores, "marks" | "reads">): Promise<number> {
   return stores.reads.exclusively(async () => stores.reads.snapshots.collect(await usedVersions(stores)));
+}
+
+/**
+ * Delete the screenshots nothing points at any more, a day after they were
+ * stored (note-screenshots.md §3). Not while a removal's files are out of
+ * their place (another Folio's, or one that couldn't be put back): their
+ * records would be missed.
+ */
+export async function collectImages({ dataDir, marks }: Pick<Stores, "dataDir" | "marks">, now?: number): Promise<number> {
+  if ((await fs.readdir(dataDir).catch(() => [])).some((name) => REMOVING.test(name))) return 0;
+  return marks.images.collect(await mentionedImages(dataDir), now);
 }
 
 /**

@@ -15,6 +15,7 @@ import type {
   Highlight,
   HighlightColor,
   MarksListing,
+  NoteImage,
   NoteState,
   SearchResult,
   SendDocument,
@@ -29,6 +30,8 @@ export type NewHighlight = TextAnchor & { color: HighlightColor; note: string | 
 export type HighlightChanges = {
   color?: HighlightColor;
   note?: string | null;
+  /** Its screenshots; absent, with a note, they stay. */
+  images?: readonly NoteImage[];
   state?: NoteState;
   private?: boolean | null;
   /** Where the passage is now: not an edit, so `updated` stays (empty: before the first heading). */
@@ -40,6 +43,8 @@ export type HighlightChanges = {
 export type NoteChanges = {
   text: string | null;
   requestedStatus: string | null;
+  /** Its screenshots: absent keeps them. */
+  images?: readonly NoteImage[];
   state?: NoteState;
   private?: boolean | null;
   /** A spec-kit feature's or OpenSpec change's approval (framework-presets.md §5): absent keeps it, null takes it off. */
@@ -70,6 +75,11 @@ export interface DataSource {
     /** Mark every document under `folder` ("" for all) read at its current version. */
     markFolder(folder: string): Promise<void>;
   };
+  /** Screenshots on notes (docs/design/note-screenshots.md); null where they can't be kept: the live demo. */
+  images: {
+    add(image: Blob): Promise<NoteImage>;
+    read(sha1: string): Promise<Blob>;
+  } | null;
   marks: {
     list(): Promise<MarksListing>;
     addHighlight(docId: string, body: NewHighlight): Promise<Highlight>;
@@ -87,9 +97,9 @@ export interface DataSource {
     /** Undo a round: it goes, and the notes it made sent are open again. */
     unsend(round: SentRound): Promise<void>;
     /** The user's reply to a highlight's note (highlightId null: the document's note); resolves to the note. */
-    reply(docId: string, highlightId: string | null, text: string, choice?: number): Promise<Highlight | DocumentNote>;
+    reply(docId: string, highlightId: string | null, text: string, choice?: number, images?: readonly NoteImage[]): Promise<Highlight | DocumentNote>;
     /** Change the user's latest reply to a note, while nobody has answered it (`choice` null: no pick); resolves to the note. */
-    editReply(docId: string, highlightId: string | null, replyId: string, text: string, choice?: number | null): Promise<Highlight | DocumentNote>;
+    editReply(docId: string, highlightId: string | null, replyId: string, text: string, choice?: number | null, images?: readonly NoteImage[]): Promise<Highlight | DocumentNote>;
     /** Delete the user's latest reply to a note, before it's sent; resolves to the note, in its state before the reply. */
     deleteReply(docId: string, highlightId: string | null, replyId: string): Promise<Highlight | DocumentNote>;
     /** Record that the user saw a note's thread; for the document's note, with the document's status then. */

@@ -82,6 +82,7 @@ folio/
 │   ├── headings.ts, sections.ts  # headings, and which sections changed
 │   ├── marks.ts, markTypes.ts    # highlights, notes and bookmarks in ~/.folio
 │   ├── reads.ts, snapshots.ts    # which version of each document was read
+│   ├── noteImages.ts             # the screenshots on notes
 │   ├── storedData.ts             # what's in ~/.folio, by folder
 │   ├── reviewNotes.ts            # notes as Markdown for an agent
 │   ├── sourceMap.ts              # where a highlighted quote is in the source

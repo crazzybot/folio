@@ -25,6 +25,27 @@ by its title.
 To note a whole section (a paragraph, list item, table or code block), hover
 it and click the note button in the margin.
 
+### Screenshots
+
+A note can show what you see: the running app, a design, an error. Take a
+screenshot with your system's own tool, then paste it (`⌘V` / `Ctrl+V`) in
+the box you write in, or drop an image file on it. It works in a note, a
+reply, the note on a document, the message box of **Send**, and **Messages**.
+
+- Each screenshot shows as a thumbnail under the text, with a **caption**
+  you can fill in and **×** to remove it. Click it to see it at full size.
+- A note, reply or message can have up to 5: PNG, JPEG, WebP or GIF.
+  Folio scales a large one down to 2000 pixels on its longer side.
+- Saved without any words, the note says "See the screenshot."
+- A closed note shows a small picture icon with how many it has.
+
+When the clipboard has text as well as a picture, as when you copy from a
+spreadsheet, the text is pasted. The [live demo](https://crazzybot.github.io/folio/demo/)
+doesn't take screenshots.
+
+[What the agent receives](./review-loop#what-the-agent-receives) says how
+an agent gets them.
+
 ### Several notes on one passage
 
 A passage can have more than one conversation: an agent may leave two notes

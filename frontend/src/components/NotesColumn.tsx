@@ -4,7 +4,9 @@ import { NOTE_ICON_LABELS } from "../noteIcons";
 import { collapseRank, layoutNotes } from "../notesLayout";
 import type { LayoutNote, NotesLayout } from "../notesLayout";
 import type { LatestMessage } from "../threads";
+import { countLabel } from "../screenshots";
 import NoteStateIcon from "./NoteStateIcon";
+import { ScreenshotCount } from "./Screenshots";
 import styles from "./NotesColumn.module.css";
 
 /** A highlight's note as a card in the column (docs/design/notes-column.md §2). */
@@ -18,6 +20,8 @@ export interface NoteCard {
   note: string;
   /** Who wrote it, for an agent's own note: "Question from Claude Code". */
   by: string | null;
+  /** How many screenshots the text shown has. */
+  images: number;
   /** With replies: the latest message, shown in place of the note. */
   latest: LatestMessage | null;
   /** Its passage isn't in the text any more: the card is by its section's heading. */
@@ -213,7 +217,7 @@ export default function NotesColumn({
                 type="button"
                 className={styles.open}
                 onClick={(e) => onOpen(card.id, e.currentTarget.getBoundingClientRect())}
-                aria-label={`${label}: ${text}`}
+                aria-label={`${label}: ${text}${card.images === 0 ? "" : `, ${countLabel(card.images)}`}`}
               >
                 {/* The icon heads the author's line, or starts the text when there's none */}
                 {by !== null && (
@@ -223,9 +227,13 @@ export default function NotesColumn({
                   </span>
                 )}
                 {card.where !== undefined && <em className={styles.where}>{card.where}: </em>}
-                <span className={styles.text}>
-                  {by === null && icon}
-                  {text}
+                {/* The count beside the text, not a line of its own: the card stays as short */}
+                <span className={styles.body}>
+                  <span className={styles.text}>
+                    {by === null && icon}
+                    {text}
+                  </span>
+                  <ScreenshotCount count={card.images} />
                 </span>
                 {card.latest !== null && (
                   <span className={styles.summary} title={card.latest.title}>

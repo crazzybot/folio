@@ -37,6 +37,43 @@ export type Author =
   /** A pull request comment the user imported. */
   | { kind: "github"; login: string };
 
+/** The images one note, reply or message can have. */
+export const MAX_IMAGES = 5;
+export const MAX_CAPTION = 200; // characters
+/** An image's long edge, in pixels: the page scales larger ones down (note-screenshots.md §2). */
+export const MAX_IMAGE_EDGE = 2000;
+/** The text of a note that's only screenshots: one without text is private, and never sent. */
+export const IMAGE_ONLY_TEXT = "See the screenshot.";
+
+/** A screenshot the user put on a note, reply or message (note-screenshots.md): its file's name, by content, and its size. */
+export interface NoteImage {
+  sha1: string;
+  type: "png" | "jpg";
+  width: number;
+  height: number;
+  caption?: string;
+}
+
+/** An image's file name in ~/.folio/images. */
+export function noteImageName(image: Pick<NoteImage, "sha1" | "type">): string {
+  return `${image.sha1}.${image.type}`;
+}
+
+/** `value` as an image, or null when it isn't one: its name becomes a path, so it's checked wherever a record is read. */
+export function noteImage(value: unknown): NoteImage | null {
+  if (value === null || typeof value !== "object") return null;
+  const { sha1, type, width, height, caption } = value as Record<string, unknown>;
+  const size = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0;
+  if (typeof sha1 !== "string" || !/^[0-9a-f]{40}$/.test(sha1) || (type !== "png" && type !== "jpg") || !size(width) || !size(height)) return null;
+  const words = typeof caption === "string" ? caption.replace(/\s+/g, " ").trim().slice(0, MAX_CAPTION) : "";
+  return { sha1, type, width, height, ...(words === "" ? {} : { caption: words }) };
+}
+
+/** The images of a stored note, reply or message; what isn't one is left out. */
+export function imagesOf(mark: { images?: unknown }): NoteImage[] {
+  return Array.isArray(mark.images) ? mark.images.map(noteImage).filter((image) => image !== null) : [];
+}
+
 /** An answer in a note's thread. */
 export interface Reply {
   id: string;
@@ -57,6 +94,8 @@ export interface Reply {
    * A reply with options asks too, without it. Absent: an answer.
    */
   kind?: "question";
+  /** The user's screenshots; an agent's reply has none. */
+  images?: NoteImage[];
 }
 
 /** A note's thread (agent-integration): absent fields mean none yet. */
@@ -106,6 +145,8 @@ export interface Highlight extends Thread {
   kind?: NoteKind;
   /** A decision's options, 2 to 4; the user's pick is on their reply. */
   options?: string[];
+  /** Screenshots on the user's note. */
+  images?: NoteImage[];
 }
 
 /** A bookmarked heading: its text, level and which of the same-text, same-level headings. */
@@ -141,6 +182,8 @@ export interface DocumentNote extends Thread {
    * approved it, asking for the framework's next step (framework-presets.md §5).
    */
   approval?: Approval;
+  /** Screenshots with its text. */
+  images?: NoteImage[];
 }
 
 /** Notes sent together: copied, sent to an agent in a review loop, or fetched by an agent. */

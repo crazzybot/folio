@@ -16,6 +16,10 @@ Documents to review: $ARGUMENTS
 1. Call `folio_get_review_notes`. If documents are named above, pass them as
    `paths`; otherwise leave `paths` out to get every document with notes
    not yet sent to you. If there are none, say so and stop.
+   Look at a note's screenshots before you act on it: they show what the
+   words are about. The new ones come as images after the notes, named as
+   in the text ("Screenshot 1"); open the others from their path when you
+   need them.
 2. Revise each document to address its notes, with your own editing tools.
    Keep the document's structure and the language it's written in. Change
    only what the notes ask for. A status change in a note is the user's

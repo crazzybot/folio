@@ -172,6 +172,11 @@
   font-style: italic;
 }
 
+.body {
+  display: flex;
+  align-items: flex-end;
+}
+
 /* Three lines at most: the whole thread is in the popover */
 .text {
   display: -webkit-box;

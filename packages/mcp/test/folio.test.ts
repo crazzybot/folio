@@ -7,6 +7,7 @@ import { messagesFor, postMessage, requestStop, requestStopSync, stopRequested }
 import { MarksStore, newRoundId, realPath } from "../../core/src/marks";
 import type { Highlight } from "../../core/src/marks";
 import { readRequests, writeRequest } from "../../core/src/requests";
+import { png } from "../../core/test/fixtures";
 import { agentName, Folio, FolioError } from "../src/folio";
 
 const ADR = `# Event store
@@ -673,5 +674,41 @@ describe("messages kept as requests", () => {
     await expect(folio.reply({ messageId: "1a2b3c4d", text: "Done", options: ["A", "B"], addressed: true }, "Claude Code")).rejects.toThrow(
       /leave addressed out/,
     );
+  });
+});
+
+describe("screenshots", () => {
+  const shots = (n: number) => Promise.all(Array.from({ length: n }, (_, i) => store.images.save(png(100 + i, 100))));
+
+  it("gives the new ones with the notes, at most 5, and the others by path", async () => {
+    const all = await shots(6);
+    await note("Look", { images: all.slice(0, 5) });
+    await store.setNote(adr(), { text: "Overall", requestedStatus: null, images: all.slice(5) });
+    const got = await folio.reviewNotes({}, "Claude Code");
+    expect(got?.images).toHaveLength(5);
+    expect(got?.images?.[0]).toEqual({ label: "Screenshot 1, the note on adr.md", sha1: all[5]?.sha1, type: "png" });
+    for (const image of all) expect(got?.text).toContain(path.join(dataDir, "images", `${image.sha1}.png`));
+  });
+
+  it("doesn't show again what the agent answered", async () => {
+    const [before, after] = await shots(2);
+    const h = await note("Look", { images: [before] });
+    await store.reply(adr(), h.id, { author: { kind: "agent", name: "Claude Code" }, text: "Done", addressed: true });
+    await store.reply(adr(), h.id, { author: { kind: "user" }, text: "Still", images: [after] });
+    const got = await folio.reviewNotes({}, "Claude Code");
+    expect(got?.images?.map((i) => i.sha1)).toEqual([after?.sha1]);
+  });
+
+  it("never gives a private note's", async () => {
+    await note("Mine", { images: await shots(1), private: true });
+    expect(await folio.reviewNotes({}, "Claude Code")).toBeNull();
+  });
+
+  it("come with a message", async () => {
+    const images = await shots(1);
+    const since = new Date(Date.now() - 1000).toISOString();
+    await postMessage(dataDir, process.pid, "Look at this", undefined, { images });
+    const sent = await folio.waitForReview({ since, timeoutMs: 1000 }, "Claude Code");
+    expect(sent).toMatchObject({ notes: 0, images: [{ label: "Screenshot 1, the user's message", sha1: images[0]?.sha1 }] });
   });
 });

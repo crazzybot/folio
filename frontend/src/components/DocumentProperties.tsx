@@ -7,7 +7,9 @@ import { requestDone, statusNew, statusText, supersedingDocument } from "../stat
 import type { TaskItem } from "../taskList";
 import { newReplies } from "../threads";
 import type { DocumentMeta, DocumentNote, Metadata } from "../types";
+import { imagesOf } from "../screenshots";
 import DocumentNoteIcon from "./DocumentNoteIcon";
+import { ScreenshotCount } from "./Screenshots";
 import FrontMatterPanel from "./FrontMatterPanel";
 import NoteRequest from "./NoteRequest";
 import StatusIcon from "./StatusIcon";
@@ -185,6 +187,7 @@ export default function DocumentProperties({
             <span className={styles.request}>Approved: {stepOf(shownNote.approval).step}</span>
           )}
           {shownNote.text !== null && <span className={styles.noteText}>{shownNote.text.split("\n")[0]}</span>}
+          <ScreenshotCount count={imagesOf(shownNote).length} />
           {onEditNote !== undefined && (
             <button type="button" className={`${styles.link} ${styles.noteAction}`} onClick={(e) => onEditNote(e.currentTarget)}>
               Edit

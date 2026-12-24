@@ -11,6 +11,7 @@ import type {
   Highlight,
   HighlightColor,
   MarksListing,
+  NoteImage,
   SearchResult,
   SendDocument,
   SendMessage,
@@ -37,6 +38,10 @@ function desktopSource(api: NonNullable<Window["markdownApi"]>): DataSource {
       snapshot: (docId) => api.reads.snapshot(docId),
       markFolder: (folder) => api.reads.markFolder(folder),
     },
+    images: {
+      add: (image) => api.images.add(image),
+      read: (sha1) => api.images.read(sha1),
+    },
     marks: {
       list: () => api.marks.list(),
       addHighlight: (docId, body) => api.marks.addHighlight(docId, body),
@@ -50,8 +55,9 @@ function desktopSource(api: NonNullable<Window["markdownApi"]>): DataSource {
       forget: (recordId) => api.marks.forget(recordId),
       send: (docs, markSent, agent, message) => api.marks.send(docs, markSent, agent, message),
       unsend: (round) => api.marks.unsend(round),
-      reply: (docId, highlightId, text, choice) => api.marks.reply(docId, highlightId, text, choice),
-      editReply: (docId, highlightId, replyId, text, choice) => api.marks.editReply(docId, highlightId, replyId, text, choice),
+      reply: (docId, highlightId, text, choice, images) => api.marks.reply(docId, highlightId, text, choice, images),
+      editReply: (docId, highlightId, replyId, text, choice, images) =>
+        api.marks.editReply(docId, highlightId, replyId, text, choice, images),
       deleteReply: (docId, highlightId, replyId) => api.marks.deleteReply(docId, highlightId, replyId),
       markSeen: (docId, highlightId, status) => api.marks.markSeen(docId, highlightId, status ?? null),
     },
@@ -82,6 +88,7 @@ const unavailableSource: DataSource = {
     snapshot: unavailable,
     markFolder: unavailable,
   },
+  images: null,
   marks: {
     list: unavailable,
     addHighlight: unavailable,
@@ -162,6 +169,43 @@ export async function fetchDocumentContent(id: string): Promise<DocumentContent>
   return source.getDocumentContent(id);
 }
 
+// ─── Screenshots on notes ─────────────────────────────────────────────────────
+
+/** Whether screenshots can be added: not in the live demo, whose marks are in localStorage. */
+export const canAddImages = source.images !== null;
+
+/** Each image read so far, as a `data:` URL: named by content, one never changes. */
+const imageUrls = new Map<string, Promise<string>>();
+
+function dataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error ?? new Error("Couldn't read the image"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** Keep a screenshot, prepared by screenshots.ts, for a note, reply or message to point at. */
+export async function addNoteImage(blob: Blob): Promise<NoteImage> {
+  if (source.images === null) return unavailable();
+  const image = await source.images.add(blob);
+  imageUrls.set(image.sha1, dataUrl(blob));
+  return image;
+}
+
+/** A screenshot as a `data:` URL: an `<img>` can't send the token the server asks for. */
+export function noteImageUrl(sha1: string): Promise<string> {
+  const known = imageUrls.get(sha1);
+  if (known !== undefined) return known;
+  if (source.images === null) return unavailable();
+  const url = source.images.read(sha1).then(dataUrl);
+  imageUrls.set(sha1, url);
+  // Tried again next time it's shown
+  url.catch(() => imageUrls.delete(sha1));
+  return url;
+}
+
 // ─── Marks ────────────────────────────────────────────────────────────────────
 
 /** Bookmarks and highlights of every document in the workspace that has any. */
@@ -234,8 +278,8 @@ export async function unsendNotes(round: SentRound): Promise<void> {
 }
 
 /** Reply to a highlight's note (null: the document's note), as the user; `choice`: the option of a decision it picks. */
-export async function replyToNote(docId: string, highlightId: string | null, text: string, choice?: number): Promise<Highlight | DocumentNote> {
-  return source.marks.reply(docId, highlightId, text, choice);
+export async function replyToNote(docId: string, highlightId: string | null, text: string, choice?: number, images?: readonly NoteImage[]): Promise<Highlight | DocumentNote> {
+  return source.marks.reply(docId, highlightId, text, choice, images);
 }
 
 /** Change the user's latest reply to a note (highlightId null: the document's note). */
@@ -245,8 +289,9 @@ export async function editNoteReply(
   replyId: string,
   text: string,
   choice?: number | null,
+  images?: readonly NoteImage[],
 ): Promise<Highlight | DocumentNote> {
-  return source.marks.editReply(docId, highlightId, replyId, text, choice);
+  return source.marks.editReply(docId, highlightId, replyId, text, choice, images);
 }
 
 /** Delete the user's latest reply to a note, before it's sent (highlightId null: the document's note). */

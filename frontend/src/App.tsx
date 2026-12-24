@@ -103,7 +103,7 @@ import type { AboutChoice, Picked, SendItem, StateFilter } from "./sending";
 import type { Located } from "./marksView";
 import type { ElsewhereHint } from "./components/AgentElsewhere";
 import styles from "./App.module.css";
-import type { BookmarkHeading, DocumentMeta, HighlightColor, ReadVersion, SendMessage, TextAnchor } from "./types";
+import type { BookmarkHeading, DocumentMeta, HighlightColor, NoteImage, ReadVersion, SendMessage, TextAnchor } from "./types";
 import { getItem, setItem } from "./storage";
 import { OUTLINE_PIN_WIDTH, SIDEBAR_DRAWER_WIDTH, useDrawerFocus, useNarrowerThan } from "./drawer";
 
@@ -814,7 +814,7 @@ function AppInner(): React.ReactElement {
   useEffect(() => {
     if (contentId !== null) rememberForWorkspace(LAST_DOCUMENT_KEY, contentId);
   }, [contentId]);
-  const { add: addMark, recolor, setNote, remove: removeMark, setLoop, setSection, takePassage, reply, editReply, deleteReply, markSeen, toggleBookmark, removeBookmark } = marks;
+  const { add: addMark, recolor, setNote, remove: removeMark, setLoop, setSection, takePassage, reply, editReply, deleteReply, markSeen, toggleBookmark, removeBookmark, imagesFolder } = marks;
   const shownRounds = contentId === null ? undefined : marks.byDoc.get(contentId)?.rounds;
   const [statusMessage, setStatusMessage] = useStatusMessage();
   const [markSent, setMarkSent] = useMarkSent();
@@ -972,13 +972,13 @@ function AppInner(): React.ReactElement {
     return {
       add: (anchor: TextAnchor, color: HighlightColor) => addMark(contentId, anchor, color),
       recolor: (id: string, color: HighlightColor) => void recolor(contentId, id, color),
-      setNote: (id: string, note: string | null) => void setNote(contentId, id, note),
+      setNote: (id: string, note: string | null, images?: readonly NoteImage[]) => void setNote(contentId, id, note, images),
       remove: (id: string) => void removeMark(contentId, id),
       setLoop: (id, changes) => void setLoop(contentId, id, changes),
       setSection: (id, section) => void setSection(contentId, id, section),
       takePassage: (id, replacement) => void takePassage(contentId, id, replacement),
-      reply: (id, text, choice) => void reply(contentId, id, text, choice).then(demoSaved),
-      editReply: (id, replyId, text, choice) => void editReply(contentId, id, replyId, text, choice).then(demoSaved),
+      reply: (id, text, choice, images) => void reply(contentId, id, text, choice, images).then(demoSaved),
+      editReply: (id, replyId, text, choice, images) => void editReply(contentId, id, replyId, text, choice, images).then(demoSaved),
       deleteReply: (id, replyId) => void deleteReply(contentId, id, replyId),
       markSeen: (id) => void markSeen(contentId, id),
       toggleHeadingBookmark: (heading) => void toggleBookmark(contentId, heading),
@@ -986,14 +986,14 @@ function AppInner(): React.ReactElement {
       sendTo,
       recipients,
       elsewhere,
-      saveAndSend: (id, note) =>
-        sendNow(contentId, note === undefined ? Promise.resolve() : setNote(contentId, id, note), { highlightId: id }),
+      saveAndSend: (id, note, images) =>
+        sendNow(contentId, note === undefined ? Promise.resolve() : setNote(contentId, id, note, images), { highlightId: id }),
       replyAndSend: (id, r) =>
         sendNow(
           contentId,
           r.replyId === null
-            ? reply(contentId, id, r.text, r.choice ?? undefined)
-            : editReply(contentId, id, r.replyId, r.text, r.choice),
+            ? reply(contentId, id, r.text, r.choice ?? undefined, r.images)
+            : editReply(contentId, id, r.replyId, r.text, r.choice, r.images),
           { highlightId: id },
         ),
     };
@@ -1254,9 +1254,9 @@ function AppInner(): React.ReactElement {
           statusLine: doc.meta?.statusLine ?? null,
         })),
         reviewIntroText,
-        { message },
+        { message, imagesFolder },
       ),
-    [reviewIntroText, unitList],
+    [reviewIntroText, unitList, imagesFolder],
   );
 
   // The agents Send reaches
@@ -1634,14 +1634,16 @@ function AppInner(): React.ReactElement {
           onReplyAndSend={(r) =>
             sendNow(
               contentId,
-              r.replyId === null ? marks.reply(contentId, null, r.text) : marks.editReply(contentId, null, r.replyId, r.text),
+              r.replyId === null
+                ? marks.reply(contentId, null, r.text, undefined, r.images)
+                : marks.editReply(contentId, null, r.replyId, r.text, undefined, r.images),
               "document",
             )
           }
           onRemove={() => void marks.removeDocumentNote(contentId)}
           onSetState={(state) => void marks.setDocumentNoteLoop(contentId, { state })}
-          onReply={(text) => void marks.reply(contentId, null, text)}
-          onEditReply={(replyId, text) => void marks.editReply(contentId, null, replyId, text)}
+          onReply={(text, images) => void marks.reply(contentId, null, text, undefined, images)}
+          onEditReply={(replyId, text, images) => void marks.editReply(contentId, null, replyId, text, undefined, images)}
           onDeleteReply={(replyId) => void marks.deleteReply(contentId, null, replyId)}
           onSeen={seeDocumentNote}
           onClose={() => setNoteEditor(null)}

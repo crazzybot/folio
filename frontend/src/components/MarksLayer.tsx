@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { severalRecipients } from "../agents";
 import type { Recipients } from "../agents";
@@ -18,14 +18,16 @@ import { buildTextModel } from "../textModel";
 import { locateSection, sameSection, sectionPath } from "../sectionAnchor";
 import { canReply, newsOf } from "../threads";
 import { mostUrgent, passagesOf, samePassages, threadToOpen } from "../passageThreads";
+import { imagesOf, sameImages, shownCount, textWith } from "../screenshots";
 import { HIGHLIGHT_COLORS } from "../types";
 import { useDragOffset } from "../useDragOffset";
-import type { Bookmark, BookmarkHeading, Highlight, HighlightColor, NoteState, Round, TextAnchor } from "../types";
+import type { Bookmark, BookmarkHeading, Highlight, HighlightColor, NoteImage, NoteState, Round, TextAnchor } from "../types";
 import AgentElsewhere from "./AgentElsewhere";
 import type { ElsewhereHint } from "./AgentElsewhere";
 import LockIcon from "./LockIcon";
 import NoteStateIcon from "./NoteStateIcon";
 import NoteThread from "./NoteThread";
+import { ScreenshotFields, Screenshots, useScreenshotBox } from "./Screenshots";
 import NotesColumn from "./NotesColumn";
 import type { HeadCard, NoteCard } from "./NotesColumn";
 import SessionMenu from "./SessionMenu";
@@ -232,7 +234,7 @@ interface MarksLayerProps {
   focus: MarkFocus | null;
   onAdd: (anchor: TextAnchor, color: HighlightColor) => Promise<Highlight | null>;
   onRecolor: (id: string, color: HighlightColor) => void;
-  onSetNote: (id: string, note: string | null) => void;
+  onSetNote: (id: string, note: string | null, images?: readonly NoteImage[]) => void;
   onRemove: (id: string) => void;
   /** A note's place in the review loop: its state, or `private` (null: the default). */
   onSetLoop: (id: string, changes: { state?: NoteState; private?: boolean | null }) => void;
@@ -245,14 +247,14 @@ interface MarksLayerProps {
   /** Agents in a loop on other folders only: the note editor says so where Send would be. */
   elsewhere?: ElsewhereHint | null;
   /** Save a highlight's note (undefined: unchanged) and send it to `sendTo` on its own. */
-  onSaveAndSend?: ((id: string, note: string | null | undefined) => void) | undefined;
+  onSaveAndSend?: ((id: string, note: string | null | undefined, images?: readonly NoteImage[]) => void) | undefined;
   /** Save the user's reply (replyId null: a new one) and send the note to `sendTo` on its own. */
-  onReplyAndSend?: ((id: string, reply: { text: string; replyId: string | null; choice?: number | null }) => void) | undefined;
+  onReplyAndSend?: ((id: string, reply: { text: string; replyId: string | null; choice?: number | null; images?: readonly NoteImage[] }) => void) | undefined;
   /** The user's reply to a highlight's note; `choice`: the option of an agent's decision it picks. */
-  onReply: (id: string, text: string, choice?: number) => void;
+  onReply: (id: string, text: string, choice?: number, images?: readonly NoteImage[]) => void;
   /** The user's latest reply to a highlight's note, changed. */
   /** `choice`: undefined keeps the reply's pick, null takes it out. */
-  onEditReply: (id: string, replyId: string, text: string, choice?: number | null) => void;
+  onEditReply: (id: string, replyId: string, text: string, choice?: number | null, images?: readonly NoteImage[]) => void;
   /** The user's latest reply to a highlight's note, deleted before it's sent. */
   onDeleteReply: (id: string, replyId: string) => void;
   /** The user saw a highlight's thread (its popover opened with new replies). */
@@ -363,7 +365,7 @@ export default function MarksLayer({
   // none) and a comment. It's the user's reply, saved or sent as any is;
   // the decision's one reply box
   // `withPopover`: opened with it (an answer not sent yet), so focused once it's placed
-  const [pick, setPick] = useState<{ id: string; choice: number | null; comment: string; withPopover?: boolean } | null>(null);
+  const [pick, setPick] = useState<{ id: string; choice: number | null; comment: string; images: readonly NoteImage[]; withPopover?: boolean } | null>(null);
   const [lastColor, setLastColor] = useState<HighlightColor>(loadColor);
   // detached: kept on its section's heading, its passage not found
   // threads: the passage's notes, which share its one icon
@@ -736,7 +738,7 @@ export default function MarksLayer({
         const range = h.note === null ? undefined : located.current.get(h.id);
         return range === undefined || h.note === null
           ? []
-          : [{ id: h.id, range, color: `var(--mark-${h.color}-swatch)`, note: noteText(h) ?? "", by: agentNoteLabel(h), icon: noteIconOf(h), latest: latestShown(h) }];
+          : [{ id: h.id, range, color: `var(--mark-${h.color}-swatch)`, note: noteText(h) ?? "", by: agentNoteLabel(h), icon: noteIconOf(h), images: shownCount(h), latest: latestShown(h) }];
       });
     };
     const relayout = () => setLayoutVersion((v) => v + 1);
@@ -1184,18 +1186,34 @@ export default function MarksLayer({
   // Replied to, or the agent's own: the note is part of the conversation, and stays as it was written
   const answered = (current?.replies?.length ?? 0) > 0 || current?.author?.kind === "agent";
 
+  // The screenshots of the note being written: its own until they're changed
+  const [shots, setShots] = useState<{ id: string; images: readonly NoteImage[] } | null>(null);
+  const draftImages = useMemo(
+    () => (current === undefined ? [] : shots?.id === current.id ? shots.images : imagesOf(current)),
+    [current, shots],
+  );
+  const draftBox = useScreenshotBox(
+    draftImages,
+    (images) => {
+      if (current !== undefined) setShots({ id: current.id, images });
+    },
+    draft === null ? null : (current?.id ?? null),
+  );
+  const imagesChanged = current !== undefined && !sameImages(draftImages, imagesOf(current));
+
   // Keeps the answer to a decision being written: set once it's known, below
   const keepPickRef = useRef<() => void>(() => {});
   /** Done with the open thread: a note or answer being written is kept, a new thread left with nothing written is taken away. */
   const leaveThread = useCallback(() => {
     keepPickRef.current();
     if (current !== undefined) {
-      if (freshThread.current === current.id && (draft ?? "").trim() === "" && current.note === null) onRemove(current.id);
-      else if (draft !== null && draft.trim() !== (current.note ?? "")) onSetNote(current.id, draft.trim() === "" ? null : draft);
+      if (freshThread.current === current.id && (draft ?? "").trim() === "" && draftImages.length === 0 && current.note === null) onRemove(current.id);
+      else if (draft !== null && (draft.trim() !== (current.note ?? "") || imagesChanged)) onSetNote(current.id, textWith(draft, draftImages), draftImages);
     }
     freshThread.current = null;
     sentFrom.current = null;
-  }, [current, draft, onSetNote, onRemove]);
+    setShots(null);
+  }, [current, draft, draftImages, imagesChanged, onSetNote, onRemove]);
 
   /** Close the popover, keeping a note being written. */
   const closePopover = useCallback(() => {
@@ -1246,20 +1264,22 @@ export default function MarksLayer({
   // in a chat. Not for a private note, which is never sent.
   // Decided on the draft: a new highlight has no note yet, so is private
   // until the note being written is saved
+  const draftNote = draft === null ? (current?.note ?? null) : textWith(draft, draftImages);
   const canSend =
     sendTo !== null &&
     onSaveAndSend !== undefined &&
     current !== undefined &&
-    !isPrivate({ note: draft ?? current.note, private: current.private });
+    !isPrivate({ note: draftNote, private: current.private });
   // Save waits for a change; Send also sends a saved note that hasn't gone yet
-  const noteChanged = current !== undefined && draft !== null && draft.trim() !== (current.note ?? "");
-  const noteSendable = canSend && (noteChanged || stateOf(current) === "open");
+  const noteChanged = current !== undefined && draft !== null && !draftBox.adding && (draft.trim() !== (current.note ?? "") || imagesChanged);
+  const noteSendable = canSend && !draftBox.adding && (noteChanged || stateOf(current) === "open");
   const saveAndSend = () => {
     if (!noteSendable || draft === null) return;
-    const note = draft.trim() === "" ? null : draft;
-    onSaveAndSend(current.id, noteChanged ? note : undefined);
+    if (noteChanged) onSaveAndSend(current.id, draftNote, draftImages);
+    else onSaveAndSend(current.id, undefined);
     sentFrom.current = current.id;
     setDraft(null);
+    setShots(null);
     setReplying(false);
   };
   /** Send the saved note as it is, from the loop row: the popover stays open for the answer. */
@@ -1281,25 +1301,33 @@ export default function MarksLayer({
   const mine = deciding && lastReply?.author.kind === "user" ? lastReply : null;
   const optionText = (choice: number | null | undefined) => (choice == null ? undefined : offered?.[choice]);
   // The reply's text: the comment, or the option's when there's none
-  const answerText = picking === null ? "" : picking.comment.trim() || (optionText(picking.choice) ?? "");
+  const answerText = picking === null ? "" : picking.comment.trim() || (optionText(picking.choice) ?? textWith("", picking.images) ?? "");
+  const pickBox = useScreenshotBox(
+    picking?.images ?? NO_IMAGES,
+    (images) => setPick((p) => (p === null ? p : { ...p, images })),
+    picking?.id ?? null,
+  );
   const pickReady =
-    picking !== null && answerText !== "" && (mine === null || answerText !== mine.text || picking.choice !== (mine.choice ?? null));
+    picking !== null &&
+    answerText !== "" &&
+    !pickBox.adding &&
+    (mine === null || answerText !== mine.text || picking.choice !== (mine.choice ?? null) || !sameImages(picking.images, imagesOf(mine)));
   const canSendPick = sendTo !== null && onReplyAndSend !== undefined && current !== undefined && !isPrivate(current);
   // Send also sends a saved answer that hasn't gone yet, unchanged
   const pickSendable =
-    picking !== null && current !== undefined && answerText !== "" && (pickReady || (mine !== null && stateOf(current) === "open"));
+    picking !== null && current !== undefined && answerText !== "" && !pickBox.adding && (pickReady || (mine !== null && stateOf(current) === "open"));
   const startPick = (choice: number | null) => {
     if (current === undefined) return;
     // Editing the answer: its comment, not the option's text standing in for one
     const comment = picking?.comment ?? (mine === null || mine.text === optionText(mine.choice) ? "" : mine.text);
-    setPick({ id: current.id, choice, comment });
+    setPick({ id: current.id, choice, comment, images: picking?.images ?? (mine === null ? [] : imagesOf(mine)) });
     setReplying(true);
   };
   /** Save the answer being written, not sent: however its box closes, it's kept. */
   const keepPick = () => {
     if (picking === null || current === undefined || !pickReady) return;
-    if (mine === null) onReply(current.id, answerText, picking.choice ?? undefined);
-    else onEditReply(current.id, mine.id, answerText, picking.choice);
+    if (mine === null) onReply(current.id, answerText, picking.choice ?? undefined, picking.images);
+    else onEditReply(current.id, mine.id, answerText, picking.choice, picking.images);
   };
   useEffect(() => {
     keepPickRef.current = keepPick;
@@ -1309,12 +1337,48 @@ export default function MarksLayer({
     // Saved for the next round: done with the note, and closing keeps it
     if (!send) return closePopover();
     if (!canSendPick) return;
-    if (pickReady) onReplyAndSend(current.id, { text: answerText, replyId: mine?.id ?? null, choice: picking.choice });
+    if (pickReady) onReplyAndSend(current.id, { text: answerText, replyId: mine?.id ?? null, choice: picking.choice, images: picking.images });
     else sendSaved();
     sentFrom.current = current.id;
     // Sent, it stays open for the answer
     setPick(null);
     setReplying(false);
+  };
+  // The boxes' shortcuts, in the text and in a screenshot's caption
+  const onPickKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && canSendPick && pickSendable) {
+      e.preventDefault();
+      savePick(true);
+    } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      savePick(false);
+    } else if (e.key === "Escape") {
+      // Close the answer's box, keep the popover and what was written
+      e.stopPropagation();
+      keepPick();
+      setPick(null);
+      setReplying(false);
+    }
+  };
+  const onNoteKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (current === undefined || draft === null) return;
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && noteSendable) {
+      e.preventDefault();
+      saveAndSend();
+    } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      if (!draftBox.adding) closePopover();
+    } else if (e.key === "Escape") {
+      // Close the editor, keep the popover. What was written is kept, as
+      // when the popover closes; a new thread with nothing in it goes
+      e.stopPropagation();
+      if (freshThread.current === current.id && current.note === null && draftNote === null) closePopover();
+      else {
+        if (noteChanged) onSetNote(current.id, draftNote, draftImages);
+        setDraft(null);
+        setShots(null);
+      }
+    }
   };
   // The agent it went to, until it answers
   const progress = current === undefined ? null : agentProgress(current, rounds, current.id, recipients?.sessions ?? []);
@@ -1486,7 +1550,7 @@ export default function MarksLayer({
   const cards = cardSpots.flatMap(({ id, anchor, detached, where }): NoteCard[] => {
     const h = byId.get(id);
     if (h === undefined || (h.note === null && id !== writing)) return [];
-    const card = { id, anchor, detached, news: newsOf(h), color: `var(--mark-${h.color}-swatch)`, icon: noteIconOf(h), note: noteText(h) ?? "", by: agentNoteLabel(h), latest: latestShown(h) };
+    const card = { id, anchor, detached, news: newsOf(h), color: `var(--mark-${h.color}-swatch)`, icon: noteIconOf(h), note: noteText(h) ?? "", by: agentNoteLabel(h), images: shownCount(h), latest: latestShown(h) };
     return [where === undefined ? card : { ...card, where }];
   });
 
@@ -1805,40 +1869,27 @@ export default function MarksLayer({
 
           {/* Answered: the note is the thread's first message, no longer editable */}
           {draft === null && current.note !== null && !answered && (
-            <button type="button" className={styles.noteText} onClick={() => setDraft(current.note ?? "")} title="Edit note">
-              {current.note}
-            </button>
+            <>
+              <button type="button" className={styles.noteText} onClick={() => setDraft(current.note ?? "")} title="Edit note">
+                {current.note}
+              </button>
+              <Screenshots images={imagesOf(current)} />
+            </>
           )}
 
           {draft !== null && (
-            <div className={styles.noteEditor}>
+            <div className={styles.noteEditor} {...draftBox.props}>
               <textarea
                 className={styles.noteField}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && noteSendable) {
-                    e.preventDefault();
-                    saveAndSend();
-                  } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                    e.preventDefault();
-                    closePopover();
-                  } else if (e.key === "Escape") {
-                    // Close the editor, keep the popover. What was written is kept, as
-                    // when the popover closes; a new thread with nothing in it goes
-                    e.stopPropagation();
-                    if (freshThread.current === current.id && current.note === null && draft.trim() === "") closePopover();
-                    else {
-                      if (noteChanged) onSetNote(current.id, draft.trim() === "" ? null : draft);
-                      setDraft(null);
-                    }
-                  }
-                }}
+                onKeyDown={onNoteKeyDown}
                 aria-label="Note"
                 placeholder="Write a note…"
                 rows={5}
                 maxLength={10_000}
               />
+              <ScreenshotFields box={draftBox} onKeyDown={onNoteKeyDown} />
               <div className={styles.noteActions}>
                 {canSend && severalRecipients(recipients) ? (
                   <SessionMenu recipients={recipients} />
@@ -1869,7 +1920,7 @@ export default function MarksLayer({
                   </button>
                 )}
               </div>
-              {elsewhere !== null && !isPrivate({ note: draft ?? current.note, private: current.private }) && <AgentElsewhere hint={elsewhere} />}
+              {elsewhere !== null && !isPrivate({ note: draftNote, private: current.private }) && <AgentElsewhere hint={elsewhere} />}
               {/* Kept from the agent while it's written, a new note included: once saved it's never sent */}
               <div className={styles.loopRow}>
                 <span className={styles.loopStatus} />
@@ -1895,9 +1946,9 @@ export default function MarksLayer({
             <NoteThread
               key={current.id}
               thread={current}
-              note={answered && current.note !== null ? { text: current.note, author: current.author, at: current.created } : undefined}
-              onReply={(text) => onReply(current.id, text)}
-              onEditReply={(replyId, text) => onEditReply(current.id, replyId, text)}
+              note={answered && current.note !== null ? { text: current.note, author: current.author, at: current.created, images: imagesOf(current) } : undefined}
+              onReply={(text, images) => onReply(current.id, text, undefined, images)}
+              onEditReply={(replyId, text, images) => onEditReply(current.id, replyId, text, undefined, images)}
               onDeleteReply={(replyId) => onDeleteReply(current.id, replyId)}
               onWritingChange={setReplying}
               sendTo={isPrivate(current) ? null : sendTo}
@@ -1950,26 +2001,12 @@ export default function MarksLayer({
             </button>
           )}
           {draft === null && picking !== null && (
-            <div className={styles.noteEditor}>
+            <div className={styles.noteEditor} {...pickBox.props}>
               <textarea
                 className={styles.noteField}
                 value={picking.comment}
                 onChange={(e) => setPick({ ...picking, comment: e.target.value })}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && canSendPick && pickSendable) {
-                    e.preventDefault();
-                    savePick(true);
-                  } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                    e.preventDefault();
-                    savePick(false);
-                  } else if (e.key === "Escape") {
-                    // Close the answer's box, keep the popover and what was written
-                    e.stopPropagation();
-                    keepPick();
-                    setPick(null);
-                    setReplying(false);
-                  }
-                }}
+                onKeyDown={onPickKeyDown}
                 aria-label="Reply"
                 placeholder={picking.choice === null ? "Reply… or pick an option above" : "Add a comment (optional)…"}
                 rows={3}
@@ -1977,6 +2014,7 @@ export default function MarksLayer({
                 // Opened with the popover: focused once it's placed, so the view doesn't scroll to it
                 autoFocus={picking.withPopover !== true}
               />
+              <ScreenshotFields box={pickBox} onKeyDown={onPickKeyDown} />
               <div className={styles.noteActions}>
                 {canSendPick && severalRecipients(recipients) ? (
                   <SessionMenu recipients={recipients} />
@@ -2031,6 +2069,8 @@ export default function MarksLayer({
   );
 }
 
+const NO_IMAGES: readonly NoteImage[] = [];
+
 /** In the loop and not sent yet: the user's latest message opens in its editor. */
 function unsent(h: Highlight): boolean {
   return !isPrivate(h) && stateOf(h) === "open";
@@ -2043,12 +2083,12 @@ function unsentNote(h: Highlight | undefined): string | null {
 }
 
 /** An unsent answer to a decision, to open in the decision's editor: the user's pick and comment. */
-function unsentAnswer(h: Highlight): { choice: number | null; comment: string } | null {
+function unsentAnswer(h: Highlight): { choice: number | null; comment: string; images: readonly NoteImage[] } | null {
   const offered = openOptions(h);
   const last = h.replies?.[h.replies.length - 1];
   if (!unsent(h) || offered === undefined || last?.author.kind !== "user") return null;
   const option = last.choice === undefined ? undefined : offered[last.choice];
-  return { choice: last.choice ?? null, comment: last.text === option ? "" : last.text };
+  return { choice: last.choice ?? null, comment: last.text === option ? "" : last.text, images: imagesOf(last) };
 }
 
 /**

@@ -41,6 +41,9 @@
  *   GET    git/round?location=…         this round
  *   GET    git/last-commit/<docId>
  *
+ *   POST   images                       a note's screenshot: the body is the image (daemon.ts, as it isn't JSON)
+ *   GET    images/<sha1>                its bytes
+ *
  * Settings → Stored data isn't here: it spans every folder, and a tab's
  * token opens only its own.
  */
@@ -122,12 +125,12 @@ const ROUTES: [string, string, Handler][] = [
   ["PUT", "marks/:/note", async (w, [docId], _, body) => ({ note: await w.setNote(docId, body) })],
   ["DELETE", "marks/:/note", (w, [docId]) => w.deleteNote(docId)],
   ["POST", "marks/:/replies", (w, [docId], _, body) => {
-    const { highlightId = null, text, choice } = fields(body);
-    return w.reply(docId, highlightId, text, choice);
+    const { highlightId = null, text, choice, images } = fields(body);
+    return w.reply(docId, highlightId, text, choice, images);
   }],
   ["PATCH", "marks/:/replies/:", (w, [docId, id], _, body) => {
-    const { highlightId = null, text, choice } = fields(body);
-    return w.editReply(docId, highlightId, id, text, choice);
+    const { highlightId = null, text, choice, images } = fields(body);
+    return w.editReply(docId, highlightId, id, text, choice, images);
   }],
   ["DELETE", "marks/:/replies/:", (w, [docId, id], q) => w.deleteReply(docId, q.get("highlight"), id)],
   ["POST", "marks/:/seen", (w, [docId], _, body) => {

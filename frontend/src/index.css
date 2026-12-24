@@ -365,6 +365,17 @@ li > .folio-inline-notes,
   overflow: hidden;
 }
 
+/* How many screenshots the note has */
+.folio-inline-note-images {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  margin-left: 0.5em;
+  font-size: 0.9em;
+  color: var(--color-text-subtle);
+  white-space: nowrap;
+}
+
 /* "↳ On “Why not a single…” · 4 messages": the note the latest message answers */
 
 .folio-inline-note-replies {

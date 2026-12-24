@@ -1,4 +1,4 @@
-import type { Bookmark, DocumentNote, Highlight, Round } from "../../packages/core/src/markTypes";
+import type { Bookmark, DocumentNote, Highlight, NoteImage, Round } from "../../packages/core/src/markTypes";
 import type { MessageAbout } from "../../packages/core/src/reviewNotes";
 
 
@@ -75,6 +75,7 @@ export type {
   Reply,
   Round,
   Thread,
+  NoteImage,
 } from "../../packages/core/src/markTypes";
 export { COLORS as HIGHLIGHT_COLORS } from "../../packages/core/src/markTypes";
 export type { Color as HighlightColor } from "../../packages/core/src/markTypes";
@@ -110,6 +111,7 @@ export interface SendMessage {
   to: number[];
   /** What it's about: a document or folder, by the path the agent is given; absent, the whole workspace. */
   about?: MessageAbout;
+  images?: readonly NoteImage[];
   /** Commit this round: the repository's workspace location (request-answers.md §5). */
   commit?: string;
 }
@@ -164,9 +166,12 @@ export interface OutgoingMessage {
   choice?: number;
   /** What a new message is about (an answer keeps its request's). */
   about?: MessageAbout;
+  images?: readonly NoteImage[];
 }
 
 export interface MarksListing {
   documents: DocumentMarks[];
   missing: MissingMarks[];
+  /** Where the notes' screenshots are kept, for **Copy** to name them; absent in the live demo. */
+  imagesFolder?: string;
 }

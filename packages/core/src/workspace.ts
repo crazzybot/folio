@@ -21,6 +21,9 @@ import type { ChosenBase } from "./git";
 import { listMarks, MarkError, newRoundId, realPath } from "./marks";
 import type { Bookmark, DocumentMarks, DocumentNote, Highlight, MarksStore, MissingMarks } from "./marks";
 import { serveImage } from "./images";
+import { IMAGE_ONLY_TEXT, imagesOf, MAX_IMAGES } from "./markTypes";
+import type { NoteImage } from "./markTypes";
+import { ImageError } from "./noteImages";
 import { hashFile } from "./reads";
 import type { DocumentRead, ReadsStore } from "./reads";
 import { RequestTracker } from "./requests";
@@ -70,12 +73,14 @@ export interface SentRound {
  * sessions it's for, or null. `commit`: **Commit this round**, with the
  * repository's workspace location (request-answers.md §5).
  */
-function sendMessage(value: unknown): { text: string; to: number[]; about: ReturnType<typeof messageAbout>; commit: string | null } | null {
+function sendMessage(value: unknown): { text: string; to: number[]; about: ReturnType<typeof messageAbout>; commit: string | null; images: NoteImage[] } | null {
   if (typeof value !== "object" || value === null) return null;
   const { text, to, about, commit } = value as { text?: unknown; to?: unknown; about?: unknown; commit?: unknown };
-  if (typeof text !== "string" || text.trim() === "" || !Array.isArray(to)) return null;
+  const images = imagesOf(value).slice(0, MAX_IMAGES);
+  if (typeof text !== "string" || (text.trim() === "" && images.length === 0) || !Array.isArray(to)) return null;
   return {
-    text: text.trim(),
+    text: text.trim() || IMAGE_ONLY_TEXT,
+    images,
     to: to.filter((pid): pid is number => Number.isInteger(pid)),
     about: messageAbout(about),
     commit: typeof commit === "string" ? commit : null,
@@ -269,8 +274,31 @@ export class Workspace {
   // Marks: highlights, bookmarks, the document's note, threads, and missing
   // documents' marks (relink, forget) --------------------------------------
 
-  async marksList(): Promise<{ documents: DocumentMarks[]; missing: MissingMarks[] }> {
-    return listMarks(this.marks, this.root, await this.documents(), { onOtherBranches: filesOnOtherBranches });
+  /** With where the notes' screenshots are kept: **Copy** names their files. */
+  async marksList(): Promise<{ documents: DocumentMarks[]; missing: MissingMarks[]; imagesFolder: string }> {
+    const listed = await listMarks(this.marks, this.root, await this.documents(), { onOtherBranches: filesOnOtherBranches });
+    return { ...listed, imagesFolder: this.marks.images.folder };
+  }
+
+  /** Keep a screenshot, for a note, reply or message to point at (note-screenshots.md). */
+  async addImage(bytes: Buffer): Promise<NoteImage> {
+    try {
+      return await this.marks.images.save(bytes);
+    } catch (err) {
+      if (err instanceof ImageError) throw new MarkError(400, err.message);
+      throw err;
+    }
+  }
+
+  /** The screenshot named by `sha1`, or null. */
+  noteImage(sha1: unknown): Promise<{ bytes: Buffer; type: NoteImage["type"] } | null> {
+    return this.marks.images.read(sha1);
+  }
+
+  /** `images`, refused when one isn't kept any more. */
+  private async kept(images: NoteImage[]): Promise<NoteImage[]> {
+    for (const image of images) if (!(await this.marks.images.has(image))) throw new MarkError(400, "A screenshot isn't in Folio's folder any more: add it again");
+    return images;
   }
 
   private async changed<T>(change: Promise<T>): Promise<T> {
@@ -341,6 +369,7 @@ export class Workspace {
         to: this.liveSessions(said.to),
         notes: count === 0 ? undefined : { count, documents: await this.locations(documents) },
         round: said.commit === null ? undefined : await this.roundOf(said.commit),
+        images: await this.kept(said.images),
       });
     }
     if (sent.length > 0) this.events.marksChanged?.();
@@ -362,23 +391,28 @@ export class Workspace {
    * MCP server writes an agent's. `choice`: the option of an agent's
    * decision the reply picks (the store checks it).
    */
-  async reply(docId: unknown, highlightId: unknown, text: unknown, choice: unknown): Promise<Highlight | DocumentNote> {
+  async reply(docId: unknown, highlightId: unknown, text: unknown, choice: unknown, images?: unknown): Promise<Highlight | DocumentNote> {
     assertStringOrNull(highlightId, "Highlight id");
     return this.changed(
       this.marks.reply(await this.documentPath(docId), highlightId, {
         author: { kind: "user" },
         text,
         ...(choice === undefined ? {} : { choice }),
+        ...(images === undefined ? {} : { images }),
       }),
     );
   }
 
-  /** Only the user's latest reply, while nobody has answered it (the store checks). `choice` absent keeps its pick, null takes it out. */
-  async editReply(docId: unknown, highlightId: unknown, replyId: unknown, text: unknown, choice: unknown): Promise<Highlight | DocumentNote> {
+  /** Only the user's latest reply, while nobody has answered it (the store checks). `choice` absent keeps its pick, null takes it out; `images` absent keeps its own. */
+  async editReply(docId: unknown, highlightId: unknown, replyId: unknown, text: unknown, choice: unknown, images?: unknown): Promise<Highlight | DocumentNote> {
     assertStringOrNull(highlightId, "Highlight id");
     assertString(replyId, "Reply id");
     return this.changed(
-      this.marks.editReply(await this.documentPath(docId), highlightId, replyId, { text, ...(choice === undefined ? {} : { choice }) }),
+      this.marks.editReply(await this.documentPath(docId), highlightId, replyId, {
+        text,
+        ...(choice === undefined ? {} : { choice }),
+        ...(images === undefined ? {} : { images }),
+      }),
     );
   }
 
@@ -432,14 +466,16 @@ export class Workspace {
   async sendRequest(value: unknown): Promise<MessageRequest | null> {
     if (typeof value !== "object" || value === null) throw new Error("Expected a message");
     const { text, to, inReplyTo, choice, about } = value as { text?: unknown; to?: unknown; inReplyTo?: unknown; choice?: unknown; about?: unknown };
-    if (typeof text !== "string" || text.trim() === "" || text.length > 10_000) throw new Error("Expected the message's text");
+    const images = await this.kept(imagesOf(value).slice(0, MAX_IMAGES));
+    if (typeof text !== "string" || (text.trim() === "" && images.length === 0) || text.length > 10_000) throw new Error("Expected the message's text");
     const answered = typeof inReplyTo === "string" ? this.requests.current().find((r) => r.id === inReplyTo) : undefined;
     if (inReplyTo !== undefined && answered === undefined) throw new Error("No such request");
     const options = answered?.answers[answered.answers.length - 1]?.options ?? [];
     const picked = Number.isInteger(choice) && (choice as number) >= 0 && (choice as number) < options.length ? (choice as number) : undefined;
     return this.requests.send({
       kind: "message",
-      text: text.trim(),
+      text: text.trim() || IMAGE_ONLY_TEXT,
+      images,
       to: this.liveSessions(to),
       inReplyTo: answered?.id,
       choice: picked,

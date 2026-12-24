@@ -81,8 +81,8 @@ use `[data-doc-style="book"] .folio-document` (or `default`, `compact`).
 
 ## Stored data
 
-In the desktop app, Folio keeps your notes, read history and messages to
-agents in its own folder, `~/.folio` (`%USERPROFILE%\.folio` on Windows).
+In the desktop app, Folio keeps your notes with their screenshots, read
+history and messages to agents in its own folder, `~/.folio` (`%USERPROFILE%\.folio` on Windows).
 The read history includes the text of the versions you read, so that Folio
 can show what changed. It stays there after a document or a whole project is
 deleted, until you remove it.
