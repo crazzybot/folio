@@ -369,7 +369,7 @@ export default function MarksLayer({
   // threads: the passage's notes, which share its one icon
   const [noteSpots, setNoteSpots] = useState<(Spot & { id: string; detached: boolean; threads: readonly Highlight[] })[]>([]);
   // In the notes column: where each note's passage starts, and the column's left edge
-  const [cardSpots, setCardSpots] = useState<{ id: string; anchor: number; where?: string }[]>([]);
+  const [cardSpots, setCardSpots] = useState<{ id: string; anchor: number; detached: boolean; where?: string }[]>([]);
   const [columnLeft, setColumnLeft] = useState(0);
   // The selected card's element, which holds the popover
   const [cardSlot, setCardSlot] = useState<HTMLElement | null>(null);
@@ -591,7 +591,7 @@ export default function MarksLayer({
               const heading = at === undefined ? undefined : elements[at];
               const range = located.current.get(h.id);
               const first = heading?.getBoundingClientRect() ?? range?.getClientRects()[0];
-              return first === undefined ? [] : [{ id: h.id, anchor: top(first), ...tableLabel(range) }];
+              return first === undefined ? [] : [{ id: h.id, anchor: top(first), detached: heading !== undefined, ...tableLabel(range) }];
             })
             .sort((a, b) => a.anchor - b.anchor)
         : [],
@@ -801,11 +801,13 @@ export default function MarksLayer({
       const container = containerRef.current;
       if (container === null) return;
       popoverShift.current = 0;
+      // Its card moves level with its passage, which may be out of view
+      revealThread.current = notesColumn;
       setPopover({ ...placeBy(container, rect, true), id });
       openEditors(id, note);
       resetDrag();
     },
-    [containerRef, resetDrag, openEditors],
+    [containerRef, resetDrag, openEditors, notesColumn],
   );
 
   const passageTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -1104,11 +1106,12 @@ export default function MarksLayer({
         const container = containerRef.current;
         if (!withNote || highlight === null || container === null) return;
         popoverShift.current = 0;
+        revealThread.current = notesColumn;
         setPopover({ ...placeBy(container, selected.range.getBoundingClientRect(), true), id: highlight.id });
         setDraft("");
       });
     },
-    [onAdd, containerRef, highlightAt, openPopover, highlights, threadOn],
+    [onAdd, containerRef, highlightAt, openPopover, highlights, threadOn, notesColumn],
   );
 
   // ⇧⌘H / Ctrl+Shift+H (or Edit → Highlight Selection): the last colour
@@ -1480,10 +1483,10 @@ export default function MarksLayer({
   );
 
   const byId = new Map(highlights.map((h) => [h.id, h]));
-  const cards = cardSpots.flatMap(({ id, anchor, where }): NoteCard[] => {
+  const cards = cardSpots.flatMap(({ id, anchor, detached, where }): NoteCard[] => {
     const h = byId.get(id);
     if (h === undefined || (h.note === null && id !== writing)) return [];
-    const card = { id, anchor, color: `var(--mark-${h.color}-swatch)`, icon: noteIconOf(h), note: noteText(h) ?? "", by: agentNoteLabel(h), latest: latestShown(h) };
+    const card = { id, anchor, detached, news: newsOf(h), color: `var(--mark-${h.color}-swatch)`, icon: noteIconOf(h), note: noteText(h) ?? "", by: agentNoteLabel(h), latest: latestShown(h) };
     return [where === undefined ? card : { ...card, where }];
   });
 

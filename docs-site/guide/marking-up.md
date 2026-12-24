@@ -45,7 +45,11 @@ icon shows the current mode. Or press `⌥⌘N` / `Ctrl+Alt+N` to go to the next
 one. In the desktop app, they're also under **View → Notes**.
 
 - **Beside** (the default): each note is a card in a column to the right of
-  the text, level with its passage. Cards that would overlap move down. Click
+  the text, level with its passage. Cards that would overlap move down a
+  little; where there are too many, some collapse to one line, then to a row of
+  icons, those already addressed first. Hover a line or an icon to read its
+  note, or click it to open it. Notes whose passage is gone are in a row labelled **Passage changed**.
+  Click
   a card, or its highlight, to open the whole conversation in the card, with
   everything the popover has: colour, edit, reply, send, resolve. `Esc` or a
   click elsewhere closes it. A new note is written in a card there too. When the window is too narrow for the column,
