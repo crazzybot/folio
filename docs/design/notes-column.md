@@ -1,6 +1,6 @@
 # Notes column: inline, beside, or icons
 
-Status: implemented (2026-11-29).
+Status: implemented (2026-11-29; crowded notes, 2026-12-24).
 Builds on [inline-notes.md](inline-notes.md) (its "Later" section),
 [agent-integration.md](agent-integration.md) (threads) and
 [note-lifecycle.md](note-lifecycle.md) (state icons).
@@ -75,9 +75,9 @@ This proposes three modes: **Inline** (kept, showing the latest message),
   passage. A card holds what an inline note does (§1): the latest message,
   clamped to three lines, and the summary line.
 - **Collisions**: when cards would overlap, the later ones move down, in
-  the order of their passages. A card is never moved above its passage.
-  A long run of notes in one paragraph pushes the column below the
-  paragraph's end; that's accepted, as in Google Docs.
+  the order of their passages. A card is never moved above its passage,
+  and never far below it: where there are too many, some collapse to a
+  line or an icon (**Crowded notes**, below).
 - The card's left edge has the highlight's colour, as an inline note's
   rule does.
 - Hovering a passage lights its card; hovering a card underlines its
@@ -91,6 +91,45 @@ This proposes three modes: **Inline** (kept, showing the latest message),
 - **Table notes**: level with the cell's row, labelled with the column as
   inline notes are.
 - Private notes have a card, without a state icon.
+
+### Crowded notes
+
+Decided 2026-12-24. Until then a long run of notes pushed the column down
+without a limit, as in Google Docs. That failed with notes whose passage is
+gone: they all stay on one heading ([placing-notes.md](placing-notes.md)),
+and twenty of them pushed every card after them, and the form of a new
+note, out of view.
+
+- A card may be up to about one card's height (130 px) below its passage,
+  so two notes on one passage are both cards. Past that, notes above it
+  collapse, first to one line: the state icon and the start of the
+  message. So of two notes on neighbouring lines of a paragraph, both can
+  still be read. When lines aren't enough, they collapse to their icons, in a
+  row that wraps, level with the first one's passage. Icons near each other
+  share a row.
+- **What collapses first**: addressed or resolved notes whose passage is
+  gone, then the other addressed or resolved ones, then the rest. Questions
+  waiting on the user and notes with something new are last. All of one kind
+  are lines before the first of them is an icon.
+- Notes whose passage is gone have a row of their own, labelled **Passage
+  changed**, so it's clear why they're on that heading. They have no lines:
+  the row's label says what a line couldn't.
+- An icon works as a margin icon does: hovering shows the note, a click
+  opens its card. The card takes the place of a line, or of an icon alone in
+  its row, as it does a closed card's. An icon among others, or in a labelled
+  row, stays there, so the others don't move under the pointer, and the card
+  opens under the row, never over it.
+- **The open card is level with its passage**, a new note's form too, or
+  up to one line under it, so a note on the row of text before stays above it
+  as a line. Cards above that reach further collapse; the ones below move down,
+  however far. Closing it puts them back. A row of other notes with no
+  room left above the card goes under it.
+
+Considered: moving the cards above up, as Google Docs does (twenty notes
+end up beside other text, or above the document); one card for all the
+notes of a heading (no help for many notes in one paragraph); a pile that
+scrolls (scrolling inside scrolling, and it hides which notes need the
+user); only scrolling to the form (the passage goes out of view).
 
 ## 3. Showing the whole thread
 
@@ -217,7 +256,9 @@ document without notes in the way, while still seeing where they are.
    hint, **View → Notes** on desktop.
 3. The column: cards, collisions, hover linking, the width rules and the
    fallback (§2, §4).
-   Done: `NotesColumn` (cards, `stackCards`), placed by `MarksLayer`; the
+   Done: `NotesColumn` (cards), placed by
+   `MarksLayer` (`layoutNotes` in `frontend/src/notesLayout.ts` since crowded
+   notes collapse); the
    room and the fallback in `MarkdownViewer`. Clicking a card opens the
    popover until phase 4.
 4. Selecting a card: the full thread and the reply field in place of the

@@ -8,6 +8,14 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Changed
+
+- With notes **Beside** the text, a card stays by its passage however many
+  notes are above it: where there are too many, some collapse to one line,
+  then to a row of icons, those already addressed first. Notes whose passage is gone are
+  labelled **Passage changed**. An open card, or a new note, stays
+  by its passage, or right under its row of icons, and in view.
+
 ## [0.23.0] — 2026-12-22
 
 ### Added
