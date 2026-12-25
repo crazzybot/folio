@@ -35,6 +35,11 @@ editor or the pull request.
 - **Documents** is the default; the last tab used is remembered. Focus on
   Folder narrows all three. The open file is selected in **Files**, and the
   folders it's in are opened.
+- **Documents** and **Files** share their open folders
+  (`frontend/src/openFolders.ts`): opening or closing one in either does it
+  in both, so changing tabs keeps the reader's place. A row of
+  **Documents** that merges folders (`api / v2`) is open when all of them
+  are. Each list keeps its own search.
 - Folders come first, then files, by name. Rows show file names, not
   titles. Documents keep their unread dot, highlights and agent news.
 - The tabs are always words. In a sidebar too narrow for the unread count

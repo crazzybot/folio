@@ -48,6 +48,7 @@ import {
 import useTheme from "./theme";
 import { documentsInFolder, inFolder, startDocument } from "./documentTree";
 import { useFolderFocus } from "./folderFocus";
+import { useOpenFolders } from "./useOpenFolders";
 import { recallForWorkspace, rememberForWorkspace } from "./workspaceMemory";
 import { filterByMeta, filterOptions, hasFilters, NO_FILTERS } from "./metaFilter";
 import { detectedPresets, unitsByFolder, waitingCount, waitingIds, withUnit } from "./frameworks";
@@ -1115,6 +1116,8 @@ function AppInner(): React.ReactElement {
     contentState.status === "error" ? contentState.message : null;
 
   const selectedDoc = documents.find((doc) => doc.id === selectedId) ?? null;
+  const openLocation = shownFile ?? selectedDoc?.location ?? null;
+  const [openFolders, setFoldersOpen] = useOpenFolders(openLocation);
 
   // ── Agents' new replies (docs/design/agent-integration.md): the status bar
   // says who replied to how many notes, asked how many questions or left how
@@ -1928,7 +1931,9 @@ function AppInner(): React.ReactElement {
                 active={sidebarView === "files" && sidebarShown}
                 tabs={sidebarTabs}
                 {...(sidebarAsDrawer ? { onCollapse: closeDrawer } : {})}
-                selected={shownFile ?? selectedDoc?.location ?? null}
+                selected={openLocation}
+                expanded={openFolders}
+                onFoldersOpen={setFoldersOpen}
                 documents={documents}
                 unreadIds={reads.unreadIds}
                 highlightCounts={highlightCounts}
@@ -1950,6 +1955,8 @@ function AppInner(): React.ReactElement {
           <div className={styles.sidebarView} hidden={sidebarView !== "documents"}>
           <DocumentList
             tabs={sidebarTabs}
+            expanded={openFolders}
+            onFoldersOpen={setFoldersOpen}
             {...(sidebarAsDrawer ? { onCollapse: closeDrawer } : {})}
             bookmarkedIds={bookmarkedIds}
             reads={reads.byDoc}
@@ -2085,7 +2092,7 @@ function AppInner(): React.ReactElement {
             />
 
             <Breadcrumb
-              location={shownFile ?? selectedDoc?.location ?? null}
+              location={openLocation}
               {...(shownFile === null ? {} : { icon: <FileIcon /> })}
               onFolderClick={focusFolder}
               section={contentId !== null && contentId === selectedDoc?.id ? (readingSection?.text ?? null) : null}

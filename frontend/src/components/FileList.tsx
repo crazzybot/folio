@@ -9,10 +9,10 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { IMAGE_TYPES } from "../../../packages/core/src/imageTypes";
 import { findFiles } from "../api";
 import { fileRows, foldersAbove, shownFolders } from "../files";
+import type { OpenFolders, SetFoldersOpen } from "../openFolders";
 import { newsText } from "../threads";
 import type { DocumentMeta, FileEntry, FileMatches } from "../types";
 import { useFileFolders } from "../useFileFolders";
-import { recallForWorkspace, rememberForWorkspace } from "../workspaceMemory";
 import listStyles from "./DocumentList.module.css";
 import DrawerCloseButton from "./DrawerCloseButton";
 import FileIcon from "./FileIcon";
@@ -20,22 +20,11 @@ import styles from "./FileList.module.css";
 import MarkdownIcon from "./MarkdownIcon";
 import NoteStateIcon from "./NoteStateIcon";
 
-const EXPANDED_KEY = "folio.expandedFileFolders";
-const MAX_REMEMBERED_FOLDERS = 200;
 const SEARCH_DELAY_MS = 200;
 // As the document list's tree
 const INDENT = 12;
 const CHEVRON = 16;
 const TREE_PADDING = 8;
-
-function loadExpanded(): ReadonlySet<string> {
-  try {
-    const saved: unknown = JSON.parse(recallForWorkspace(EXPANDED_KEY) ?? "[]");
-    return new Set(Array.isArray(saved) ? saved.filter((folder): folder is string => typeof folder === "string") : []);
-  } catch {
-    return new Set();
-  }
-}
 
 interface FileListProps {
   /** Shown: files are read, and changes followed, only then. */
@@ -53,6 +42,9 @@ interface FileListProps {
   newsCounts: ReadonlyMap<string, number>;
   onOpenDocument: (id: string) => void;
   onOpenFile: (location: string) => void;
+  /** The open folders, shared with Documents (openFolders.ts). */
+  expanded: OpenFolders;
+  onFoldersOpen: SetFoldersOpen;
   /** The folder the sidebar is focused on, or null. */
   focus: string | null;
   onFocusChange: (folder: string | null) => void;
@@ -71,29 +63,15 @@ export default function FileList({
   newsCounts,
   onOpenDocument,
   onOpenFile,
+  expanded,
+  onFoldersOpen,
   focus,
   onFocusChange,
 }: FileListProps): React.ReactElement {
   const root = focus ?? "";
   const byLocation = useMemo(() => new Map(documents.map((doc) => [doc.location, doc])), [documents]);
 
-  // ── Expanded folders, remembered for the workspace ─────────────────────────
-  const [expanded, setExpanded] = useState(loadExpanded);
-  useEffect(() => rememberForWorkspace(EXPANDED_KEY, JSON.stringify([...expanded].slice(-MAX_REMEMBERED_FOLDERS))), [expanded]);
-  // Another file opened, from anywhere: the folders it's in open (reset while rendering)
-  const [revealed, setRevealed] = useState<string | null>(null);
-  if (selected !== revealed) {
-    setRevealed(selected);
-    const above = selected === null ? [] : foldersAbove(selected).filter((folder) => !expanded.has(folder));
-    if (above.length > 0) setExpanded(new Set([...expanded, ...above]));
-  }
-  const toggle = (folder: string, open: boolean) =>
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (open) next.add(folder);
-      else next.delete(folder);
-      return next;
-    });
+  const toggle = (folder: string, open: boolean) => onFoldersOpen([folder], open);
 
   const { folders, error } = useFileFolders(active, useMemo(() => shownFolders(expanded, root), [expanded, root]));
   const loading = !folders.has(root);

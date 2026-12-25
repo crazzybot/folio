@@ -132,6 +132,18 @@ test("the Files tab lists the project, opens a document, and shows other files a
   await page.getByRole("tab", { name: "Files" }).click();
   await files.getByRole("treeitem", { name: /^README\.md/ }).click();
   await expect(viewer.locator("article")).toBeVisible();
-  // The server remembers the tab, for the tests after this one too
+
+  // A folder closed or opened in one list is in the other
+  const documents = page.getByRole("tree", { name: "Documents" });
+  const docsIn = (list: typeof files) => list.locator('[aria-expanded]').filter({ hasText: "docs" }).first();
+  await docsIn(files).click();
+  await expect(docsIn(files)).toHaveAttribute("aria-expanded", "true");
+  // The server remembers the tab and the folders, for the tests after this one too
+  await page.getByRole("tab", { name: /^Documents/ }).click();
+  await expect(docsIn(documents)).toHaveAttribute("aria-expanded", "true");
+  await docsIn(documents).click();
+  await expect(docsIn(documents)).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("tab", { name: "Files" }).click();
+  await expect(docsIn(files)).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("tab", { name: /^Documents/ }).click();
 });

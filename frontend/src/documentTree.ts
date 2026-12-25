@@ -23,6 +23,8 @@ export interface FolderNode {
   key: string;
   /** What the row shows: "api / v2" for merged folders. */
   label: string;
+  /** The folders it shows, the outermost first: several when merged. */
+  folders: string[];
   children: TreeNode[];
   /** Set when the folder is a framework's unit: `children` are its parts, in order. */
   unit?: FrameworkUnit;
@@ -90,17 +92,19 @@ function nodesOf(folder: Folder, compare: Compare): TreeNode[] {
     // Merge chains of folders that hold nothing but one subfolder
     let current = start;
     let label = start.name;
+    const chain = [start.path];
     while (current.unit === undefined && current.docs.length === 0 && current.folders.size === 1) {
       const [only] = current.folders.values();
       if (only === undefined || only.unit !== undefined) break;
       current = only;
       label += SEPARATOR + only.name;
+      chain.push(only.path);
     }
     const unit = current.unit;
     folders.push(
       unit === undefined
-        ? { kind: "folder", key: current.path, label, children: nodesOf(current, compare) }
-        : { kind: "folder", key: current.path, label: unit.name, children: unitNodes(current, unit), unit },
+        ? { kind: "folder", key: current.path, label, folders: chain, children: nodesOf(current, compare) }
+        : { kind: "folder", key: current.path, label: unit.name, folders: chain, children: unitNodes(current, unit), unit },
     );
   }
 
@@ -123,20 +127,6 @@ export function buildDocumentTree(
   // Everything inside one folder: show its contents at the top level (a unit stays a row)
   const [only] = nodes;
   return nodes.length === 1 && only?.kind === "folder" && only.unit === undefined ? only.children : nodes;
-}
-
-/** Keys of the folders containing `location` in `tree` (to expand them). */
-export function foldersContaining(tree: readonly TreeNode[], location: string): string[] {
-  for (const node of tree) {
-    if (node.kind === "document") {
-      if (node.doc.location === location) return [];
-      continue;
-    }
-    const inside = foldersContaining(node.children, location);
-    const found = inside.length > 0 || node.children.some((c) => c.kind === "document" && c.doc.location === location);
-    if (found) return [node.key, ...inside];
-  }
-  return [];
 }
 
 /** Keys of the folders above the units in `tree` (to show them), the units' own left out. */

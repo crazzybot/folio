@@ -27,7 +27,7 @@ const scrollTo = (text) => async (p) => {
 const base = {
   "folio.groupByFolder": "true",
   "folio.outline": "true",
-  "folio.expandedFolders": JSON.stringify(["docs", "docs/adr", "docs/specs"]),
+  "folio.openFolders": JSON.stringify({ "": JSON.stringify(["docs", "docs/adr", "docs/specs"]) }),
 };
 const spec = "docs/specs/delivery-queue.md";
 const adr3 = "docs/adr/0003-hmac-signatures.md";
@@ -54,6 +54,6 @@ await shot("status", { doc: "docs/adr/0004-retry-on-a-fixed-schedule.md", prefs:
   }, keepMouse: true, noShot: true });
 await shot("search", { doc: "docs/adr/0005-exponential-backoff.md", prefs: { ...base, "folio.theme": "dark", "folio.searchDocumentText": "true" },
   act: async (p) => { await p.type('input[placeholder^="Search"]', "receiver"); await sleep(1500); } });
-await shot("book", { doc: "docs/research/queue-options.md", prefs: { ...base, "folio.expandedFolders": JSON.stringify(["docs", "docs/research"]), "folio.theme": "light", "folio.docStyle": "book", "folio.readingWidth": "narrow", "folio.fontSize": "large" } });
+await shot("book", { doc: "docs/research/queue-options.md", prefs: { ...base, "folio.openFolders": JSON.stringify({ "": JSON.stringify(["docs", "docs/research"]) }), "folio.theme": "light", "folio.docStyle": "book", "folio.readingWidth": "narrow", "folio.fontSize": "large" } });
 await shot("marks", { doc: spec, prefs: { ...base, "folio.theme": "light", "folio.sidebarView": "marks" }, act: scrollTo("Ordering") });
 await browser.close();
