@@ -5,6 +5,9 @@ import type {
   DocumentMeta,
   DocumentNote,
   DocumentRead,
+  FileContent,
+  FileEntry,
+  FileMatches,
   GitLastCommit,
   GitState,
   Highlight,
@@ -97,6 +100,13 @@ interface MarkdownDesktopApi {
   listDocuments(): Promise<DocumentMeta[]>;
   getDocumentContent(id: string): Promise<DocumentContent>;
   searchDocuments(query: string): Promise<SearchResult[]>;
+  /** The workspace's folders and files, for the Files tab. */
+  files: {
+    list(folder: string): Promise<FileEntry[]>;
+    content(location: string, showSecret: boolean): Promise<FileContent>;
+    find(query: string, folder: string): Promise<FileMatches>;
+    onChange(callback: () => void): () => void;
+  };
   /** Workspace-relative paths of the image files. */
   listAttachments(): Promise<string[]>;
   getNavigationState(): Promise<NavigationState>;
@@ -305,7 +315,7 @@ interface MarkdownDesktopApi {
  */
 export type ShellApi = Omit<
   MarkdownDesktopApi,
-  "listDocuments" | "getDocumentContent" | "searchDocuments" | "listAttachments" | "marks" | "images" | "reads" | "onWorkspaceChange" | "git" | "agents" | "requests"
+  "listDocuments" | "getDocumentContent" | "searchDocuments" | "listAttachments" | "files" | "marks" | "images" | "reads" | "onWorkspaceChange" | "git" | "agents" | "requests"
 > & {
   git: Omit<MarkdownDesktopApi["git"], "state" | "lastCommit" | "round" | "onChange">;
   agents: Omit<MarkdownDesktopApi["agents"], "list" | "onChange">;

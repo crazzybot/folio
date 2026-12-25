@@ -85,6 +85,8 @@ export function createDemoSource(base: string, storage: MarksStorage | null = br
       return searchDocuments(documents, contents, query);
     },
     workspaceFileUrl: (encoded) => `${base}workspace/${encoded}`,
+    // Only the sample's documents are in the bundle
+    files: null,
     getDocumentContent: async (id): Promise<DocumentContent> => {
       const content = (await bundle()).contents[id];
       if (content === undefined) throw new Error(`Document '${id}' not found`);

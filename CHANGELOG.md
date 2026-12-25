@@ -10,6 +10,12 @@ turns them into the next release's section.
 
 ### Added
 
+- **A Files tab.** Beside **Documents**, the sidebar shows the project's
+  folders and files as they are on disk. Documents open as usual; code and
+  text open read-only, with line numbers and colours, and images as
+  pictures. Find a file by name with the search box. Files git ignores are
+  dimmed, builds and caches are hidden, and a file that may hold secrets,
+  such as `.env`, shows its content only when you click **Show**.
 - **Screenshots on notes.** Paste or drop a screenshot into a note, a
   reply, the note on a document or a message, up to 5 on each. They're
   numbered, so your text can point at one ("Image 2"), and the agent sees

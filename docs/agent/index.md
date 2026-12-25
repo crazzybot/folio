@@ -20,6 +20,7 @@ names still exist.
 | Rendering Markdown | `frontend/src/components/MarkdownViewer.tsx`, `frontend/src/components/MarkdownLink.tsx`, `frontend/src/links.ts` |
 | Documents, IDs, reads, search | `packages/core/src/scanner.ts`, `packages/core/src/reads.ts`, `packages/core/src/search.ts` |
 | The Documents list: folder tree, sort orders | `frontend/src/components/DocumentList.tsx`, `frontend/src/documentTree.ts`, `frontend/src/documentSort.ts` |
+| The Files tab: folders and files that aren't documents, read-only | `packages/core/src/files.ts` (listing, reading, finding), `packages/core/src/fileTypes.ts` (temporary files, secrets), `frontend/src/components/FileList.tsx`, `frontend/src/components/FilePage.tsx`, `frontend/src/useFileFolders.ts`, docs/design/all-files.md |
 | spec-kit and OpenSpec layouts: units, parts, state | `packages/core/src/presets.ts`, `detectFrameworks` in `packages/core/src/scanner.ts`; in the app, `frontend/src/frameworks.ts` |
 | Files changing on disk | `packages/core/src/watcher.ts`, the `notify…` functions in `desktop/src/main.ts` |
 | Git (read-only) | `packages/core/src/git.ts`; this round: `packages/core/src/round.ts`, `frontend/src/round.ts` |
@@ -105,7 +106,7 @@ Each feature's design doc is in `docs/design/`, named after it.
   `reviewNotes.ts`, `frontMatter.ts`, `sections.ts`, `metadata.ts`,
   `headings.ts`, `agentNews.ts`, `sourceMap.ts`, `markTypes.ts`, `presets.ts`,
   `changelog.ts`, `requestTypes.ts`, `desktopState.ts`, `sessionLabels.ts`,
-  `storedDataTypes.ts`. Adding
+  `storedDataTypes.ts`, `fileTypes.ts`. Adding
   `fs` or `path` to one breaks the frontend build.
 - **Markdown is untrusted.** It's sanitized in
   `frontend/src/components/MarkdownViewer.tsx` (`rehype-sanitize`), and
@@ -123,6 +124,10 @@ Each feature's design doc is in `docs/design/`, named after it.
   anything, and opens only the workspace's documents and, in the editor,
   its files, on a click (`docs/design/handoffs.md`). Don't add a kind of
   link without a reason stated in the pull request.
+- **A file's text is only ever text.** The Files tab draws it as React
+  text and spans (`frontend/src/codeColors.tsx`), never as HTML, and the
+  server sends it only with the workspace's token, never through
+  `@workspace/`, which serves images without one.
 - **IPC handlers trust nothing.** Each calls `assertTrustedSender` first and
   takes its arguments as `unknown`, checking each one.
 

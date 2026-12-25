@@ -53,6 +53,30 @@ The document's own buttons are in the **document bar** under it:
 **Marks**, the notes mode, **Aa**, **⋯** and **Send**. Once you scroll down, the
 document's status and tasks show on the bar's left.
 
+## The project's files
+
+**Files**, beside **Documents** in the sidebar, shows the workspace's
+folders and files as they are on disk, so you can see the project a
+document describes. A document opens as it does from **Documents**. Other
+files open to read, and Folio never changes them:
+
+- **Code and text** with line numbers and colours. `⌘F` / `Ctrl+F` finds
+  text in the file. Text over 1 MB isn't shown.
+- **Images** as pictures.
+- **Other files**, such as PDFs, show their size, with **Open in default
+  app** for kinds that are safe to open.
+
+In the desktop app, **Open in** your editor opens the file there;
+**Copy Path** copies where it is.
+
+Type in **Find a file…** to find files by name or folder: `core scan` finds
+`packages/core/src/scanner.ts`.
+
+Files git ignores are dimmed. [Skipped folders](../reference/settings#skipped-folders),
+caches and temporary files are left out, and so are build folders such as
+`dist` when git ignores them. A file that may hold passwords or keys, such
+as `.env`, shows its content only when you click **Show**.
+
 ## The outline
 
 **Outline** in the document bar (`⇧⌘O` / `Ctrl+Shift+O`, or **View →

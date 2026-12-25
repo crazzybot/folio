@@ -502,6 +502,8 @@
 /* The sidebar's two views (Documents | Marks); the hidden one stays mounted */
 .sidebarView {
   height: 100%;
+  /* Its tabs and header follow its width, which the user drags */
+  container: sidebar / inline-size;
 }
 
 .sidebarView[hidden] {

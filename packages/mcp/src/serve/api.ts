@@ -11,6 +11,9 @@
  *   GET    documents/<docId>            a document's text and SHA-1
  *   GET    attachments                  linked files that aren't documents
  *   GET    search?q=…                   full-text search
+ *   GET    files?folder=…               a folder's entries, for the Files tab
+ *   GET    files/content?path=…         a file's text, or what kind it is; &show=1 for one that may hold secrets
+ *   GET    files/find?q=…&folder=…      files by name
  *   GET    reads                        which version of each was read
  *   POST   reads/<docId>                { sha1 }: mark it read
  *   DELETE reads/<docId>                mark it unread
@@ -100,6 +103,11 @@ const ROUTES: [string, string, Handler][] = [
   ["GET", "documents/:", (w, [docId]) => w.content(docId)],
   ["GET", "attachments", (w) => w.attachments()],
   ["GET", "search", (w, _, q) => w.search(q.get("q") ?? "")],
+
+  // Files
+  ["GET", "files", (w, _, q) => w.files(q.get("folder") ?? "")],
+  ["GET", "files/content", (w, _, q) => w.fileContent(q.get("path") ?? "", q.get("show") === "1")],
+  ["GET", "files/find", (w, _, q) => w.findFiles(q.get("q") ?? "", q.get("folder") ?? "")],
 
   // Reads
   ["GET", "reads", (w) => w.readsList()],

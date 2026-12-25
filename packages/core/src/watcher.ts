@@ -15,6 +15,13 @@ import { isRecordId } from "./marks";
 
 const MARKDOWN_EXTENSIONS = new Set([".md", ".markdown"]);
 const DEBOUNCE_MS = 150;
+// An agent writing code changes many files: at most two notifications a second
+const FILES_INTERVAL_MS = 500;
+
+/** Whether `filename` (relative to the workspace) is a skipped folder or in one. */
+function isSkipped(filename: string, skipDirs: ReadonlySet<string>): boolean {
+  return filename.split(/[\\/]/).some((part) => skipDirs.has(part));
+}
 
 /**
  * Whether a change to `filename` (relative to the workspace) can affect the
@@ -23,28 +30,40 @@ const DEBOUNCE_MS = 150;
  */
 function isRelevant(filename: string | null, skipDirs: ReadonlySet<string>): boolean {
   if (filename === null) return true; // the platform didn't say which file
-  const parts = filename.split(/[\\/]/);
-  if (parts.slice(0, -1).some((part) => skipDirs.has(part))) return false;
-  const name = parts[parts.length - 1] ?? "";
-  if (skipDirs.has(name)) return false;
-  const ext = path.extname(name).toLowerCase();
+  if (isSkipped(filename, skipDirs)) return false;
+  const ext = path.extname(filename.split(/[\\/]/).pop() ?? "").toLowerCase();
   return ext === "" || MARKDOWN_EXTENSIONS.has(ext);
 }
 
 /**
- * Watch `workspace`, calling `onChange` (debounced) after relevant changes.
- * Returns a function that stops watching.
+ * Watch `workspace`, calling `onChange` (debounced) after relevant changes,
+ * and `onFilesChange` (now and then) after any outside skipped folders, for
+ * the Files tab. Returns a function that stops watching.
  */
-export function watchWorkspace(workspace: string, skipDirs: ReadonlySet<string>, onChange: () => void): () => void {
+export function watchWorkspace(
+  workspace: string,
+  skipDirs: ReadonlySet<string>,
+  onChange: () => void,
+  onFilesChange?: () => void,
+): () => void {
   let watcher: fs.FSWatcher | null = null;
   let timer: NodeJS.Timeout | undefined;
+  let filesTimer: NodeJS.Timeout | undefined;
   const stop = () => {
     clearTimeout(timer);
+    clearTimeout(filesTimer);
     watcher?.close();
     watcher = null;
   };
   try {
     watcher = fs.watch(workspace, { recursive: true }, (_event, filename) => {
+      if (onFilesChange !== undefined && filesTimer === undefined && (filename === null || !isSkipped(filename, skipDirs))) {
+        // Not put off by the next change, as onChange is: a long build would never show
+        filesTimer = setTimeout(() => {
+          filesTimer = undefined;
+          onFilesChange();
+        }, FILES_INTERVAL_MS);
+      }
       if (!isRelevant(filename, skipDirs)) return;
       clearTimeout(timer);
       timer = setTimeout(onChange, DEBOUNCE_MS);

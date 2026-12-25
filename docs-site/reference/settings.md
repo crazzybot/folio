@@ -62,7 +62,8 @@ environments, caches and tool data: `.git`, `node_modules`, `.venv`, `venv`,
 `bower_components`, `.terraform`, `Pods` and `.gradle`.
 
 It leaves out `dist`, `build`, `vendor` and `target`, because some projects
-keep real documentation there. Add them if yours don't.
+keep real documentation there. Add them if yours don't. The **Files** tab
+hides them anyway when git ignores them.
 
 ### Your editor
 

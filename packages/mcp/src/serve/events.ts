@@ -4,6 +4,7 @@
  * windows over IPC, as `event: <name>` with JSON data.
  *
  *   workspace:changed  markdown files changed, or the scan options did
+ *   files:changed      any file changed, for the Files tab
  *   marks:changed      marks changed, here or in another process
  *   reads:changed      read records changed
  *   requests:changed   the requests, as a list

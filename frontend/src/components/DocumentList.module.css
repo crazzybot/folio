@@ -24,6 +24,22 @@
   padding-left: calc(var(--traffic-lights-width) + 8px);
 }
 
+/* Too narrow for the tabs beside the window buttons: under them */
+@container sidebar (max-width: 250px) {
+  :global([data-titlebar="inset"]) .header {
+    height: calc(2 * var(--header-height));
+    padding: var(--header-height) var(--space-3) 0 var(--space-5);
+  }
+}
+
+@container sidebar (max-width: 200px) {
+  .header,
+  :global([data-titlebar="inset"]) .header {
+    padding-left: var(--space-2);
+    padding-right: 0;
+  }
+}
+
 .heading {
   font-size: var(--text-xs);
   font-weight: 400;

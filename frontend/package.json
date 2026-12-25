@@ -20,6 +20,7 @@
     "@xterm/xterm": "^6.0.0",
     "highlight.js": "^11.13.0",
     "katex": "^0.19.1",
+    "lowlight": "^3.3.0",
     "mermaid": "^12.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -36,6 +37,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
+    "@types/hast": "^3.0.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

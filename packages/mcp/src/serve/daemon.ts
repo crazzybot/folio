@@ -205,6 +205,7 @@ export class Daemon {
       chosenBase: (mainCheckout) => this.gitBases.chosen(mainCheckout),
       events: {
         workspaceChanged: send("workspace:changed"),
+        filesChanged: send("files:changed"),
         marksChanged: send("marks:changed"),
         readsChanged: send("reads:changed"),
         agentsChanged: send("agents:changed"),

@@ -1,0 +1,24 @@
+/* The Files tab: the document list's look (DocumentList.module.css), which it
+   shares the classes of, and what only files have */
+
+.icon {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+/* git ignores it */
+.ignored,
+.ignored .icon {
+  color: var(--color-text-subtle);
+  opacity: 0.75;
+}
+
+/* A found file's folder, after its name */
+.folder {
+  flex-shrink: 1000;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text-subtle);
+  font-size: var(--text-xs);
+}

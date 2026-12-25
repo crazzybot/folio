@@ -15,6 +15,9 @@ import type {
   DocumentMeta,
   DocumentNote,
   DocumentRead,
+  FileContent,
+  FileEntry,
+  FileMatches,
   GitLastCommit,
   GitState,
   Highlight,
@@ -83,7 +86,7 @@ function navigationState(): NavigationState {
 }
 
 /** The API's calls for a workspace's data, over the server's API and events: a tab's, and the desktop app page's (shell.ts). */
-export type ServerData = Pick<DesktopApi, "listDocuments" | "getDocumentContent" | "searchDocuments" | "listAttachments" | "marks" | "images" | "reads" | "onWorkspaceChange"> & {
+export type ServerData = Pick<DesktopApi, "listDocuments" | "getDocumentContent" | "searchDocuments" | "listAttachments" | "files" | "marks" | "images" | "reads" | "onWorkspaceChange"> & {
   folioServer: Pick<FolioServerApi, "newer" | "onNewer">;
   git: Pick<DesktopApi["git"], "state" | "lastCommit" | "onChange" | "round">;
   agents: Pick<DesktopApi["agents"], "list" | "onChange">;
@@ -99,6 +102,17 @@ export function serverData(client: ApiClient, events: EventStream): ServerData {
     searchDocuments: (query) => call<SearchResult[]>("GET", `search?q=${enc(query)}`),
     listAttachments: () => call<string[]>("GET", "attachments"),
     onWorkspaceChange: (callback) => events.on("workspace:changed", () => callback()),
+    files: {
+      list: (folder) =>
+        call<FileEntry[]>("GET", `files?folder=${enc(folder)}`).catch((err: unknown) => {
+          // A server from before the Files tab, still running after an update: it doesn't know the route
+          if (err instanceof ApiError && err.status === 404 && err.message !== "Folder not found") throw new ApiError(404, "Restart the Folio server to see files: the one running is older");
+          throw err;
+        }),
+      content: (location, showSecret) => call<FileContent>("GET", `files/content?path=${enc(location)}${showSecret ? "&show=1" : ""}`),
+      find: (query, folder) => call<FileMatches>("GET", `files/find?q=${enc(query)}&folder=${enc(folder)}`),
+      onChange: (callback) => events.on("files:changed", () => callback()),
+    },
     folioServer: {
       newer: async () => (await call<{ newer: string | null }>("GET", "server")).newer,
       onNewer: (callback) => on<{ version: string }>("server:newer")((data) => callback(data.version)),

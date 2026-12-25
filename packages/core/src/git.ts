@@ -35,13 +35,17 @@ export interface RepositoryDirs {
 
 const ENV = { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" };
 
-/** Run `command` and resolve its stdout; rejects when it fails or exits non-zero. */
-function exec(command: string, args: readonly string[], cwd?: string): Promise<string> {
+/** Run `command`, given `input`, and resolve its stdout; rejects when it fails or exits non-zero. */
+function exec(command: string, args: readonly string[], cwd?: string, input?: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(command, args, { cwd, env: ENV, timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT, windowsHide: true }, (error, stdout) => {
+    const child = execFile(command, args, { cwd, env: ENV, timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT, windowsHide: true }, (error, stdout) => {
       if (error) reject(error);
       else resolve(stdout);
     });
+    if (input === undefined) return;
+    // It may exit before reading it all: its exit says what happened
+    child.stdin?.on("error", () => {});
+    child.stdin?.end(input);
   });
 }
 
@@ -80,11 +84,11 @@ export function findGit(): Promise<string | null> {
 const queues = new Map<string, Promise<unknown>>();
 
 /** Run git in `cwd`, after the commands already queued there; resolves stdout. */
-export async function git(cwd: string, args: readonly string[]): Promise<string> {
+export async function git(cwd: string, args: readonly string[], input?: string): Promise<string> {
   const command = await findGit();
   if (command === null) throw new Error("git isn't available");
   const previous = queues.get(cwd) ?? Promise.resolve();
-  const run = previous.catch(() => {}).then(() => exec(command, args, cwd));
+  const run = previous.catch(() => {}).then(() => exec(command, args, cwd, input));
   queues.set(cwd, run);
   try {
     return await run;
@@ -99,6 +103,18 @@ export function gitOrNull(cwd: string, args: readonly string[]): Promise<string 
     (out) => out.trim(),
     () => null,
   );
+}
+
+/**
+ * Of `names` (files and folders in `dir`, or paths under it), those git
+ * ignores; none outside a repository. A tracked file isn't ignored, whatever
+ * the rules say.
+ */
+export async function ignoredNames(dir: string, names: readonly string[]): Promise<Set<string>> {
+  if (names.length === 0) return new Set();
+  // "./": a name starting with ":" would be git's pathspec magic. Exit code 1, none ignored, rejects
+  const out = await git(dir, ["check-ignore", "-z", "--stdin"], names.map((name) => `./${name}\0`).join("")).catch(() => "");
+  return new Set(out.split("\0").filter(Boolean).map((name) => name.replace(/^\.\//, "")));
 }
 
 /** The repository `dir` is in, or null when it's in none. */

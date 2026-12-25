@@ -20,6 +20,8 @@ import { gitOrNull, filesOnOtherBranches, GitTracker, lastCommit } from "./git";
 import type { ChosenBase } from "./git";
 import { listMarks, MarkError, newRoundId, realPath } from "./marks";
 import type { Bookmark, DocumentMarks, DocumentNote, Highlight, MarksStore, MissingMarks } from "./marks";
+import { findFiles, listFolder, readTextFile } from "./files";
+import type { FileContent, FileEntry, FileMatches } from "./files";
 import { serveImage } from "./images";
 import { IMAGE_ONLY_TEXT, imagesOf, MAX_IMAGES } from "./markTypes";
 import type { NoteImage } from "./markTypes";
@@ -40,6 +42,8 @@ import { watchWorkspace } from "./watcher";
 export interface WorkspaceEvents {
   /** Markdown files in the workspace changed, or the scan options did. */
   workspaceChanged?(): void;
+  /** Any file changed, documents too: for the Files tab. */
+  filesChanged?(): void;
   /** Marks changed through this workspace (others' writes come from the marks folder's watcher). */
   marksChanged?(): void;
   readsChanged?(): void;
@@ -132,6 +136,7 @@ export class Workspace {
     };
     this.events = {
       workspaceChanged: () => tell("workspaceChanged"),
+      filesChanged: () => tell("filesChanged"),
       marksChanged: () => tell("marksChanged"),
       readsChanged: () => tell("readsChanged"),
     };
@@ -169,10 +174,15 @@ export class Workspace {
 
   private watch(): void {
     this.stopWatching();
-    this.stopWatching = watchWorkspace(this.root, new Set(this.scanOptions().skipDirs ?? []), () => {
-      this.events.workspaceChanged?.();
-      void this.refreshGit();
-    });
+    this.stopWatching = watchWorkspace(
+      this.root,
+      new Set(this.scanOptions().skipDirs ?? []),
+      () => {
+        this.events.workspaceChanged?.();
+        void this.refreshGit();
+      },
+      () => this.events.filesChanged?.(),
+    );
     void this.refreshGit();
   }
 
@@ -224,6 +234,25 @@ export class Workspace {
   /** An image a document embeds, by workspace location: images only, inside the workspace (images.ts). */
   image(location: string): Promise<Response> {
     return serveImage(this.root, location, new Set(this.scanOptions().skipDirs ?? []));
+  }
+
+  // Files: the Files tab (files.ts) -----------------------------------------
+
+  async files(folder: unknown): Promise<FileEntry[]> {
+    assertString(folder, "Folder");
+    return listFolder(this.root, folder, this.scanOptions());
+  }
+
+  /** What to show of a file. One that may hold secrets keeps its content back unless `showSecret`: the user asked for it. */
+  async fileContent(location: unknown, showSecret: boolean): Promise<FileContent> {
+    assertString(location, "Location");
+    return readTextFile(this.root, location, { ...this.scanOptions(), showSecret });
+  }
+
+  async findFiles(query: unknown, folder: unknown): Promise<FileMatches> {
+    assertString(query, "Search query");
+    assertString(folder, "Folder");
+    return findFiles(this.root, query.slice(0, 200), folder, this.scanOptions());
   }
 
   /** The path of a workspace document, for changing its marks. */
