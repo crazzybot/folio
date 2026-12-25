@@ -57,8 +57,9 @@ document's status and tasks show on the bar's left.
 
 **Files**, beside **Documents** in the sidebar, shows the workspace's
 folders and files as they are on disk, so you can see the project a
-document describes. A document opens as it does from **Documents**. Other
-files open to read, and Folio never changes them:
+document describes. A document opens as it does from **Documents**, and a folder you
+open or close in one list is open or closed in the other. Other files open
+to read, and Folio never changes them:
 
 - **Code and text** with line numbers and colours. `⌘F` / `Ctrl+F` finds
   text in the file. Text over 1 MB isn't shown.

@@ -19,7 +19,7 @@ names still exist.
 | Screenshots on notes, replies and messages | `packages/core/src/noteImages.ts` (the files), `imagesOf` in `packages/core/src/markTypes.ts`, `frontend/src/screenshots.ts` (scaling), `frontend/src/components/Screenshots.tsx` (the box, for every editor), the `images` routes in `packages/mcp/src/serve/daemon.ts`, `shownImages` in `packages/mcp/src/folio.ts` |
 | Rendering Markdown | `frontend/src/components/MarkdownViewer.tsx`, `frontend/src/components/MarkdownLink.tsx`, `frontend/src/links.ts` |
 | Documents, IDs, reads, search | `packages/core/src/scanner.ts`, `packages/core/src/reads.ts`, `packages/core/src/search.ts` |
-| The Documents list: folder tree, sort orders | `frontend/src/components/DocumentList.tsx`, `frontend/src/documentTree.ts`, `frontend/src/documentSort.ts` |
+| The Documents list: folder tree, sort orders | `frontend/src/components/DocumentList.tsx`, `frontend/src/documentTree.ts`, `frontend/src/documentSort.ts`; the open folders, shared with Files: `frontend/src/openFolders.ts` |
 | The Files tab: folders and files that aren't documents, read-only | `packages/core/src/files.ts` (listing, reading, finding), `packages/core/src/fileTypes.ts` (temporary files, secrets), `frontend/src/components/FileList.tsx`, `frontend/src/components/FilePage.tsx`, `frontend/src/useFileFolders.ts`, docs/design/all-files.md |
 | spec-kit and OpenSpec layouts: units, parts, state | `packages/core/src/presets.ts`, `detectFrameworks` in `packages/core/src/scanner.ts`; in the app, `frontend/src/frameworks.ts` |
 | Files changing on disk | `packages/core/src/watcher.ts`, the `notify…` functions in `desktop/src/main.ts` |

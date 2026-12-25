@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { frameworkParts } from "../../packages/core/src/presets";
 import type { FrameworkDetection } from "../../packages/core/src/presets";
-import { buildDocumentTree, foldersAboveUnits, foldersContaining } from "./documentTree";
+import { buildDocumentTree, foldersAboveUnits } from "./documentTree";
 import type { TreeNode } from "./documentTree";
 import {
   detectedPresets,
@@ -98,11 +98,6 @@ describe("units in the document tree", () => {
   it("keeps a unit as a row when it's all there is", () => {
     const docs = DOCS.filter((doc) => doc.location.startsWith("specs/001-albums/"));
     expect(outline(buildDocumentTree(docs, unitsByFolder(DOCS)))[0]).toBe("▣ 001-albums");
-  });
-
-  it("expands a unit to reveal the open document", () => {
-    const tree = buildDocumentTree(DOCS, unitsByFolder(DOCS));
-    expect(foldersContaining(tree, "specs/001-albums/contracts/api.md")).toEqual(["specs", "specs/001-albums"]);
   });
 
   it("is a plain tree without units", () => {

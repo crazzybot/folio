@@ -11,7 +11,8 @@ turns them into the next release's section.
 ### Added
 
 - **A Files tab.** Beside **Documents**, the sidebar shows the project's
-  folders and files as they are on disk. Documents open as usual; code and
+  folders and files as they are on disk, with the same folders open as in
+  **Documents**. Documents open as usual; code and
   text open read-only, with line numbers and colours, and images as
   pictures. Find a file by name with the search box. Files git ignores are
   dimmed, builds and caches are hidden, and a file that may hold secrets,

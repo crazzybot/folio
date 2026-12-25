@@ -35,7 +35,7 @@ await setPrefs(page, {
   "folio.theme": "light",
   "folio.groupByFolder": "true",
   "folio.outline": "true",
-  "folio.expandedFolders": JSON.stringify(["docs", "docs/adr", "docs/specs"]),
+  "folio.openFolders": JSON.stringify({ "": JSON.stringify(["docs", "docs/adr", "docs/specs"]) }),
 }, {
   [await idOf("docs/adr/0003-hmac-signatures.md")]: {
     note: { text: "Fine once the rotation question is answered.", requestedStatus: "accepted", created: SEED_TIME, updated: SEED_TIME },

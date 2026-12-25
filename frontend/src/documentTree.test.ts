@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDocumentTree, documentsInFolder, foldersContaining, inFolder, startDocument } from "./documentTree";
+import { buildDocumentTree, documentsInFolder, inFolder, startDocument } from "./documentTree";
 import type { TreeNode } from "./documentTree";
 import type { DocumentMeta } from "./types";
 
@@ -84,15 +84,10 @@ describe("buildDocumentTree", () => {
   });
 });
 
-describe("foldersContaining", () => {
-  const tree = buildDocumentTree(["a/b/c/x.md", "a/b/c/y.md", "a/z.md", "a/w.md", "top.md"].map(doc));
-
-  it("lists the keys of the folders to expand for a document", () => {
-    // "a" holds z.md and w.md too, so it stays a folder; "b / c" is merged
-    expect(foldersContaining(tree, "a/b/c/x.md")).toEqual(["a", "a/b/c"]);
-    expect(foldersContaining(tree, "a/z.md")).toEqual(["a"]);
-    expect(foldersContaining(tree, "top.md")).toEqual([]);
-  });
+it("says which folders a row shows, the outermost first", () => {
+  const [a] = buildDocumentTree(["a/b/c/x.md", "a/b/c/y.md", "a/z.md", "top.md"].map(doc));
+  const folders = a?.kind === "folder" ? [a, ...a.children].map((n) => (n.kind === "folder" ? n.folders : null)) : [];
+  expect(folders).toEqual([["a"], ["a/b", "a/b/c"], null]);
 });
 
 const focusDocs = ["README.md", "docs/index.md", "docs/api/v2.md", "docs-old/notes.md", "guides/setup.md"].map(doc);

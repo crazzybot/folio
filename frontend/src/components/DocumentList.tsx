@@ -1,14 +1,15 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { searchDocuments } from "../api";
 import { documentName, titleIsName } from "../docName";
 import { documentNumber, titleWithoutNumber } from "../docNumber";
 import { compareDocuments } from "../documentSort";
 import type { DocumentSort } from "../documentSort";
-import { buildDocumentTree, foldersAboveUnits, foldersContaining } from "../documentTree";
+import { buildDocumentTree, foldersAboveUnits } from "../documentTree";
 import { partPrefix, unitKind, unitStateText } from "../frameworks";
 import type { FrameworkUnit } from "../frameworks";
 import type { TreeNode } from "../documentTree";
+import type { OpenFolders, SetFoldersOpen } from "../openFolders";
 import { slugify } from "../slug";
 import { hasFilters, NO_FILTERS, toggleFilter } from "../metaFilter";
 import type { FilterOption, MetaFilters } from "../metaFilter";
@@ -44,7 +45,6 @@ import SortMenu from "./SortMenu";
 import StatusIcon from "./StatusIcon";
 import { tasksText } from "./TaskProgress";
 import styles from "./DocumentList.module.css";
-import { getItem, setItem } from "../storage";
 
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 // Not toLowerCase(): branch names keep their case
@@ -58,25 +58,8 @@ const MAX_HEADING_ROWS = 3;
 // One empty list, so rows without agents keep their props equal between renders
 const NO_AGENTS: readonly AgentSession[] = [];
 
-const EXPANDED_KEY = "folio.expandedFolders";
-// Remembered expanded folders, most recent last; old workspaces' folders age out
-const MAX_REMEMBERED_FOLDERS = 500;
 const IS_MAC = navigator.platform.toUpperCase().includes("MAC");
 const FULL_TEXT_SHORTCUT = IS_MAC ? "⇧⌘F" : "Ctrl+Shift+F";
-
-
-function loadExpanded(): Set<string> {
-  try {
-    const saved: unknown = JSON.parse(getItem(EXPANDED_KEY) ?? "[]");
-    return new Set(Array.isArray(saved) ? saved.filter((key): key is string => typeof key === "string") : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function saveExpanded(keys: ReadonlySet<string>): void {
-  setItem(EXPANDED_KEY, JSON.stringify([...keys].slice(-MAX_REMEMBERED_FOLDERS)));
-}
 
 /**
  * One row of the sidebar list. All three views (folder tree, flat list,
@@ -88,6 +71,8 @@ type Row = { key: string; level: number; parent: string | null } & (
   | {
       kind: "folder";
       folderKey: string;
+      /** The folders it shows: several when merged. */
+      folders: readonly string[];
       label: string;
       expanded: boolean;
       /** A spec-kit feature or an OpenSpec change: its documents are its parts. */
@@ -145,6 +130,9 @@ interface DocumentListProps {
   /** The folder the list is focused on ("docs/api"; `documents` are already narrowed to it), or null. */
   focus: string | null;
   onFocusChange: (folder: string | null) => void;
+  /** The open folders, shared with Files (openFolders.ts). */
+  expanded: OpenFolders;
+  onFoldersOpen: SetFoldersOpen;
   /** The user's notes on documents as a whole, by document id (hover cards). */
   documentNotes?: ReadonlyMap<string, DocumentNote>;
   /** Status and tag filters; `documents` are already narrowed by them. */
@@ -217,6 +205,8 @@ export default function DocumentList({
   onSearchText,
   focus,
   onFocusChange,
+  expanded,
+  onFoldersOpen,
   documentNotes = NO_NOTES,
   filters = NO_FILTERS,
   filterOptions = NO_OPTIONS,
@@ -359,7 +349,6 @@ export default function DocumentList({
   const totalMatches = listedContent.reduce((sum, r) => sum + r.matchCount, 0);
 
   // ── Group by folder (shown while not searching) ────────────────────────────
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(loadExpanded);
   const tree = useMemo(() => buildDocumentTree(documents, units, compareDocuments(sort)), [documents, units, sort]);
   const prefixes = useMemo(() => {
     const byId = new Map<string, { prefix: string; title: string }>();
@@ -385,50 +374,14 @@ export default function DocumentList({
 
   const chooseGrouped = onGroupedChange;
 
-  const setFolderExpanded = useCallback((keys: readonly string[], open: boolean) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      for (const key of keys) {
-        // Re-adding moves it to the end: the most recently used survive the cap
-        next.delete(key);
-        if (open) next.add(key);
-      }
-      saveExpanded(next);
-      return next;
-    });
-  }, []);
-
-  // The open document's folders expand, so it's visible in the tree. Only when
-  // the document (or the tree) changes: collapsing its folder afterwards must
-  // stick. Done while rendering, when those change, rather than in an effect.
-  const selectedLocation = documents.find((doc) => doc.id === selectedId)?.location ?? null;
-  const [revealedFor, setRevealedFor] = useState<{ showTree: boolean; location: string | null; tree: typeof tree } | null>(
-    null,
-  );
-  if (
-    revealedFor === null ||
-    revealedFor.showTree !== showTree ||
-    revealedFor.location !== selectedLocation ||
-    revealedFor.tree !== tree
-  ) {
-    setRevealedFor({ showTree, location: selectedLocation, tree });
-    if (showTree && selectedLocation !== null) {
-      const keys = foldersContaining(tree, selectedLocation);
-      if (keys.some((key) => !expanded.has(key))) setFolderExpanded(keys, true);
-    }
-  }
-
   // Choosing Waiting for review (or opening with it) opens the folders above
   // the units it lists, so they're in sight rather than in collapsed folders
-  const [waitingShown, setWaitingShown] = useState(false);
+  const waitingShown = useRef(false);
   const waitingNow = showTree && filters.waiting && tree.length > 0;
-  if (waitingShown !== waitingNow) {
-    setWaitingShown(waitingNow);
-    if (waitingNow) {
-      const keys = foldersAboveUnits(tree);
-      if (keys.some((key) => !expanded.has(key))) setFolderExpanded(keys, true);
-    }
-  }
+  useEffect(() => {
+    if (waitingNow && !waitingShown.current) onFoldersOpen(foldersAboveUnits(tree), true);
+    waitingShown.current = waitingNow;
+  }, [waitingNow, tree, onFoldersOpen]);
 
   // Folders holding a document with highlights, marked while collapsed
   const markedFolders = useMemo(() => {
@@ -478,13 +431,14 @@ export default function DocumentList({
           continue;
         }
         const key = `f:${node.key}`;
-        const open = expanded.has(node.key);
+        const open = node.folders.every((folder) => expanded.has(folder));
         rows.push({
           kind: "folder",
           key,
           level,
           parent,
           folderKey: node.key,
+          folders: node.folders,
           label: node.label,
           expanded: open,
           ...(node.unit === undefined ? {} : { unit: node.unit }),
@@ -567,7 +521,7 @@ export default function DocumentList({
   );
 
   const activate = (row: Row) => {
-    if (row.kind === "folder") setFolderExpanded([row.folderKey], !row.expanded);
+    if (row.kind === "folder") onFoldersOpen(row.folders, !row.expanded);
     else if (row.kind !== "more") row.onOpen();
   };
 
@@ -595,10 +549,10 @@ export default function DocumentList({
       case "ArrowRight":
         if (row.kind !== "folder") return;
         if (row.expanded) focusRow(at(index + 1));
-        else setFolderExpanded([row.folderKey], true);
+        else onFoldersOpen(row.folders, true);
         break;
       case "ArrowLeft":
-        if (row.kind === "folder" && row.expanded) setFolderExpanded([row.folderKey], false);
+        if (row.kind === "folder" && row.expanded) onFoldersOpen(row.folders, false);
         else if (row.parent !== null) focusRow(row.parent);
         else return;
         break;
