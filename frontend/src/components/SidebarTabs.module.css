@@ -8,6 +8,7 @@
 }
 
 .tab {
+  position: relative;
   padding: 2px 0;
   border: none;
   border-bottom: 1px solid transparent;
@@ -41,6 +42,48 @@
   color: var(--color-accent);
 }
 
+/* In a sidebar too narrow for the count beside three tabs: a dot. The macOS
+   window buttons take part of the row, so there it's sooner */
+.unreadDot {
+  display: none;
+  /* Over the word's corner, so it takes no width */
+  position: absolute;
+  top: 0;
+  right: -4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+@container sidebar (max-width: 230px) {
+  .tabs {
+    gap: var(--space-2);
+  }
+
+  .unreadCount {
+    display: none;
+  }
+
+  .unreadDot {
+    display: block;
+  }
+}
+
+@container sidebar (max-width: 295px) {
+  :global([data-titlebar="inset"]) .tabs {
+    gap: var(--space-2);
+  }
+
+  :global([data-titlebar="inset"]) .unreadCount {
+    display: none;
+  }
+
+  :global([data-titlebar="inset"]) .unreadDot {
+    display: block;
+  }
+}
+
 .srOnly {
   position: absolute;
   width: 1px;
@@ -50,4 +93,16 @@
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
+}
+
+/* The narrowest the sidebar gets */
+@container sidebar (max-width: 200px) {
+  .tabs,
+  :global([data-titlebar="inset"]) .tabs {
+    gap: 6px;
+  }
+
+  .tab {
+    letter-spacing: 0;
+  }
 }

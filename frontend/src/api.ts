@@ -8,6 +8,9 @@ import type {
   DocumentMeta,
   DocumentNote,
   DocumentRead,
+  FileContent,
+  FileEntry,
+  FileMatches,
   Highlight,
   HighlightColor,
   MarksListing,
@@ -31,6 +34,12 @@ function desktopSource(api: NonNullable<Window["markdownApi"]>): DataSource {
     searchDocuments: (query) => api.searchDocuments(query),
     workspaceFileUrl: (encoded) => api.workspaceFileBaseUrl + encoded,
     getDocumentContent: (id) => api.getDocumentContent(id),
+    files: {
+      list: (folder) => api.files.list(folder),
+      content: (location, showSecret) => api.files.content(location, showSecret),
+      find: (query, folder) => api.files.find(query, folder),
+      onChange: (callback) => api.files.onChange(callback),
+    },
     reads: {
       list: () => api.reads.list(),
       mark: (docId, sha1) => api.reads.mark(docId, sha1),
@@ -81,6 +90,7 @@ const unavailableSource: DataSource = {
   searchDocuments: unavailable,
   workspaceFileUrl: () => "",
   getDocumentContent: unavailable,
+  files: null,
   reads: {
     list: unavailable,
     mark: unavailable,
@@ -167,6 +177,31 @@ export function workspaceFileUrl(location: string): string {
 
 export async function fetchDocumentContent(id: string): Promise<DocumentContent> {
   return source.getDocumentContent(id);
+}
+
+// ─── Files ────────────────────────────────────────────────────────────────────
+
+/** Whether there's a Files tab: not in the live demo, which has only its documents. */
+export const canListFiles = source.files !== null;
+
+/** The entries of a workspace folder ("" is the workspace): folders first, then files. */
+export async function fetchFolder(folder: string): Promise<FileEntry[]> {
+  return source.files === null ? unavailable() : source.files.list(folder);
+}
+
+/** What to show of a file; one that may hold secrets keeps its text back unless `showSecret`. */
+export async function fetchFile(location: string, showSecret = false): Promise<FileContent> {
+  return source.files === null ? unavailable() : source.files.content(location, showSecret);
+}
+
+/** Files under `folder` whose name or path holds every word of `query`. */
+export async function findFiles(query: string, folder: string): Promise<FileMatches> {
+  return source.files === null ? unavailable() : source.files.find(query, folder);
+}
+
+/** Called when any file of the workspace changed; returns an unsubscribe function. */
+export function onFilesChange(callback: () => void): () => void {
+  return source.files === null ? () => {} : source.files.onChange(callback);
 }
 
 // ─── Screenshots on notes ─────────────────────────────────────────────────────

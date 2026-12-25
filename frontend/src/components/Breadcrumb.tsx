@@ -11,6 +11,8 @@ interface BreadcrumbProps {
   section?: string | null;
   /** Opens the outline; the section isn't clickable without it. */
   onSectionClick?: (() => void) | undefined;
+  /** The file's icon; Markdown's unless given. */
+  icon?: React.ReactNode;
 }
 
 // The narrowest the section is cut to, its separator included, before it's left out
@@ -30,7 +32,7 @@ const SECTION_MIN_WIDTH = 16 + 80;
  * in the symbol. It gives way to the folders' collapse first, then is cut
  * with an ellipsis, then left out; the file name goes last.
  */
-export default function Breadcrumb({ location, onFolderClick, section = null, onSectionClick }: BreadcrumbProps): React.ReactElement {
+export default function Breadcrumb({ location, onFolderClick, section = null, onSectionClick, icon }: BreadcrumbProps): React.ReactElement {
   const parts = location !== null ? location.split("/") : [];
   const filename = parts[parts.length - 1] ?? "";
   const folders = parts.slice(0, -1);
@@ -85,7 +87,7 @@ export default function Breadcrumb({ location, onFolderClick, section = null, on
             {folders.map((name, i) => (
               <FolderItem key={i} name={name} />
             ))}
-            <FileItem name={filename} />
+            <FileItem name={filename} icon={icon} />
             {section !== null && <SectionItem name={section} />}
           </div>
 
@@ -103,7 +105,7 @@ export default function Breadcrumb({ location, onFolderClick, section = null, on
               />
             );
           })}
-          <FileItem name={filename} title={location} />
+          <FileItem name={filename} title={location} icon={icon} />
           {section !== null && sectionFits && <SectionItem name={section} onClick={onSectionClick} />}
         </>
       )}
@@ -136,10 +138,10 @@ function FolderItem({ name, title, onClick }: FolderItemProps): React.ReactEleme
   );
 }
 
-function FileItem({ name, title }: { name: string; title?: string }): React.ReactElement {
+function FileItem({ name, title, icon }: { name: string; title?: string; icon?: React.ReactNode }): React.ReactElement {
   return (
     <span className={`${styles.item} ${styles.fileItem}`} title={title}>
-      <MarkdownIcon className={styles.icon} />
+      {icon ?? <MarkdownIcon className={styles.icon} />}
       <span className={styles.file}>{name}</span>
     </span>
   );

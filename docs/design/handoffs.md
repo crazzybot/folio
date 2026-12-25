@@ -20,7 +20,7 @@ are links too.
 | How a link names a passage | By its note's id when it has a note, which follows the text through edits; otherwise by lines, which are right until the document is edited |
 | Paths in documents | Links too, with or without lines: specs mostly name files in inline code. The author wrote a path, not a command, and the file is checked as in messages |
 | Links to source files in documents | Open in the editor. They used to be shown as unavailable, because the default app could run them; an editor only shows them. PDFs, data and media still open in their default app |
-| Show the code in Folio | No. Folio reads documents; code opens in the editor |
+| Show the code in Folio | Not from a link: it opens in the editor. The **Files** tab shows files, read-only, since 2026-12-25 ([all-files.md](all-files.md)) |
 | No editor (Windows and Linux without the setting) | The reference copies the file's path. The default app could run a script |
 | VS Code and its forks | Their own command where Folio finds it, else their URL scheme (`vscode://file/…`): VS Code asks before it opens a file from a URL |
 

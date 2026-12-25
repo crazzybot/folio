@@ -10,7 +10,7 @@ documents changed and the decisions made, and gives the code as counts
 only. **Commit this round** asks the agent to commit, the same way
 Approve asks it for the next step.
 
-Folio still doesn't read, list or diff code ("Not an IDE"), and it still
+The summary doesn't list or diff code ("Not an IDE"), and Folio still
 runs only git commands that read. The agent makes the commit.
 
 ## Decisions

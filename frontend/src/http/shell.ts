@@ -26,6 +26,7 @@ export function withServerData(shell: ShellApi, data: ServerData): DesktopApi {
     searchDocuments: data.searchDocuments,
     listAttachments: data.listAttachments,
     onWorkspaceChange: data.onWorkspaceChange,
+    files: data.files,
     marks: data.marks,
     images: data.images,
     reads: data.reads,
@@ -53,6 +54,7 @@ export const NO_FOLDER: ServerData = {
   searchDocuments: async () => [],
   listAttachments: async () => [],
   onWorkspaceChange: unsubscribed,
+  files: { list: async () => [], content: nothingOpen, find: async () => ({ files: [], more: false }), onChange: unsubscribed },
   folioServer: { newer: async () => null, onNewer: unsubscribed },
   marks: {
     list: async () => ({ documents: [], missing: [] }),

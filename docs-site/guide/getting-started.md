@@ -171,8 +171,9 @@ Folder on Windows and Linux), copy its path, or switch to a recent folder.
 
 ## Find your way around
 
-- **Sidebar, left:** the document list, with a search box above it, and the
-  **Marks** tab with every highlight, note and bookmark.
+- **Sidebar, left:** the document list, with a search box above it, the
+  **Files** tab with the project's folders and files, and the **Marks** tab
+  with every highlight, note and bookmark.
 - **Document, centre:** the open document, with its status and tags above it.
 - **Outline:** the open document's headings, in a drop-down from the
   **Outline** button in the document bar (`⇧⌘O` / `Ctrl+Shift+O`). The

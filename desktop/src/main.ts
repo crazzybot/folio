@@ -643,8 +643,7 @@ function registerIpcHandlers(): void {
     if (win !== null) await openCurrentInEditor(win, lineNumber(line));
   });
   // Code a message or a document names (handoffs.md): whether it's a file of the
-  // workspace, and opening it, which checks again. Never in the default app
-  // on Windows and Linux: it could run a script
+  // workspace, and opening it, which checks again
   ipcMain.handle("editor:find-code", async (event, location: unknown): Promise<string | null> => {
     assertTrustedSender(event);
     if (typeof location !== "string") throw new Error("Location must be a string");
@@ -655,9 +654,8 @@ function registerIpcHandlers(): void {
     if (typeof location !== "string") throw new Error("Location must be a string");
     const win = BrowserWindow.fromWebContents(event.sender);
     if (win === null || settings.workspace === null) return;
-    if (process.platform !== "darwin" && settings.editor === null) return;
     const file = await fileInWorkspace(settings.workspace, location);
-    if (file !== null) await openFileInEditor(win, file, lineNumber(line));
+    if (file !== null) await openCodeInEditor(win, file, lineNumber(line));
   });
 
   // Delete Conversation: its requests. There's no undo, so it asks first,
@@ -1370,6 +1368,13 @@ async function docPath(docId: string): Promise<string | null> {
   return doc === null ? null : path.join(settings.workspace, doc.meta.location);
 }
 
+/** The file shown from the Files tab, at /file?path=… (frontend/src/files.ts), or null: a document is, or nothing. */
+async function currentFilePath(win: BrowserWindow): Promise<string | null> {
+  const { pathname, searchParams } = new URL(win.webContents.getURL());
+  const location = pathname === "/file" ? searchParams.get("path") : null;
+  return location === null || settings.workspace === null ? null : fileInWorkspace(settings.workspace, location);
+}
+
 /** The file of the document shown in `win`, or null when none is. */
 async function currentDocPath(win: BrowserWindow): Promise<string | null> {
   const docId = currentDocId(win);
@@ -1391,10 +1396,21 @@ function lineNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 1 ? value : undefined;
 }
 
-/** Open the document shown in the editor, at the section being read. */
+/** Open the document or file shown in the editor; a document at the section being read. */
 async function openCurrentInEditor(win: BrowserWindow, line: number | undefined): Promise<void> {
+  const other = await currentFilePath(win);
+  if (other !== null) {
+    await openCodeInEditor(win, other);
+    return;
+  }
   const file = await currentDocPath(win);
   if (file !== null) await openFileInEditor(win, file, line);
+}
+
+/** Open a file that isn't a document. Never in the default app on Windows and Linux: it could run a script. */
+async function openCodeInEditor(win: BrowserWindow, file: string, line?: number): Promise<void> {
+  if (process.platform !== "darwin" && settings.editor === null) return;
+  await openFileInEditor(win, file, line);
 }
 
 /** Open a file in the editor, at `line` if it can, or say why it couldn't. */
@@ -1430,7 +1446,7 @@ async function editCustomCss(win: BrowserWindow): Promise<void> {
 
 /** File → Reveal in Finder / Show in Folder. */
 async function revealCurrent(win: BrowserWindow): Promise<void> {
-  const file = await currentDocPath(win);
+  const file = (await currentFilePath(win)) ?? (await currentDocPath(win));
   if (file !== null) shell.showItemInFolder(file);
 }
 

@@ -1,7 +1,7 @@
 import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Routes, Route, useNavigate, useNavigationType, useParams, useLocation } from "react-router-dom";
 import type { NavigateOptions } from "react-router-dom";
-import { fetchAttachments, fetchDocumentContent, fetchLastRead, fetchWorkspace } from "./api";
+import { canListFiles, fetchAttachments, fetchDocumentContent, fetchLastRead, fetchWorkspace } from "./api";
 import type { WorkspaceInfo } from "./dataSource";
 import { readingPositionForEntry } from "./readingPosition";
 import type { ReadingPosition } from "./readingPosition";
@@ -21,6 +21,9 @@ import type { MarkHandlers, SearchFocus } from "./components/MarkdownViewer";
 import type { MarkFocus } from "./components/MarksLayer";
 import MarksPanel from "./components/MarksPanel";
 import type { MarkTarget, ReviewSelection } from "./components/MarksPanel";
+import FileIcon from "./components/FileIcon";
+import FileList from "./components/FileList";
+import FilePage from "./components/FilePage";
 import SidebarTabs from "./components/SidebarTabs";
 import type { SidebarView } from "./components/SidebarTabs";
 import { bookmarkedDocuments, findBookmark } from "./bookmarks";
@@ -95,6 +98,7 @@ import { APP_VERSION, LAST_SEEN_KEY, currentReleases, releasesAtStartup } from "
 import type { Release } from "../../packages/core/src/changelog";
 import SettingsPanel from "./components/SettingsPanel";
 import SendNotesDialog, { ReviewNotesIcon, copyText } from "./components/SendNotesDialog";
+import { fileAddress, fileFromAddress } from "./files";
 import { formatReviewNotes, reviewPath, shortNoteId } from "./reviewNotes";
 import type { MessageAbout, UserMessage } from "./reviewNotes";
 import { agentProgress, countsByDoc, defaultSelection, isCounted, isOpenQuestion, othersSentence, othersTitles, othersToSend, picked, pickedUpBy, sendDocuments, sendGroups, unsentCount } from "./sending";
@@ -132,7 +136,7 @@ function loadSidebar(): { width: number; collapsed: boolean } {
   return { width: PANEL_DEFAULT_WIDTH, collapsed: false };
 }
 
-// The sidebar's view (Documents | Marks), remembered (storage.ts)
+// The sidebar's view (Documents | Files | Marks), remembered (storage.ts)
 const SIDEBAR_VIEW_KEY = "folio.sidebarView";
 
 // The document last shown, reopened at the next launch (per workspace)
@@ -213,6 +217,8 @@ function AppInner(): React.ReactElement {
   // Decode the URL segment back to the raw document id.
   // selectedId preserves the existing string | null contract for all children.
   const selectedId: string | null = docId !== undefined ? decodeURIComponent(docId) : null;
+  // Or a file that isn't a document, from the Files tab (all-files.md)
+  const shownFile = canListFiles ? fileFromAddress(location) : null;
 
   // ── Reading position (docs/design/reading-position.md) ───────────────────
   // Every navigation remembers where the reader was: `go` asks the viewer
@@ -261,7 +267,7 @@ function AppInner(): React.ReactElement {
   // has any. A reload that finds documents in a workspace that was empty
   // opens its README.md or first document.
   const { documents, loading: listLoading, error: listError } = useDocuments((docs, first) => {
-    if (selectedId !== null) return;
+    if (selectedId !== null || shownFile !== null) return;
     const lastId = first ? recallForWorkspace(LAST_DOCUMENT_KEY) : null;
     const start = first
       ? (docs.find((doc) => doc.id === lastId) ?? startDocument(docs, focus) ?? startDocument(docs, null))
@@ -411,13 +417,16 @@ function AppInner(): React.ReactElement {
     () => new Set([...marks.byDoc].flatMap(([id, m]) => (findBookmark(m.bookmarks, null) ? [id] : []))),
     [marks.byDoc],
   );
-  const [sidebarView, setSidebarView] = useState<SidebarView>(() =>
-    getItem(SIDEBAR_VIEW_KEY) === "marks" ? "marks" : "documents",
-  );
+  const [sidebarView, setSidebarView] = useState<SidebarView>(() => {
+    const saved = getItem(SIDEBAR_VIEW_KEY);
+    return saved === "marks" || (saved === "files" && canListFiles) ? saved : "documents";
+  });
   const chooseSidebarView = useCallback((view: SidebarView) => {
     setSidebarView(view);
     setItem(SIDEBAR_VIEW_KEY, view);
   }, []);
+  const showDocumentsView = useCallback(() => chooseSidebarView("documents"), [chooseSidebarView]);
+  const sidebarTabs = <SidebarTabs view={sidebarView} onChange={chooseSidebarView} unread={unreadInFocus} files={canListFiles} />;
   // A mark to scroll to once its document is shown (opened from the Marks view)
   const [markFocus, setMarkFocus] = useState<(MarkFocus & { docId: string }) | null>(null);
   // Leaving its document uses it up, so Back to that document returns to the
@@ -1330,7 +1339,7 @@ function AppInner(): React.ReactElement {
       step === "send-label" ? 36 : step === lastDocumentStep ? 30 + 13 : step === "marks" && marksWaiting > 0 ? 30 + 18 : 30,
     );
   }, [foldSteps, marksWaiting]);
-  const foldedCount = useToolbarFold(barRef, "[data-bar-room]", 160, foldWidths);
+  const foldedCount = useToolbarFold(barRef, "[data-bar-room]", 160, foldWidths, shownFile === null);
   const folded = new Set(foldSteps.slice(0, foldedCount));
 
   // The open document's notes the dialog would tick: the count on the Send button
@@ -1890,7 +1899,7 @@ function AppInner(): React.ReactElement {
         >
           <div className={styles.sidebarView} hidden={sidebarView !== "marks"}>
             <MarksPanel
-              tabs={<SidebarTabs view={sidebarView} onChange={chooseSidebarView} unread={unreadInFocus} />}
+              tabs={sidebarTabs}
               {...(sidebarAsDrawer ? { onCollapse: closeDrawer } : {})}
               documents={focusedDocuments}
               current={selectedDoc}
@@ -1913,10 +1922,34 @@ function AppInner(): React.ReactElement {
               filterRequest={marksFilter}
             />
           </div>
+          {canListFiles && (
+            <div className={styles.sidebarView} hidden={sidebarView !== "files"}>
+              <FileList
+                active={sidebarView === "files" && sidebarShown}
+                tabs={sidebarTabs}
+                {...(sidebarAsDrawer ? { onCollapse: closeDrawer } : {})}
+                selected={shownFile ?? selectedDoc?.location ?? null}
+                documents={documents}
+                unreadIds={reads.unreadIds}
+                highlightCounts={highlightCounts}
+                newsCounts={newsCounts}
+                onOpenDocument={(id) => {
+                  closeDrawer();
+                  handleSelect(id);
+                }}
+                onOpenFile={(location) => {
+                  closeDrawer();
+                  if (location !== shownFile) go(fileAddress(location));
+                }}
+                focus={focus}
+                onFocusChange={setFocus}
+              />
+            </div>
+          )}
           {/* Kept mounted while hidden, so its search and folders stay as they were */}
           <div className={styles.sidebarView} hidden={sidebarView !== "documents"}>
           <DocumentList
-            tabs={<SidebarTabs view={sidebarView} onChange={chooseSidebarView} unread={unreadInFocus} />}
+            tabs={sidebarTabs}
             {...(sidebarAsDrawer ? { onCollapse: closeDrawer } : {})}
             bookmarkedIds={bookmarkedIds}
             reads={reads.byDoc}
@@ -1946,6 +1979,7 @@ function AppInner(): React.ReactElement {
             onSortChange={setDocumentSort}
             fullText={searchDocumentText}
             onFullTextChange={setSearchDocumentText}
+            onSearchText={showDocumentsView}
             focus={focus}
             onFocusChange={setFocus}
             filters={metaFilters}
@@ -2051,7 +2085,8 @@ function AppInner(): React.ReactElement {
             />
 
             <Breadcrumb
-              location={selectedDoc?.location ?? null}
+              location={shownFile ?? selectedDoc?.location ?? null}
+              {...(shownFile === null ? {} : { icon: <FileIcon /> })}
               onFolderClick={focusFolder}
               section={contentId !== null && contentId === selectedDoc?.id ? (readingSection?.text ?? null) : null}
               onSectionClick={outlineDocked ? undefined : () => setOutlineOpen(true)}
@@ -2059,89 +2094,104 @@ function AppInner(): React.ReactElement {
 
           </header>
 
-          <MarkdownViewer
-            smartValues={smartValues}
-            toolbar={documentToolbar}
-            barRef={barRef}
-            emptyState={
-              // No folder open (the desktop app's first run): the ways in
-              window.markdownApi !== undefined && window.markdownApi.workspacePath === null ? (
-                <Welcome
-                  onOpenFolder={() => void window.markdownApi?.settings.chooseWorkspace()}
-                  onNewProject={() => void window.markdownApi?.settings.newProject()}
-                  onOpenSample={() => void window.markdownApi?.settings.openSample()}
-                />
-              ) : !listLoading && listError === null && documents.length === 0 ? (
-                <EmptyWorkspace onShowAgent={window.markdownApi !== undefined ? showAgentPanel : undefined} />
-              ) : undefined
-            }
-            content={contentValue}
-            contentId={contentId}
-            loading={contentLoading}
-            error={contentError}
-            selectedId={selectedId}
-            anchor={anchor}
-            navigationKey={location.key}
-            restorePosition={restorePosition}
-            rememberPositionRef={rememberPosition}
-            onLeave={handleLeave}
-            onShowRound={showDocumentRound}
-            onAnchorClick={handleAnchorClick}
-            documents={documents}
-            attachments={attachments}
-            currentLocation={selectedDoc?.location ?? null}
-            onOpenDocument={handleOpenDocument}
-            changes={
-              shownChangeBase !== null && contentId !== null
-                ? {
-                    readAt: shownChangeBase.read.at,
-                    baseline: shownChangeBase.baseline,
-                    changes,
-                    statusChange: shownStatusChange,
-                    unread: reads.unreadIds.has(contentId),
-                    onOpenSection: (heading) => handleOpenDocument(contentId, slugify(heading.text)),
-                    onMarkRead: () => {
-                      if (contentSha1 !== null) reads.markRead(contentId, contentSha1);
-                      setChangeBase({ ...shownChangeBase, closed: true });
-                    },
-                    onClose: () => setChangeBase({ ...shownChangeBase, closed: true }),
-                  }
-                : undefined
-            }
-            documentNote={documentNote}
-            onEditDocumentNote={openNoteEditor}
-            unitApproval={unitApproval}
-            searchQuery={searchQuery}
-            searchFocus={searchFocus}
-            outline={{
-              pinned: outlinePinned && !outlineTooNarrowToPin,
-              open: outlineOpen,
-              onClose: closeOutline,
-              anchorRef: folded.has("outline") ? moreAnchorRef : outlineButtonRef,
-              onPinnedChange: outlineTooNarrowToPin ? undefined : setOutlinePinned,
-            }}
-            onOutlineDockedChange={onOutlineDockedChange}
-            marksMenu={{
-              open: marksOpen,
-              onClose: closeMarks,
-              anchorRef: folded.has("marks") ? moreAnchorRef : marksButtonRef,
-              onOpenHighlight: (id) => {
-                if (contentId !== null) setMarkFocus({ docId: contentId, target: { highlight: id }, open: true, nonce: Date.now() });
-              },
-              onOpenNote: () => {
-                if (contentId !== null) openMark(contentId, { documentNote: true });
-              },
-            }}
-            onSectionChange={setReadingSection}
-            inlineNotes={notePlace.id === "inline"}
-            notesBeside={notePlace.id === "beside"}
-            requestCard={shownRequestCard}
-            onNotesShownInline={setNotesShownInline}
-            {...(shownMarks === undefined ? {} : { highlights: shownMarks.highlights, bookmarks: shownMarks.bookmarks })}
-            {...(markHandlers === undefined ? {} : { markHandlers })}
-            markFocus={markFocus}
-            onLocatedChange={setLocated}
-          />
+          {shownFile !== null ? (
+            <FilePage
+              key={shownFile}
+              location={shownFile}
+              path={reviewPath(shownFile, window.markdownApi?.workspacePath, window.markdownApi?.platform)}
+              editor={
+                // Without one on Windows and Linux: the default app could run a script
+                editorName === undefined || (editorName === null && !IS_MAC_DESKTOP)
+                  ? null
+                  : { label: `Open in ${editorName ?? "editor"}`, open: () => void window.markdownApi?.openCode(shownFile) }
+              }
+              onOpenInApp={DESKTOP ? () => void window.markdownApi?.openLinkedFile(shownFile) : null}
+            />
+          ) : (
+            <MarkdownViewer
+              smartValues={smartValues}
+              toolbar={documentToolbar}
+              barRef={barRef}
+              emptyState={
+                // No folder open (the desktop app's first run): the ways in
+                window.markdownApi !== undefined && window.markdownApi.workspacePath === null ? (
+                  <Welcome
+                    onOpenFolder={() => void window.markdownApi?.settings.chooseWorkspace()}
+                    onNewProject={() => void window.markdownApi?.settings.newProject()}
+                    onOpenSample={() => void window.markdownApi?.settings.openSample()}
+                  />
+                ) : !listLoading && listError === null && documents.length === 0 ? (
+                  <EmptyWorkspace onShowAgent={window.markdownApi !== undefined ? showAgentPanel : undefined} />
+                ) : undefined
+              }
+              content={contentValue}
+              contentId={contentId}
+              loading={contentLoading}
+              error={contentError}
+              selectedId={selectedId}
+              anchor={anchor}
+              navigationKey={location.key}
+              restorePosition={restorePosition}
+              rememberPositionRef={rememberPosition}
+              onLeave={handleLeave}
+              onShowRound={showDocumentRound}
+              onAnchorClick={handleAnchorClick}
+              documents={documents}
+              attachments={attachments}
+              currentLocation={selectedDoc?.location ?? null}
+              onOpenDocument={handleOpenDocument}
+              changes={
+                shownChangeBase !== null && contentId !== null
+                  ? {
+                      readAt: shownChangeBase.read.at,
+                      baseline: shownChangeBase.baseline,
+                      changes,
+                      statusChange: shownStatusChange,
+                      unread: reads.unreadIds.has(contentId),
+                      onOpenSection: (heading) => handleOpenDocument(contentId, slugify(heading.text)),
+                      onMarkRead: () => {
+                        if (contentSha1 !== null) reads.markRead(contentId, contentSha1);
+                        setChangeBase({ ...shownChangeBase, closed: true });
+                      },
+                      onClose: () => setChangeBase({ ...shownChangeBase, closed: true }),
+                    }
+                  : undefined
+              }
+              documentNote={documentNote}
+              onEditDocumentNote={openNoteEditor}
+              unitApproval={unitApproval}
+              searchQuery={searchQuery}
+              searchFocus={searchFocus}
+              outline={{
+                pinned: outlinePinned && !outlineTooNarrowToPin,
+                open: outlineOpen,
+                onClose: closeOutline,
+                anchorRef: folded.has("outline") ? moreAnchorRef : outlineButtonRef,
+                onPinnedChange: outlineTooNarrowToPin ? undefined : setOutlinePinned,
+              }}
+              onOutlineDockedChange={onOutlineDockedChange}
+              marksMenu={{
+                open: marksOpen,
+                onClose: closeMarks,
+                anchorRef: folded.has("marks") ? moreAnchorRef : marksButtonRef,
+                onOpenHighlight: (id) => {
+                  if (contentId !== null) setMarkFocus({ docId: contentId, target: { highlight: id }, open: true, nonce: Date.now() });
+                },
+                onOpenNote: () => {
+                  if (contentId !== null) openMark(contentId, { documentNote: true });
+                },
+              }}
+              onSectionChange={setReadingSection}
+              inlineNotes={notePlace.id === "inline"}
+              notesBeside={notePlace.id === "beside"}
+              requestCard={shownRequestCard}
+              onNotesShownInline={setNotesShownInline}
+              {...(shownMarks === undefined ? {} : { highlights: shownMarks.highlights, bookmarks: shownMarks.bookmarks })}
+              {...(markHandlers === undefined ? {} : { markHandlers })}
+              markFocus={markFocus}
+              onLocatedChange={setLocated}
+            />
+          )}
         </main>
         {window.markdownApi && (
           <div className={styles.agentSideSlot} aria-hidden={!(messagesOpen && agentPlace === "right")}>

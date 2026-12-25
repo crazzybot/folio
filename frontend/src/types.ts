@@ -7,6 +7,9 @@ import type { MessageAbout } from "../../packages/core/src/reviewNotes";
 export type { TaskCount, Heading } from "../../packages/core/src/headings";
 export type { DocumentMeta, Metadata } from "../../packages/core/src/metadata";
 
+// The Files tab's files (docs/design/all-files.md)
+export type { FileContent, FileEntry, FileMatches } from "../../packages/core/src/fileTypes";
+
 export interface DocumentContent {
   id: string;
   content: string;

@@ -102,3 +102,36 @@ test("a tab whose token the server doesn't know asks for a new link", async ({ p
   await expect(page.getByRole("heading", { name: "This Folio tab has expired" })).toBeVisible();
   await expect(page.getByText("Run /folio:open in your coding agent")).toBeVisible();
 });
+
+test("the Files tab lists the project, opens a document, and shows other files as text", async ({ page }) => {
+  await page.goto(url());
+  await page.waitForFunction(() => window.markdownApi !== undefined);
+  const root = await page.evaluate(async () => (await window.markdownApi?.settings.get())?.workspace ?? "");
+  mkdirSync(path.join(root, "src"), { recursive: true });
+  writeFileSync(path.join(root, "src", "board.ts"), `export const html = '<img src=x onerror="document.title=1">';\n`);
+  writeFileSync(path.join(root, ".env"), "TOKEN=abc\n");
+
+  await page.getByRole("tab", { name: "Files" }).click();
+  const files = page.getByRole("tree", { name: "Files" });
+  await files.getByRole("treeitem", { name: "src", exact: true }).click();
+  await files.getByRole("treeitem", { name: "board.ts" }).click();
+  const viewer = page.getByRole("main");
+  const code = (name: string) => viewer.locator(`code[aria-label="${name}"]`);
+  await expect(code("board.ts")).toContainText('<img src=x onerror="document.title=1">');
+  await expect(viewer.locator("img")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Open in / })).toHaveCount(0);
+
+  await files.getByRole("treeitem", { name: ".env" }).click();
+  await expect(viewer.getByText("may hold passwords or keys")).toBeVisible();
+  await viewer.getByRole("button", { name: "Show" }).click();
+  await expect(code(".env")).toHaveText("TOKEN=abc\n");
+
+  // The address is the file's: a reload shows it again
+  await page.reload();
+  await expect(viewer.getByText("may hold passwords or keys")).toBeVisible();
+  await page.getByRole("tab", { name: "Files" }).click();
+  await files.getByRole("treeitem", { name: /^README\.md/ }).click();
+  await expect(viewer.locator("article")).toBeVisible();
+  // The server remembers the tab, for the tests after this one too
+  await page.getByRole("tab", { name: /^Documents/ }).click();
+});

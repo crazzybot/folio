@@ -68,6 +68,30 @@ describe("documents", () => {
   });
 });
 
+describe("the Files tab", () => {
+  it("lists a folder, reads a file and finds one", async () => {
+    const list = await api("GET", w("files"));
+    expect(list.status).toBe(200);
+    expect(list.body).toEqual(expect.arrayContaining([{ name: "docs", location: "docs", kind: "folder" }]));
+    expect((await api("GET", w("files?folder=docs"))).body).toEqual(expect.arrayContaining([expect.objectContaining({ location: "docs/plain.md", kind: "file" })]));
+    expect((await api("GET", w("files/content?path=docs%2Fplain.md"))).body).toMatchObject({ kind: "text", text: expect.stringContaining("No headings") });
+    expect((await api("GET", w("files/find?q=plain"))).body).toMatchObject({ files: expect.arrayContaining([expect.objectContaining({ location: "docs/plain.md" })]), more: false });
+    expect((await api("GET", w("files?folder=.."))).status).toBe(404);
+    expect((await api("GET", w("files/content?path=..%2Fserver.json"))).status).toBe(404);
+  });
+
+  it("needs the token, and to be asked for a secret", async () => {
+    for (const route of ["files", "files/content?path=docs%2Fplain.md", "files/find?q=plain"]) {
+      expect((await api("GET", w(route), undefined, { "x-folio-token": "wrong" })).status).toBe(401);
+    }
+    writeFileSync(path.join(dataDir, "workspace", ".env"), "TOKEN=1");
+    const kept = await api("GET", w("files/content?path=.env"));
+    expect(kept.body).toMatchObject({ kind: "secret" });
+    expect(JSON.stringify(kept.body)).not.toContain("TOKEN");
+    expect((await api("GET", w("files/content?path=.env&show=1"))).body).toMatchObject({ kind: "text", text: "TOKEN=1" });
+  });
+});
+
 describe("workspace files", () => {
   const file = (location: string) => fetch(`${base}/w/${id}/@workspace/${location}`);
 

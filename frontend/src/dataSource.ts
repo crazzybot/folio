@@ -12,6 +12,9 @@ import type {
   DocumentNote,
   DocumentMeta,
   DocumentRead,
+  FileContent,
+  FileEntry,
+  FileMatches,
   Highlight,
   HighlightColor,
   MarksListing,
@@ -63,6 +66,17 @@ export interface DataSource {
   /** `encoded`: the location with each segment URI-encoded. */
   workspaceFileUrl(encoded: string): string;
   getDocumentContent(id: string): Promise<DocumentContent>;
+  /** The workspace's folders and files, for the Files tab (docs/design/all-files.md); null where there are only documents: the live demo. */
+  files: {
+    /** The entries of a folder ("" is the workspace). */
+    list(folder: string): Promise<FileEntry[]>;
+    /** What to show of a file; `showSecret`: the user asked to see one that may hold secrets. */
+    content(location: string, showSecret: boolean): Promise<FileContent>;
+    /** Files under `folder` by name or path. */
+    find(query: string, folder: string): Promise<FileMatches>;
+    /** Any file changed. Returns an unsubscribe function. */
+    onChange(callback: () => void): () => void;
+  } | null;
   /** Which version of each document was last read. */
   reads: {
     list(): Promise<DocumentRead[]>;

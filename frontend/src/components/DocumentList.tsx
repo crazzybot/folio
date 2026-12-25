@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { searchDocuments } from "../api";
 import { documentName, titleIsName } from "../docName";
 import { documentNumber, titleWithoutNumber } from "../docNumber";
@@ -139,6 +140,8 @@ interface DocumentListProps {
   /** Search document text too (search box toggle, ⇧⌘F; also in Settings). */
   fullText: boolean;
   onFullTextChange: (on: boolean) => void;
+  /** ⇧⌘F pressed: the list is to be shown, as its search box gets the focus. */
+  onSearchText?: () => void;
   /** The folder the list is focused on ("docs/api"; `documents` are already narrowed to it), or null. */
   focus: string | null;
   onFocusChange: (folder: string | null) => void;
@@ -211,6 +214,7 @@ export default function DocumentList({
   onSortChange,
   fullText,
   onFullTextChange,
+  onSearchText,
   focus,
   onFocusChange,
   documentNotes = NO_NOTES,
@@ -263,6 +267,8 @@ export default function DocumentList({
   // desktop Edit menu's Search Document Text…)
   useEffect(() => {
     const searchText = () => {
+      // Shown first: a hidden box can't take the focus
+      if (onSearchText !== undefined) flushSync(onSearchText);
       chooseFullText(true);
       inputRef.current?.focus();
       inputRef.current?.select();
@@ -281,7 +287,7 @@ export default function DocumentList({
       window.removeEventListener("keydown", onKeyDown);
       unsubscribe?.();
     };
-  }, [chooseFullText]);
+  }, [chooseFullText, onSearchText]);
 
   // Search document text once typing pauses. Also re-runs when the document
   // list changes (live reload), so results follow edits.

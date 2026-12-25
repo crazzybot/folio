@@ -44,6 +44,27 @@ describe("watchWorkspace", () => {
     await sleep(400);
     expect(calls).toBe(3);
   });
+
+  it("reports any file's change apart, outside skipped folders, now and then", async () => {
+    dir = mkdtempSync(path.join(os.tmpdir(), "folio-watch-files-"));
+    mkdirSync(path.join(dir, "node_modules"));
+    let documents = 0;
+    let files = 0;
+    stop = watchWorkspace(dir, new Set(["node_modules"]), () => documents++, () => files++);
+    await sleep(900);
+    documents = 0;
+    files = 0;
+
+    writeFileSync(path.join(dir, "node_modules", "a.js"), "x");
+    await sleep(900);
+    expect(files).toBe(0);
+
+    for (let i = 0; i < 5; i++) writeFileSync(path.join(dir, "a.ts"), `${i}`);
+    await sleep(900);
+    expect(files).toBeGreaterThanOrEqual(1);
+    expect(files).toBeLessThanOrEqual(2);
+    expect(documents).toBe(0);
+  });
 });
 
 describe("watchRecords", () => {
