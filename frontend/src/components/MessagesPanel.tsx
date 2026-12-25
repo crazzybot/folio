@@ -578,7 +578,7 @@ export default function MessagesPanel({
           }}
           onKeyDown={onBoxKeyDown}
         />
-        {!noAgent && <ScreenshotFields box={box} onKeyDown={onBoxKeyDown} />}
+        {!noAgent && <ScreenshotFields box={box} />}
         <div className={styles.composerRow}>
           {answering === null && sessions.length > 1 ? (
             <select

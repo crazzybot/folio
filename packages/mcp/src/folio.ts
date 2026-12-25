@@ -17,6 +17,7 @@ import type { StopReason } from "../../core/src/agents";
 import { filesOnOtherBranches } from "../../core/src/git";
 import { answerRequest, findRequest, markTaken, shortRequestId } from "../../core/src/requests";
 import { listMarks, MarkError, MarksStore, newRoundId, realPath } from "../../core/src/marks";
+import { noteImageName } from "../../core/src/markTypes";
 import type { AgentNoteRequest, DocumentMarks, DocumentNote, Highlight, NoteState, Round } from "../../core/src/marks";
 import { frameworkUnits, unitWithMain } from "../../core/src/presets";
 import type { FrameworkUnit } from "../../core/src/presets";
@@ -126,7 +127,7 @@ export interface SendWaitRequest {
 
 /** A screenshot shown to the agent as an image, besides its path in the text. */
 export interface ShownImage {
-  /** "Screenshot 2, note 1a2b3c4d": its number in the text and what it's on. */
+  /** "Image 2, note 1a2b3c4d: 3f2a….png": its number, what it's on, and its file, as a note and its replies each count from 1. */
   label: string;
   sha1: string;
   type: "png" | "jpg";
@@ -140,7 +141,7 @@ const MAX_SHOWN = 5;
 /** The images to show with a round: the latest the user added, those the agent hasn't seen. */
 function shownImages(images: readonly ReviewImage[]): { images?: ShownImage[] } {
   const shown = images.filter((i) => i.fresh).slice(0, MAX_SHOWN);
-  return shown.length === 0 ? {} : { images: shown.map(({ n, on, image }) => ({ label: `Screenshot ${n}, ${on}`, sha1: image.sha1, type: image.type })) };
+  return shown.length === 0 ? {} : { images: shown.map(({ n, on, image }) => ({ label: `Image ${n}, ${on}: ${noteImageName(image)}`, sha1: image.sha1, type: image.type })) };
 }
 
 /** Notes the user sent, and the time to wait for the next ones after. */

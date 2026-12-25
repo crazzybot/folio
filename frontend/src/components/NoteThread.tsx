@@ -219,7 +219,7 @@ export default function NoteThread({
           maxLength={10_000}
           autoFocus={autoFocus}
         />
-        <ScreenshotFields box={box} onKeyDown={onFieldKeyDown} />
+        <ScreenshotFields box={box} />
         <div className={styles.actions}>
           {canSend && severalRecipients(recipients) ? (
             <SessionMenu recipients={recipients} />

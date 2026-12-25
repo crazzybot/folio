@@ -150,7 +150,7 @@ describe("the MCP server", () => {
     const { result } = (await request("tools/call", { name: "folio_get_review_notes", arguments: {} })) as { result: { content: Record<string, string>[] } };
     expect(result.content[0]?.["text"]).toContain("look at each before you act on its note");
     expect(result.content.slice(1)).toEqual([
-      { type: "text", text: `Screenshot 1, note ${h.id.slice(0, 8)}` },
+      { type: "text", text: `Image 1, note ${h.id.slice(0, 8)}: ${image.sha1}.png` },
       { type: "image", mimeType: "image/png", data: png(800, 600).toString("base64") },
     ]);
   });

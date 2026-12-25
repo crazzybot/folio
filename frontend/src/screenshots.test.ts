@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { countLabel, IMAGE_ONLY_TEXT, isScreenshot, pastedImages, sameImages, scaledSize, shownCount, textWith } from "./screenshots";
 
-const image = (n: number, caption?: string) => ({ sha1: String(n).repeat(40), type: "png" as const, width: 10, height: 10, ...(caption === undefined ? {} : { caption }) });
+const image = (n: number) => ({ sha1: String(n).repeat(40), type: "png" as const, width: 10, height: 10 });
 const paste = (files: File[], text = "") => pastedImages({ files: files as unknown as FileList, getData: () => text });
 const shot = new File(["x"], "image.png", { type: "image/png" });
 
@@ -38,10 +38,9 @@ describe("pastedImages", () => {
 });
 
 describe("a note's screenshots", () => {
-  it("compares images and captions", () => {
+  it("compares images and their order", () => {
     expect(sameImages([image(1)], [image(1)])).toBe(true);
-    expect(sameImages([image(1, "")], [image(1)])).toBe(true);
-    expect(sameImages([image(1)], [image(1, "The bar")])).toBe(false);
+    expect(sameImages([image(1)], [])).toBe(false);
     expect(sameImages([image(1), image(2)], [image(2), image(1)])).toBe(false);
   });
 

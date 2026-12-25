@@ -1344,7 +1344,7 @@ export default function MarksLayer({
     setPick(null);
     setReplying(false);
   };
-  // The boxes' shortcuts, in the text and in a screenshot's caption
+  // The boxes' shortcuts
   const onPickKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && canSendPick && pickSendable) {
       e.preventDefault();
@@ -1889,7 +1889,7 @@ export default function MarksLayer({
                 rows={5}
                 maxLength={10_000}
               />
-              <ScreenshotFields box={draftBox} onKeyDown={onNoteKeyDown} />
+              <ScreenshotFields box={draftBox} />
               <div className={styles.noteActions}>
                 {canSend && severalRecipients(recipients) ? (
                   <SessionMenu recipients={recipients} />
@@ -2014,7 +2014,7 @@ export default function MarksLayer({
                 // Opened with the popover: focused once it's placed, so the view doesn't scroll to it
                 autoFocus={picking.withPopover !== true}
               />
-              <ScreenshotFields box={pickBox} onKeyDown={onPickKeyDown} />
+              <ScreenshotFields box={pickBox} />
               <div className={styles.noteActions}>
                 {canSendPick && severalRecipients(recipients) ? (
                   <SessionMenu recipients={recipients} />

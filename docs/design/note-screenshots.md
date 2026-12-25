@@ -37,9 +37,13 @@ the note, and the agent sees it with the note's text.
   the event, and the window's "drop to open" overlay doesn't show over it.
 - **The hint** under the box says so: "Paste or drop a screenshot".
 - **Thumbnails** show under the text, in the box and once saved, in the
-  order they were added. Each has **×** while the text can be edited, and a
-  field for an optional caption. A click opens the image at full size over
-  the window; `Esc` closes it.
+  order they were added, side by side, wrapping where the box is narrow.
+  Each has **×** on its corner while the text can be edited. A click opens
+  the image at full size over the window; `Esc` closes it.
+- **Each is numbered** under its thumbnail: "Image 1", "Image 2". The user
+  points at one by its number in the text. Every note, reply and message
+  counts from 1, and removing one renumbers those after it. There's no
+  caption field: the text says it (decided 2026-12-25).
 - **On a card** in the notes column, and in an inline note, a small image
   icon with the count follows the text. The thumbnails show when the note
   is open: cards stay as short as they are now, so no more of them
@@ -50,8 +54,9 @@ the note, and the agent sees it with the note's text.
 ### A screenshot with no words
 
 A screenshot can be the whole comment. Saved with no text, the note gets
-the text "See the screenshot.", which the user can change (decided
-2026-12-24).
+the text "See the image.", which the user can change (decided
+2026-12-24). It says "image" because what's attached may not be a
+screenshot (decided 2026-12-25).
 
 The text isn't only cosmetic. A highlight without a note is private and
 never sent, and a document's note without text is dropped when it's read,
@@ -91,17 +96,15 @@ A new optional field on `Highlight`, `DocumentNote`, `Reply` and
 
 ```json
 "images": [
-  { "sha1": "3f2a…", "type": "png", "width": 2000, "height": 1250,
-    "caption": "The toolbar at 375 px" }
+  { "sha1": "3f2a…", "type": "png", "width": 2000, "height": 1250 }
 ]
 ```
 
 - **`VERSION` stays 1.** The field is optional, and a released app keeps
   the fields it doesn't know on a highlight and a document's note. It shows
   the note without its screenshots.
-- The marks store checks each entry (`marks.ts`): a known type, a SHA-1, a
-  caption of at most 200 characters, at most 5 entries. The image must be
-  in the folder.
+- The marks store checks each entry (`marks.ts`): a known type, a SHA-1,
+  at most 5 entries. The image must be in the folder.
 - When two notes on a document are merged (a renamed document's marks
   moved onto another), their images are joined, even past 5.
 
@@ -116,7 +119,7 @@ A new optional field on `Highlight`, `DocumentNote`, `Reply` and
 
 ## 4. To the agent
 
-The text names each screenshot under the note, with its caption and its
+The text names each screenshot under the note, with its number and its
 file:
 
 ```
@@ -125,12 +128,14 @@ file:
 
    The buttons overlap here.
 
-   Screenshot 1 (The toolbar at 375 px): /Users/me/.folio/images/3f2a….png
+   Image 1: /Users/me/.folio/images/3f2a….png
 ```
 
 `folio_get_review_notes` and `folio_wait_for_review` then return, after the
 text, each image as an MCP image block, with a line of text before it:
-"Screenshot 1, note 1a2b3c4d". The number runs through the whole round.
+"Image 1, note 1a2b3c4d: 3f2a….png". The number is the one the user sees
+under the thumbnail, so "Image 2" in their words is the agent's Image 2 too.
+The file tells apart those of a note and its replies, which each count from 1.
 
 Both are needed. An image block is seen at once, without another step. The
 path is for agents that don't take image blocks, and for **Copy**, which
@@ -192,8 +197,8 @@ the image blocks.
   the folder are refused; an image shared by two notes stays until both
   are gone; one stored less than a day ago is never collected.
 - A record with `images` comes back whole after a change to its note.
-- The text of a round with and without captions, and with more than 5
-  images; blocks only for what's new since the agent's last reply.
+- The text of a round with images on a note and its replies, each numbered
+  from 1, and with more than 5 images; blocks only for what's new since the agent's last reply.
 - The routes: no token, a body over the limit, an SVG named `.png`.
 - In the app, by hand: a paste from the system's capture, a drop on the box
   and a drop beside it, at both themes.
