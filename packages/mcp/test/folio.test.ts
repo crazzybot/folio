@@ -686,7 +686,7 @@ describe("screenshots", () => {
     await store.setNote(adr(), { text: "Overall", requestedStatus: null, images: all.slice(5) });
     const got = await folio.reviewNotes({}, "Claude Code");
     expect(got?.images).toHaveLength(5);
-    expect(got?.images?.[0]).toEqual({ label: "Screenshot 1, the note on adr.md", sha1: all[5]?.sha1, type: "png" });
+    expect(got?.images?.[0]).toEqual({ label: `Image 1, the note on adr.md: ${all[5]?.sha1}.png`, sha1: all[5]?.sha1, type: "png" });
     for (const image of all) expect(got?.text).toContain(path.join(dataDir, "images", `${image.sha1}.png`));
   });
 
@@ -709,6 +709,6 @@ describe("screenshots", () => {
     const since = new Date(Date.now() - 1000).toISOString();
     await postMessage(dataDir, process.pid, "Look at this", undefined, { images });
     const sent = await folio.waitForReview({ since, timeoutMs: 1000 }, "Claude Code");
-    expect(sent).toMatchObject({ notes: 0, images: [{ label: "Screenshot 1, the user's message", sha1: images[0]?.sha1 }] });
+    expect(sent).toMatchObject({ notes: 0, images: [{ label: `Image 1, the user's message: ${images[0]?.sha1}.png`, sha1: images[0]?.sha1 }] });
   });
 });

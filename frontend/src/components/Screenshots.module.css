@@ -6,37 +6,26 @@
   gap: 4px;
 }
 
-.list,
-.saved {
+/* In a line, wrapping where the box is narrow */
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .saved {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
   margin-top: 4px;
 }
 
 .shot {
+  position: relative;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
-  max-width: 100%;
 }
 
 /* A fixed size: the note doesn't move as its images are read */
@@ -77,44 +66,28 @@
   object-position: top;
 }
 
-.caption {
-  flex: 1;
-  min-width: 0;
-  padding: 2px 6px;
-  border: 1px solid var(--color-input-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-input-bg);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--text-sm);
-  outline: none;
-}
-
-.caption:focus {
-  border-color: var(--color-accent);
-}
-
-.captionText {
-  max-width: 112px;
+.number {
   font-size: var(--text-xs);
   color: var(--color-text-muted);
-  overflow-wrap: anywhere;
 }
 
+/* On the thumbnail's corner, readable over any image */
 .remove {
+  position: absolute;
+  top: 3px;
+  right: 3px;
   display: inline-flex;
-  flex-shrink: 0;
   padding: 4px;
   border: none;
   border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-text-muted);
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
   cursor: pointer;
 }
 
-.remove:hover {
-  background: var(--color-hover-bg);
-  color: var(--color-text);
+.remove:hover,
+.remove:focus-visible {
+  background: #000;
 }
 
 .hint {
@@ -166,14 +139,6 @@
   width: auto;
   height: auto;
   object-fit: contain;
-}
-
-.fullCaption {
-  margin: 0;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  background: #000;
-  color: #fff;
 }
 
 .fullClose {

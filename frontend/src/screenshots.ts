@@ -38,9 +38,9 @@ export function pastedImages(data: Pick<DataTransfer, "files" | "getData"> | nul
   return files.filter(isScreenshot);
 }
 
-/** Whether two lists show the same images with the same captions. */
+/** Whether two lists show the same images, in the same order. */
 export function sameImages(a: readonly NoteImage[], b: readonly NoteImage[]): boolean {
-  return a.length === b.length && a.every((image, i) => image.sha1 === b[i]?.sha1 && (image.caption ?? "").trim() === (b[i]?.caption ?? "").trim());
+  return a.length === b.length && a.every((image, i) => image.sha1 === b[i]?.sha1);
 }
 
 /** The text a note is saved with: its own, or the stand-in for screenshots with no words; null for neither. */

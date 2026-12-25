@@ -177,9 +177,9 @@ export interface ReviewNote {
   located: boolean;
 }
 
-/** A screenshot named in the text, "Screenshot 2" (note-screenshots.md §4). */
+/** A screenshot named in the text, "Image 2" (note-screenshots.md §4). */
 export interface ReviewImage {
-  /** Its number, through the whole text. */
+  /** Its number on its note, reply or message, as the user sees it there. */
   n: number;
   image: NoteImage;
   /** What it's on, for its line before the image itself: "note 1a2b3c4d". */
@@ -442,11 +442,11 @@ export function formatReviewNotes(
   const shotsOn =
     (on: string): Shots =>
     (mark, indent, fresh) => {
-      const lines = imagesOf(mark).map((image) => {
-        const n = images.length + 1;
+      const lines = imagesOf(mark).map((image, i) => {
+        // As its thumbnail says, so "Image 2" in the user's words is this one
+        const n = i + 1;
         images.push({ n, image, on, fresh });
-        const caption = image.caption === undefined ? "" : ` (${image.caption})`;
-        return `${indent}Screenshot ${n}${caption}: ${inFolder(imagesFolder, noteImageName(image))}`;
+        return `${indent}Image ${n}: ${inFolder(imagesFolder, noteImageName(image))}`;
       });
       return lines.length === 0 ? [] : ["", ...lines];
     };

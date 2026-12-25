@@ -1,12 +1,11 @@
 /**
  * Screenshots.tsx — The screenshots of a note, reply or message
  * (docs/design/note-screenshots.md §1): the box that takes them by paste or
- * drop, their thumbnails with captions, and the full-size view.
+ * drop, their numbered thumbnails, and the full-size view.
  */
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MAX_CAPTION } from "../../../packages/core/src/markTypes";
 import { addNoteImage, canAddImages, noteImageUrl } from "../api";
 import { countLabel, isScreenshot, MAX_IMAGES, pastedImages, prepareImage, SCREENSHOT_ICON_PATH } from "../screenshots";
 import type { NoteImage } from "../types";
@@ -124,15 +123,8 @@ export function useScreenshotBox(images: readonly NoteImage[], onChange: (images
   };
 }
 
-/** Under a text field: its screenshots, each with × and a caption, and how to add one. */
-export function ScreenshotFields({
-  box,
-  onKeyDown,
-}: {
-  box: ScreenshotBox;
-  /** The text field's shortcuts, in a caption too. */
-  onKeyDown?: (e: React.KeyboardEvent<HTMLElement>) => void;
-}): React.ReactElement | null {
+/** Under a text field: its screenshots in a line, each with its number and ×, and how to add one. */
+export function ScreenshotFields({ box }: { box: ScreenshotBox }): React.ReactElement | null {
   const { images, onChange, adding, over, error } = box;
   if (!canAddImages && images.length === 0) return null;
   return (
@@ -140,32 +132,16 @@ export function ScreenshotFields({
       {images.length > 0 && (
         <ul className={styles.list} aria-label="Screenshots">
           {images.map((image, i) => (
-            <li key={image.sha1} className={styles.row}>
+            <li key={image.sha1} className={styles.shot}>
               <Thumbnail image={image} n={i + 1} />
-              <input
-                className={styles.caption}
-                value={image.caption ?? ""}
-                onChange={(e) => {
-                  const { caption: _old, ...rest } = image;
-                  onChange(images.map((other, at) => (at !== i ? other : e.target.value === "" ? rest : { ...rest, caption: e.target.value })));
-                }}
-                onKeyDown={(e) => {
-                  // In a form, Enter would send it
-                  if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) e.preventDefault();
-                  else onKeyDown?.(e);
-                }}
-                maxLength={MAX_CAPTION}
-                placeholder="Caption (optional)"
-                aria-label={`Caption of screenshot ${i + 1}`}
-              />
               <button
                 type="button"
                 className={styles.remove}
                 onClick={() => onChange(images.filter((_, at) => at !== i))}
-                aria-label={`Remove screenshot ${i + 1}`}
+                aria-label={`Remove image ${i + 1}`}
                 title="Remove screenshot"
               >
-                <Cross />
+                <Cross size={10} />
               </button>
             </li>
           ))}
@@ -182,11 +158,10 @@ export function ScreenshotFields({
 export function Screenshots({ images }: { images: readonly NoteImage[] }): React.ReactElement | null {
   if (images.length === 0) return null;
   return (
-    <ul className={styles.saved} aria-label="Screenshots">
+    <ul className={`${styles.list} ${styles.saved}`} aria-label="Screenshots">
       {images.map((image, i) => (
         <li key={`${i}:${image.sha1}`} className={styles.shot}>
           <Thumbnail image={image} n={i + 1} />
-          {image.caption !== undefined && <span className={styles.captionText}>{image.caption}</span>}
         </li>
       ))}
     </ul>
@@ -223,10 +198,11 @@ function useImageUrl(image: NoteImage): string | null | false {
   return loaded?.sha1 === sha1 ? loaded.url : null;
 }
 
+/** One screenshot with its number under it, which the text can name: "Image 2". */
 function Thumbnail({ image, n }: { image: NoteImage; n: number }): React.ReactElement {
   const url = useImageUrl(image);
   const [open, setOpen] = useState(false);
-  const name = `Screenshot ${n}${image.caption === undefined ? "" : `: ${image.caption}`}`;
+  const name = `Image ${n}`;
   return (
     <>
       <button
@@ -234,11 +210,14 @@ function Thumbnail({ image, n }: { image: NoteImage; n: number }): React.ReactEl
         className={styles.thumbnail}
         disabled={typeof url !== "string"}
         onClick={() => setOpen(true)}
-        aria-label={`Open ${name.charAt(0).toLowerCase()}${name.slice(1)}`}
+        aria-label={`Open image ${n}`}
         title={url === false ? "The image is missing" : "Open at full size"}
       >
         {typeof url === "string" ? <img src={url} alt="" /> : url === false ? "?" : ""}
       </button>
+      <span className={styles.number} aria-hidden="true">
+        {name}
+      </span>
       {open && typeof url === "string" && <FullSize url={url} image={image} name={name} onClose={() => setOpen(false)} />}
     </>
   );
@@ -287,7 +266,6 @@ function FullSize({ url, image, name, onClose }: { url: string; image: NoteImage
       }}
     >
       <img src={url} alt={name} width={image.width} height={image.height} />
-      {image.caption !== undefined && <p className={styles.fullCaption}>{image.caption}</p>}
       <button type="button" className={styles.fullClose} aria-label="Close" title="Close (Escape)">
         <Cross size={16} />
       </button>

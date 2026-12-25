@@ -32,11 +32,13 @@ screenshot with your system's own tool, then paste it (`⌘V` / `Ctrl+V`) in
 the box you write in, or drop an image file on it. It works in a note, a
 reply, the note on a document, the message box of **Send**, and **Messages**.
 
-- Each screenshot shows as a thumbnail under the text, with a **caption**
-  you can fill in and **×** to remove it. Click it to see it at full size.
+- Each screenshot shows as a thumbnail under the text, with **×** to
+  remove it. Click it to see it at full size.
+- They're numbered **Image 1**, **Image 2** and so on: use the number in
+  your text to point at one. The agent sees the same numbers.
 - A note, reply or message can have up to 5: PNG, JPEG, WebP or GIF.
   Folio scales a large one down to 2000 pixels on its longer side.
-- Saved without any words, the note says "See the screenshot."
+- Saved without any words, the note says "See the image."
 - A closed note shows a small picture icon with how many it has.
 
 When the clipboard has text as well as a picture, as when you copy from a

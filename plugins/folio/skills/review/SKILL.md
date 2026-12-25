@@ -18,7 +18,7 @@ Documents to review: $ARGUMENTS
    not yet sent to you. If there are none, say so and stop.
    Look at a note's screenshots before you act on it: they show what the
    words are about. The new ones come as images after the notes, named as
-   in the text ("Screenshot 1"); open the others from their path when you
+   in the text ("Image 1"); open the others from their path when you
    need them.
 2. Revise each document to address its notes, with your own editing tools.
    Keep the document's structure and the language it's written in. Change

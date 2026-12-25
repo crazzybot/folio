@@ -43,7 +43,7 @@ pick them up as they arrive.
    `since` it came with.
 
    Look at the screenshots of a note or message before you act on it. The
-   new ones come as images after the text, named as in it ("Screenshot 1");
+   new ones come as images after the text, named as in it ("Image 1");
    open the others from their path when you need them.
 
    When it returns notes, address them as `/folio:review` does:

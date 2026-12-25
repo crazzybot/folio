@@ -39,11 +39,10 @@ export type Author =
 
 /** The images one note, reply or message can have. */
 export const MAX_IMAGES = 5;
-export const MAX_CAPTION = 200; // characters
 /** An image's long edge, in pixels: the page scales larger ones down (note-screenshots.md §2). */
 export const MAX_IMAGE_EDGE = 2000;
 /** The text of a note that's only screenshots: one without text is private, and never sent. */
-export const IMAGE_ONLY_TEXT = "See the screenshot.";
+export const IMAGE_ONLY_TEXT = "See the image.";
 
 /** A screenshot the user put on a note, reply or message (note-screenshots.md): its file's name, by content, and its size. */
 export interface NoteImage {
@@ -51,7 +50,6 @@ export interface NoteImage {
   type: "png" | "jpg";
   width: number;
   height: number;
-  caption?: string;
 }
 
 /** An image's file name in ~/.folio/images. */
@@ -62,11 +60,10 @@ export function noteImageName(image: Pick<NoteImage, "sha1" | "type">): string {
 /** `value` as an image, or null when it isn't one: its name becomes a path, so it's checked wherever a record is read. */
 export function noteImage(value: unknown): NoteImage | null {
   if (value === null || typeof value !== "object") return null;
-  const { sha1, type, width, height, caption } = value as Record<string, unknown>;
+  const { sha1, type, width, height } = value as Record<string, unknown>;
   const size = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0;
   if (typeof sha1 !== "string" || !/^[0-9a-f]{40}$/.test(sha1) || (type !== "png" && type !== "jpg") || !size(width) || !size(height)) return null;
-  const words = typeof caption === "string" ? caption.replace(/\s+/g, " ").trim().slice(0, MAX_CAPTION) : "";
-  return { sha1, type, width, height, ...(words === "" ? {} : { caption: words }) };
+  return { sha1, type, width, height };
 }
 
 /** The images of a stored note, reply or message; what isn't one is left out. */

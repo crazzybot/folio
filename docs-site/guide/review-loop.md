@@ -503,7 +503,7 @@ followed by its replies so far, yours and the agent's. A message from the
 Highlights without a note, and notes marked **Not for the agent**, are never sent.
 
 Your [screenshots](./marking-up#screenshots) are named under their note, with
-their caption and their file in `~/.folio/images`. An agent that gets your
+their number (**Image 1**) and their file in `~/.folio/images`. An agent that gets your
 notes through Folio's MCP server is also shown the new ones, up to 5 at a
 time. One you paste the copied text to has to open the files, and may ask
 you first.

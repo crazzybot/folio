@@ -18,7 +18,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, promises as fs, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { COLORS, IMAGE_ONLY_TEXT, imagesOf, MAX_CAPTION, MAX_IMAGES, MAX_ROUNDS, NOTE_KINDS, NOTE_STATES, noteImage } from "./markTypes";
+import { COLORS, IMAGE_ONLY_TEXT, imagesOf, MAX_IMAGES, MAX_ROUNDS, NOTE_KINDS, NOTE_STATES, noteImage } from "./markTypes";
 import type {
   Author,
   Bookmark,
@@ -223,8 +223,6 @@ function imageList(body: Record<string, unknown>): NoteImage[] | undefined {
   if (value === undefined) return undefined;
   if (!Array.isArray(value)) throw new MarkError(400, "images must be a list");
   return value.map((item: unknown, i) => {
-    const caption = isObject(item) ? item["caption"] : undefined;
-    if (caption !== undefined) string(caption, `images[${i}].caption`, MAX_CAPTION);
     const image = noteImage(item);
     if (image === null) throw new MarkError(400, `images[${i}] isn't an image`);
     return image;
@@ -247,7 +245,7 @@ function withImages<T extends { images?: NoteImage[] }>(mark: T, images: readonl
 }
 
 function sameImages(a: readonly NoteImage[] = [], b: readonly NoteImage[] = []): boolean {
-  return a.length === b.length && a.every((image, i) => image.sha1 === b[i]?.sha1 && image.caption === b[i]?.caption);
+  return a.length === b.length && a.every((image, i) => image.sha1 === b[i]?.sha1);
 }
 
 /** A reply body: `{author, text, addressed?, passage?, choice?, options?, kind?}`. */

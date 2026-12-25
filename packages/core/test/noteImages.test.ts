@@ -57,7 +57,7 @@ describe("NoteImages", () => {
 describe("images on marks", () => {
   it("keeps a note's images through other changes, and drops them with the note", async () => {
     const h = await highlight();
-    const image = { ...(await images.save(png(800, 600))), caption: "At 375 px" };
+    const image = await images.save(png(800, 600));
     const noted = await store.updateHighlight(file, h.id, { note: "It wraps", images: [image] });
     expect(noted.images).toEqual([image]);
     expect((await store.updateHighlight(file, h.id, { color: "blue" })).images).toEqual([image]);
@@ -124,15 +124,15 @@ describe("images in the text", () => {
   const h = (extra: object) => ({ id: "1a2b3c4d5e6f7a8b", note: "It wraps", quote: { exact: "wraps", prefix: "", suffix: "" }, position: { start: 1, end: 6 }, ...extra });
   const doc = (highlights: ReturnType<typeof h>[], note?: object) => ({ docId: "d", path: "/w/spec.md", name: "spec.md", source: "# S\n\nIt wraps here\n", highlights, ...(note === undefined ? {} : { note: note as never }) });
 
-  it("names each under its note, numbered through the round", () => {
+  it("names each under its note, numbered on each", () => {
     const { text, images: found } = formatReviewNotes(
-      [doc([h({ images: [{ ...image, caption: "At 375 px" }] })], { text: "Overall", requestedStatus: null, images: [image] })],
+      [doc([h({ images: [image, image] })], { text: "Overall", requestedStatus: null, images: [image] })],
       null,
       { imagesFolder: "/home/me/.folio/images" },
     );
-    expect(text).toContain(`Overall: Overall\n\nScreenshot 1: /home/me/.folio/images/${"a".repeat(40)}.png\n`);
-    expect(text).toContain(`   It wraps\n\n   Screenshot 2 (At 375 px): /home/me/.folio/images/${"a".repeat(40)}.png`);
-    expect(found.map((f) => [f.n, f.on, f.fresh])).toEqual([[1, "the note on spec.md", true], [2, "note 1a2b3c4d", true]]);
+    expect(text).toContain(`Overall: Overall\n\nImage 1: /home/me/.folio/images/${"a".repeat(40)}.png\n`);
+    expect(text).toContain(`   It wraps\n\n   Image 1: /home/me/.folio/images/${"a".repeat(40)}.png\n   Image 2: `);
+    expect(found.map((f) => [f.n, f.on, f.fresh])).toEqual([[1, "the note on spec.md", true], [1, "note 1a2b3c4d", true], [2, "note 1a2b3c4d", true]]);
   });
 
   it("tells those the agent hasn't seen from those before its last reply", () => {
@@ -144,13 +144,13 @@ describe("images in the text", () => {
     ];
     const { images: found, text } = formatReviewNotes([doc([h({ images: [image], replies })])], null);
     expect(found.map((f) => f.fresh)).toEqual([false, true]);
-    expect(text).toMatch(/My reply: Not quite\n\n {3}Screenshot 2: /);
+    expect(text).toMatch(/My reply: Not quite\n\n {3}Image 1: /);
   });
 
   it("goes with a message, and leaves out what isn't an image", () => {
     const bad = { ...image, sha1: "../x" };
     const { text, images: found } = formatReviewNotes([], null, { message: { text: "Look", id: "ab12cd34", images: [bad, image] }, imagesFolder: "C:\\Users\\me\\.folio\\images" });
-    expect(text).toBe(`Message from the user (message ab12cd34): Look\n\nScreenshot 1: C:\\Users\\me\\.folio\\images\\${"a".repeat(40)}.png`);
+    expect(text).toBe(`Message from the user (message ab12cd34): Look\n\nImage 1: C:\\Users\\me\\.folio\\images\\${"a".repeat(40)}.png`);
     expect(found[0]?.on).toBe("message ab12cd34");
   });
 });
