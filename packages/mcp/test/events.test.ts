@@ -156,8 +156,10 @@ describe("events", () => {
   });
 
   it("ends a session's review loop for the desktop app, over the socket only", async () => {
-    await writePresence(dataDir, { pid: process.pid, root, client: "Claude Code", state: "waiting", since: new Date().toISOString(), until: new Date(Date.now() + 60_000).toISOString() });
     const tab = await stream();
+    // Written once the folder is watched: before, only the 15 s recheck finds it
+    await sleep(300);
+    await writePresence(dataDir, { pid: process.pid, root, client: "Claude Code", state: "waiting", since: new Date().toISOString(), until: new Date(Date.now() + 60_000).toISOString() });
     expect(await until(tab.events, "agents:changed")).toBe(true);
     expect(await api("POST", "agents/end", { pids: [process.pid] })).toBe(404);
     const ended = await callSocket<{ ended: number[] }>(daemon.files.socket, "POST", `/api/w/${id}/agents/end`, { pids: [process.pid, 999_999] });
@@ -167,8 +169,10 @@ describe("events", () => {
   });
 
   it("ends every loop of a workspace the app leaves, unless a tab is open on it", async () => {
-    await writePresence(dataDir, { pid: process.pid, root, client: "Claude Code", state: "waiting", since: new Date().toISOString(), until: new Date(Date.now() + 60_000).toISOString() });
     const tab = await stream();
+    // Written once the folder is watched: before, only the 15 s recheck finds it
+    await sleep(300);
+    await writePresence(dataDir, { pid: process.pid, root, client: "Claude Code", state: "waiting", since: new Date().toISOString(), until: new Date(Date.now() + 60_000).toISOString() });
     expect(await until(tab.events, "agents:changed")).toBe(true);
     const leave = () => callSocket<{ ended: number[] }>(daemon.files.socket, "POST", `/api/w/${id}/agents/end`, { leaving: "quit" });
     expect((await leave()).body.ended).toEqual([]);
