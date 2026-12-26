@@ -8,6 +8,8 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+## [0.24.0] — 2026-12-25
+
 ### Added
 
 - **A Files tab.** Beside **Documents**, the sidebar shows the project's
@@ -21,9 +23,8 @@ turns them into the next release's section.
   reply, the note on a document or a message, up to 5 on each. They're
   numbered, so your text can point at one ("Image 2"), and the agent sees
   them with your text under the same numbers. They're kept in `~/.folio`
-  with your notes. Agents need the next version of `@crazzybot/folio-mcp` to
-  be shown the images; with an older one they get
-  the files' paths.
+  with your notes. Agents need `@crazzybot/folio-mcp` 0.15.0 or
+  later to be shown the images under these numbers.
 
 ### Changed
 
@@ -1111,6 +1112,7 @@ the `folio-data` volume.
 First release: signed and notarized macOS builds (Apple Silicon and Intel),
 Windows and Linux builds, and in-app updates.
 
+[0.24.0]: https://github.com/crazzybot/folio/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/crazzybot/folio/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/crazzybot/folio/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/crazzybot/folio/compare/v0.20.0...v0.21.0
