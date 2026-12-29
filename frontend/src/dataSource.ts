@@ -66,6 +66,8 @@ export interface DataSource {
   /** `encoded`: the location with each segment URI-encoded. */
   workspaceFileUrl(encoded: string): string;
   getDocumentContent(id: string): Promise<DocumentContent>;
+  /** The documents changed: files on disk, or the live demo's revisions. Returns an unsubscribe function. */
+  onWorkspaceChange(callback: () => void): () => void;
   /** The workspace's folders and files, for the Files tab (docs/design/all-files.md); null where there are only documents: the live demo. */
   files: {
     /** The entries of a folder ("" is the workspace). */

@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import type { Dirent } from "node:fs";
 import path from "node:path";
-import { extractHeadings, splitFrontMatter } from "./headings";
+import { extractHeadings, extractTitle } from "./headings";
 import { IMAGE_TYPES } from "./imageTypes";
 import { extractMeta } from "./metadata";
 import type { DocumentMeta } from "./metadata";
@@ -71,31 +71,6 @@ async function readHead(filePath: string): Promise<string | null> {
   }
 }
 
-
-/**
- * Return a human-readable title for the file using this priority:
- *   1. Front matter `title:`
- *   2. First heading  (# Title or <h1>Title</h1>, not in a code block)
- *   3. First non-empty line
- *   4. Filename without extension
- */
-function extractTitle(text: string | null, stem: string): string {
-  if (text === null) return stem;
-  const { body, title } = splitFrontMatter(text);
-  if (title !== null) return title;
-
-  // As the heading reads: "About [[Note|the note]]" is "About the note"
-  const first = extractHeadings(text)[0];
-  if (first !== undefined) return first.text;
-
-  for (const line of body.split(/\r\n|\r|\n/)) {
-    const stripped = line.trim();
-    if (stripped) return stripped;
-  }
-
-  return stem;
-}
-
 /**
  * Whether a directory entry is a file. Symlinks count only when they point
  * at a file inside the workspace — a shared folder must not be able to
@@ -118,11 +93,12 @@ async function buildMeta(workspace: string, fullPath: string): Promise<DocumentM
   const location = path.relative(workspace, fullPath).split(path.sep).join("/");
   const [stat, head] = await Promise.all([fs.stat(fullPath), readHead(fullPath)]);
   const meta = head === null ? null : extractMeta(head);
+  const stem = path.basename(fullPath, path.extname(fullPath));
   return {
     id: stableId(location),
     filename: path.basename(fullPath),
     location,
-    title: extractTitle(head, path.basename(fullPath, path.extname(fullPath))),
+    title: head === null ? stem : extractTitle(head, stem),
     created: new Date(stat.ctimeMs).toISOString(),
     modified: new Date(stat.mtimeMs).toISOString(),
     headings: head === null ? [] : extractHeadings(head),

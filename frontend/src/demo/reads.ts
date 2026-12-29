@@ -10,6 +10,7 @@
  */
 
 import type { DocumentRead, ReadVersion } from "../types";
+import type { DemoDocuments } from "./documents";
 import type { MarksStorage } from "./marks";
 
 export const READS_STORAGE_KEY = "folio.demo.reads";
@@ -43,19 +44,16 @@ export async function sha1Of(text: string): Promise<string> {
 export class DemoReads {
   private documents: Record<string, StoredRead> | null;
   private storage: MarksStorage | null;
-  private hashes: Promise<Map<string, string>> | null = null;
-  // The texts there are, by SHA-1: current versions and versions read before
+  // The texts there are, by SHA-1: the documents', revised or not, and versions read before
   private texts: Promise<Map<string, string>> | null = null;
 
   /**
-   * @param listed   the demo's documents, in list order
-   * @param contents their Markdown, by document id
+   * @param listed   the demo's documents as they are now
    * @param storage  where the records are kept; null keeps them in memory
    * @param readVersions versions read before the seeded round, by document id
    */
   constructor(
-    private readonly listed: readonly { id: string; location: string }[],
-    private readonly contents: Readonly<Record<string, string>>,
+    private readonly listed: DemoDocuments,
     storage: MarksStorage | null,
     private readonly readVersions: Readonly<Record<string, ReadVersionSeed>> = {},
   ) {
@@ -83,18 +81,15 @@ export class DemoReads {
     }
   }
 
-  /** The documents' hashes; the demo's documents never change, so once. */
-  private current(): Promise<Map<string, string>> {
-    this.hashes ??= Promise.all(
-      this.listed.map(async (doc) => [doc.id, await sha1Of(this.contents[doc.id] ?? "")] as const),
-    ).then((pairs) => new Map(pairs));
-    return this.hashes;
+  /** The documents' hashes now, in list order; worked out each time, as a revision changes one. */
+  private async current(): Promise<Map<string, string>> {
+    return new Map(await Promise.all(Object.entries(this.listed.contents()).map(async ([id, text]) => [id, await sha1Of(text)] as const)));
   }
 
   /** Every text there is, by SHA-1, for snapshots. */
   private allTexts(): Promise<Map<string, string>> {
     this.texts ??= Promise.all(
-      [...Object.values(this.contents), ...Object.values(this.readVersions).map((v) => v.text)].map(
+      [...this.listed.versions(), ...Object.values(this.readVersions).map((v) => v.text)].map(
         async (text) => [await sha1Of(text), text] as const,
       ),
     ).then((pairs) => new Map(pairs));
@@ -117,11 +112,9 @@ export class DemoReads {
       this.save();
     }
     const documents = this.documents;
-    return this.listed.flatMap((doc) => {
-      const sha1 = hashes.get(doc.id);
-      if (sha1 === undefined) return [];
-      const stored = documents[doc.id];
-      return [{ docId: doc.id, sha1, read: stored?.read ?? null, baseline: stored?.baseline ?? false }];
+    return [...hashes].map(([docId, sha1]) => {
+      const stored = documents[docId];
+      return { docId, sha1, read: stored?.read ?? null, baseline: stored?.baseline ?? false };
     });
   }
 
@@ -143,8 +136,8 @@ export class DemoReads {
   }
 
   /**
-   * The text of the version last read. The demo's documents never change,
-   * so that's the current text when the record is of it, else none.
+   * The text of the version last read: every version there can be is in the
+   * bundle, so none only when a later demo no longer has it.
    */
   async snapshot(docId: string): Promise<string | null> {
     const read = this.documents?.[docId]?.read;
@@ -163,7 +156,7 @@ export class DemoReads {
 
   async markFolder(folder: string): Promise<void> {
     const hashes = await this.current();
-    for (const doc of this.listed) {
+    for (const doc of this.listed.list()) {
       const sha1 = hashes.get(doc.id);
       if (sha1 !== undefined && (folder === "" || doc.location.startsWith(`${folder}/`))) await this.mark(doc.id, sha1);
     }

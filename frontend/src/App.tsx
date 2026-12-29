@@ -1,7 +1,7 @@
 import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Routes, Route, useNavigate, useNavigationType, useParams, useLocation } from "react-router-dom";
 import type { NavigateOptions } from "react-router-dom";
-import { canListFiles, fetchAttachments, fetchDocumentContent, fetchLastRead, fetchWorkspace } from "./api";
+import { canListFiles, fetchAttachments, fetchDocumentContent, fetchLastRead, fetchWorkspace, onWorkspaceChange } from "./api";
 import type { WorkspaceInfo } from "./dataSource";
 import { readingPositionForEntry } from "./readingPosition";
 import type { ReadingPosition } from "./readingPosition";
@@ -543,10 +543,10 @@ function AppInner(): React.ReactElement {
         });
     };
     load();
-    const unsubscribe = window.markdownApi?.onWorkspaceChange(load);
+    const unsubscribe = onWorkspaceChange(load);
     return () => {
       cancelled = true;
-      unsubscribe?.();
+      unsubscribe();
     };
   }, []);
 

@@ -65,19 +65,28 @@ as the check.
 - **`bundle.json`**, fetched once on load: `documents` (the `DocumentMeta`
   list), `contents` (id → Markdown), `attachments`, `seedMarks`, and
   `readVersions` (id → the text read before the seeded round, and when).
+- **Documents** (`documents.ts`): the bundle's, or a prepared revision in
+  place of one (`agentRounds` in the bundle, id → its text after the
+  round; optional, and the published bundle has none). The title, headings
+  and metadata of a revised document come from its new text, with the
+  scanner's own functions. `localStorage` keeps which documents are
+  revised, not their text. A revision or a reset calls the listeners of
+  `onWorkspaceChange`, as a file changing on disk does in the app, so the
+  open document, the list, the marks and the read records reload.
 - **Search** (`search.ts`): `searchContent()` and its snippet rules mirrored
   from `packages/core/src/search.ts` (same limits: 2–200 characters, 200 results,
   3 snippets). A test runs both on the same inputs, so they can't drift.
 - **Marks** (`marks.ts`): one `localStorage` entry keyed by document id,
   holding the same `Highlight` / `Bookmark` shapes the backend returns. Ids
   from `crypto.getRandomValues`, timestamps from the clock. `missing` is
-  always empty, since the documents never change, and `relink` / `forget`
+  always empty, since the documents never move or disappear, and `relink` / `forget`
   are no-ops. Storage that throws (private windows, blocked storage) falls
   back to memory: marks then last until the tab closes.
 - **Read records** (`reads.ts`): kept in `localStorage` like the marks. The
   first visit records every document as read, except those with a read
   version, which start at it: they show as changed, and the changes banner
-  compares with that text. Reset demo clears them with the marks.
+  compares with that text. Reset demo clears them with the marks and the
+  revisions.
 - **Files**: `workspaceFileUrl()` returns `workspace/<location>`, a static
   copy of the demo repository published next to the app. Images and linked
   files work with no special handling.

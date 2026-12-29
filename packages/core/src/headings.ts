@@ -202,3 +202,26 @@ export function extractHeadings(text: string): Heading[] {
     return inside.length === 0 ? { level, text } : { level, text, tasks: count(inside) };
   });
 }
+
+/**
+ * Return a human-readable title for a document using this priority:
+ *   1. Front matter `title:`
+ *   2. First heading  (# Title or <h1>Title</h1>, not in a code block)
+ *   3. First non-empty line
+ *   4. `stem`: its filename without extension
+ */
+export function extractTitle(text: string, stem: string): string {
+  const { body, title } = splitFrontMatter(text);
+  if (title !== null) return title;
+
+  // As the heading reads: "About [[Note|the note]]" is "About the note"
+  const first = extractHeadings(text)[0];
+  if (first !== undefined) return first.text;
+
+  for (const line of body.split(/\r\n|\r|\n/)) {
+    const stripped = line.trim();
+    if (stripped) return stripped;
+  }
+
+  return stem;
+}

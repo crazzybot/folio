@@ -1,11 +1,11 @@
 /**
  * useDocuments.ts — The workspace's documents: loaded once, and again when
- * the workspace changes (desktop live reload), keeping the last list if a
+ * the workspace changes (live reload), keeping the last list if a
  * reload fails.
  */
 
 import { useEffect, useRef, useState } from "react";
-import { fetchDocuments } from "./api";
+import { fetchDocuments, onWorkspaceChange } from "./api";
 import type { DocumentMeta } from "./types";
 
 export interface Documents {
@@ -51,11 +51,9 @@ export function useDocuments(onLoad: (docs: DocumentMeta[], first: boolean) => v
   }, []);
 
   useEffect(() => {
-    const api = window.markdownApi;
-    if (!api) return;
     // Only the latest reload may update state; older ones finish late
     let generation = 0;
-    const unsubscribe = api.onWorkspaceChange(() => {
+    const unsubscribe = onWorkspaceChange(() => {
       const current = ++generation;
       fetchDocuments()
         .then((docs) => {

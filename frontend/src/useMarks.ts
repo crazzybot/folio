@@ -19,6 +19,7 @@ import {
   fetchMarks,
   forgetMarks,
   markNoteSeen,
+  onWorkspaceChange,
   relinkMarks,
   replyToNote,
   sendNotes,
@@ -169,20 +170,14 @@ export default function useMarks(): Marks {
   useEffect(() => {
     const load = () => void reload();
     load();
-    const api = window.markdownApi;
-    let unsubscribe: () => void;
-    if (api) {
-      const fromWorkspace = api.onWorkspaceChange(load);
-      const fromMarks = api.marks.onChange(load);
-      unsubscribe = () => {
-        fromWorkspace();
-        fromMarks();
-      };
-    } else {
-      window.addEventListener("focus", load);
-      unsubscribe = () => window.removeEventListener("focus", load);
-    }
-    return unsubscribe;
+    const fromWorkspace = onWorkspaceChange(load);
+    const fromMarks = window.markdownApi?.marks.onChange(load);
+    if (!fromMarks) window.addEventListener("focus", load);
+    return () => {
+      fromWorkspace();
+      fromMarks?.();
+      window.removeEventListener("focus", load);
+    };
   }, [reload]);
 
   useEffect(() => {

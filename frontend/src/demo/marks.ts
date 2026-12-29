@@ -5,8 +5,8 @@
  * returned rather than duplicated, a blank note removed.
  *
  * Nothing is shared, so there's no validation beyond what the UI already
- * ensures. The demo's documents never change, so there are never missing
- * documents, and relink / forget have nothing to do.
+ * ensures. The demo's documents never move or disappear, so there are never
+ * missing documents, and relink / forget have nothing to do.
  *
  * Until the visitor changes something, the marks are the bundle's seed
  * marks; reset() brings them back. When storage is unavailable (blocked,

@@ -34,6 +34,7 @@ function desktopSource(api: NonNullable<Window["markdownApi"]>): DataSource {
     searchDocuments: (query) => api.searchDocuments(query),
     workspaceFileUrl: (encoded) => api.workspaceFileBaseUrl + encoded,
     getDocumentContent: (id) => api.getDocumentContent(id),
+    onWorkspaceChange: (callback) => api.onWorkspaceChange(callback),
     files: {
       list: (folder) => api.files.list(folder),
       content: (location, showSecret) => api.files.content(location, showSecret),
@@ -90,6 +91,7 @@ const unavailableSource: DataSource = {
   searchDocuments: unavailable,
   workspaceFileUrl: () => "",
   getDocumentContent: unavailable,
+  onWorkspaceChange: () => () => undefined,
   files: null,
   reads: {
     list: unavailable,
@@ -126,6 +128,11 @@ const demo = import.meta.env.MODE === "demo" ? createDemoSource(import.meta.env.
 const source: DataSource = demo ?? (window.markdownApi ? desktopSource(window.markdownApi) : unavailableSource);
 
 // ─── Documents ────────────────────────────────────────────────────────────────
+
+/** Call `callback` when the workspace's documents change; returns an unsubscribe function. */
+export function onWorkspaceChange(callback: () => void): () => void {
+  return source.onWorkspaceChange(callback);
+}
 
 export async function fetchDocuments(): Promise<DocumentMeta[]> {
   return source.listDocuments();
@@ -339,7 +346,7 @@ export async function markNoteSeen(docId: string, highlightId: string | null, st
   return source.marks.markSeen(docId, highlightId, status);
 }
 
-/** Live demo: back to the marks a first visit starts with. Elsewhere, nothing. */
-export async function resetDemoMarks(): Promise<void> {
-  await demo?.resetMarks();
+/** Live demo: back to the documents, marks and read records a first visit starts with. Elsewhere, nothing. */
+export async function resetDemoData(): Promise<void> {
+  await demo?.reset();
 }

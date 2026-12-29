@@ -6,7 +6,7 @@
  * and resets the demo to how a first visit finds it.
  */
 
-import { resetDemoMarks } from "../api";
+import { resetDemoData } from "../api";
 import { DOCS } from "../demo/links";
 import styles from "./DemoBanner.module.css";
 
@@ -15,10 +15,10 @@ const SITE = "../";
 // The site's own key in the same origin: not the demo's to clear
 const SITE_KEYS = new Set(["folio.latestRelease"]);
 
-/** Back to a first visit: the seed marks, default view settings, the README. */
+/** Back to a first visit: the original documents, the seed marks, default view settings, the README. */
 async function resetDemo(): Promise<void> {
   if (!window.confirm("Reset the demo? Your highlights, notes and bookmarks will be removed.")) return;
-  await resetDemoMarks();
+  await resetDemoData();
   try {
     const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
     for (const key of keys) {
