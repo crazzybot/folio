@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DocumentMeta, Highlight } from "../types";
 import { DEMO_AGENT, NO_ANSWER, REVISE_MS, TAKE_MS } from "./agent";
 import type { StageDocument } from "./documents";
-import { TASK_MS, WRITE_MS, type GuideScript } from "./guide";
+import { stepAt, TASK_MS, WRITE_MS, type GuideScript } from "./guide";
 import { GUIDE_KEYS } from "./links";
 import type { MarksStorage } from "./marks";
 import { createDemoSource, type DemoBundle } from "./source";
@@ -21,15 +21,16 @@ const rules = ["The first people pay one more each.", "The first person pays the
 const reviewed = (rule: string) => `# Split\n\n${rule}\n\nNo symbol.\n`;
 const planned = (rule: string) => `${reviewed(rule)}\n- [ ] Page\n- [ ] Cents\n`;
 const built = (rule: string) => planned(rule).replaceAll("[ ]", "[x]");
+const changed = (rule: string) => `${built(rule)}- [x] Tip\n`;
 
 const script: GuideScript = {
   docId: "spec",
   options: rules.map((rule, i) => ({ label: `Option ${i + 1}`, cents: `cents${i}`, rule })),
   decision: { passage: "The first people pay one more", note: "Who pays?" },
   suggested: { passage: "No symbol.", reply: "It works anywhere." },
+  change: { passage: "No symbol.", note: "Add a tip.", word: "tip", reply: "Tipped." },
   replies: { chosen: "Chosen.", skipped: "Skipped.", words: "Pick one.", accepted: "Planned.", undecided: "Decide first." },
-  steps: ["Describe", "Review", "Accept", "Build", "Run"].map((title) => ({ title, text: title, yours: title })),
-  finished: "Done.",
+  steps: ["Describe", "Review", "Accept", "Build", "Run", "Change", "Your project"].map((title) => ({ title, text: title, yours: title })),
 };
 const bundle: DemoBundle = {
   documents: [meta("readme", "README.md")],
@@ -37,7 +38,7 @@ const bundle: DemoBundle = {
   attachments: [],
   seedMarks: {},
   agentRounds: {},
-  stages: [{ spec: [spec(reviewed(rules[0] ?? ""))] }, ...[(rule: string) => `${reviewed(rule)}\nWhy.\n`, planned, built].map((text) => ({ spec: rules.map((rule) => spec(text(rule))) }))],
+  stages: [{ spec: [spec(reviewed(rules[0] ?? ""))] }, ...[(rule: string) => `${reviewed(rule)}\nWhy.\n`, planned, built, changed].map((text) => ({ spec: rules.map((rule) => spec(text(rule))) }))],
   guide: script,
 };
 
@@ -116,17 +117,55 @@ describe("the guide's steps", () => {
     expect(await text(source)).toBe(built(rules[choice] ?? ""));
     expect((await documentReply(source))[0]).toBe("resolved");
     expect(await source.guide()).toMatchObject({ stage: 4, running: false, app: `./guide/app/index.html?cents=cents${choice}` });
+
+    const change = source.runGuide();
+    await vi.advanceTimersByTimeAsync(0);
+    expect((await highlights(source)).at(-1)).toMatchObject({ note: "Add a tip.", state: "sent", quote: { exact: "No symbol." } });
+    await vi.advanceTimersByTimeAsync(TAKE_MS + REVISE_MS);
+    await change;
+    expect((await lastReplies(source)).at(-1)).toEqual(["addressed", "Tipped."]);
+    expect(await text(source)).toBe(changed(rules[choice] ?? ""));
+    expect(await source.guide()).toMatchObject({ stage: 5, running: false, app: `./guide/app/index.html?cents=cents${choice}&tip` });
   });
 
   it("end in the same documents when they're all skipped", async () => {
     const source = open();
-    for (let i = 0; i < 4; i++) await source.skipGuide();
-    expect(await stage(source)).toBe(4);
-    expect(await text(source)).toBe(built(rules[0] ?? ""));
+    for (let i = 0; i < 5; i++) await source.skipGuide();
+    expect(await stage(source)).toBe(5);
+    expect(await text(source)).toBe(changed(rules[0] ?? ""));
     // The decision isn't left waiting
     expect(await lastReplies(source)).toEqual([["addressed", "Skipped."]]);
     await source.skipGuide();
-    expect(await stage(source)).toBe(4);
+    await source.runGuide();
+    expect(await stage(source)).toBe(5);
+  });
+
+  it("make the change for the visitor's own note on it, once the app is built", async () => {
+    const source = open();
+    const tip = () => source.marks.addHighlight("spec", { quote: { exact: "Split", prefix: "", suffix: "" }, position: { start: 2, end: 7 }, color: "yellow", note: "And a tip?" });
+    await source.skipGuide();
+    await send(source, [(await tip()).id]);
+    expect((await lastReplies(source)).at(-1)).toEqual(["sent", NO_ANSWER]);
+    for (let i = 0; i < 3; i++) await source.skipGuide();
+    await send(source, [(await tip()).id]);
+    expect((await lastReplies(source)).at(-1)).toEqual(["addressed", "Tipped."]);
+    expect(await stage(source)).toBe(5);
+  });
+
+  it("answer the change's note as made when the step is skipped meanwhile", async () => {
+    const source = open();
+    for (let i = 0; i < 4; i++) await source.skipGuide();
+    void source.runGuide();
+    await vi.advanceTimersByTimeAsync(TAKE_MS);
+    await source.skipGuide();
+    expect(await source.guide()).toMatchObject({ stage: 5, running: false });
+    await vi.advanceTimersByTimeAsync(REVISE_MS);
+    expect((await lastReplies(source)).at(-1)).toEqual(["addressed", "Tipped."]);
+  });
+
+  it("show Run until the app was opened, which changes no document", () => {
+    expect([0, 1, 2, 3, 4, 5].map((at) => stepAt(at, false))).toEqual([0, 1, 2, 3, 4, 6]);
+    expect([0, 1, 2, 3, 4, 5].map((at) => stepAt(at, true))).toEqual([0, 1, 2, 3, 5, 6]);
   });
 
   it("keep an option picked and not sent when the step is skipped", async () => {

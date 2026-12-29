@@ -11,7 +11,7 @@
 
 import { findPassage } from "../../../packages/core/src/sourceMap";
 import type { Highlight } from "../types";
-import { DEMO_AGENT, onPassage, UNANSWERED, wait, type Answer, type Work } from "./agent";
+import { DEMO_AGENT, onPassage, runAgent, UNANSWERED, wait, type Answer, type Work } from "./agent";
 import type { DemoDocuments } from "./documents";
 import type { AgentAnswer, DemoMarks } from "./marks";
 
@@ -21,6 +21,8 @@ export interface GuideStep {
   text: string;
   /** The prompt its Run stands for; missing when the step is done in the document. */
   command?: string;
+  /** What to type on the visitor's own project, to copy. */
+  commands?: string[];
   /** The same step on the visitor's own project, in Markdown. */
   yours: string;
 }
@@ -34,18 +36,19 @@ export interface GuideScript {
   decision: { passage: string; note: string };
   /** The passage the panel suggests a note on, and the answer to one. */
   suggested: { passage: string; reply: string };
+  /** The note the visitor sends once the app is built; one of their own with `word` in it counts too. */
+  change: { passage: string; note: string; word: string; reply: string };
   replies: Record<"chosen" | "skipped" | "words" | "accepted" | "undecided", string>;
   steps: GuideStep[];
-  /** Said once the last step is done. */
-  finished: string;
 }
 
 /** Where the guide is, for its panel. */
 export interface GuideState {
   steps: GuideStep[];
-  finished: string;
-  /** The stage the project is at: the step to do is the one at this place in `steps`. */
+  /** The stage the project is at (stepAt). */
   stage: number;
+  /** The change's note, for its step. */
+  note: string;
   /** The spec's id once it's written; null before. */
   docId: string | null;
   /** The agent is on the step's prompt. */
@@ -59,6 +62,19 @@ const DRAFT = 1;
 const REVIEWED = 2;
 const PLANNED = 3;
 const BUILT = 4;
+const CHANGED = 5;
+
+// The steps that aren't a stage of their own, by their place in the list
+export const RUN_STEP = 4;
+export const CHANGE_STEP = 5;
+export const PROJECT_STEP = 6;
+
+/** The step to do at a stage; `ran`: the app was opened, which changes no document. */
+export function stepAt(stage: number, ran: boolean): number {
+  if (stage < BUILT) return stage;
+  if (stage >= CHANGED) return PROJECT_STEP;
+  return ran ? CHANGE_STEP : RUN_STEP;
+}
 
 export const WRITE_MS = 4_000;
 export const TASK_MS = 2_000;
@@ -80,16 +96,17 @@ export class DemoGuide {
     private readonly changed: () => void,
   ) {}
 
-  state(): Omit<GuideState, "app"> & { cents: string } {
-    const { steps, finished, docId, options } = this.script;
+  state(): Omit<GuideState, "app"> & { cents: string; tip: boolean } {
+    const { steps, change, docId, options } = this.script;
     const stage = this.documents.stagesApplied();
     return {
       steps,
-      finished,
       stage,
+      note: change.note,
       docId: stage >= DRAFT ? docId : null,
       running: this.running,
       cents: options[this.documents.choice() ?? 0]?.cents ?? "",
+      tip: stage >= CHANGED,
     };
   }
 
@@ -124,13 +141,20 @@ export class DemoGuide {
 
   /** What the agent does with a round of notes: the choice is recorded, and an accepted spec gets its plan. */
   readonly work: Work = ({ docId, highlights, documentNote }) => {
-    const { suggested, replies } = this.script;
+    const { suggested, change, replies } = this.script;
     if (docId !== this.script.docId) {
       return [...highlights.map((h) => h.id), ...(documentNote === null ? [] : [null])].map((highlightId) => ({ highlightId, ...UNANSWERED }));
     }
     const source = this.documents.text(docId) ?? "";
+    // What the note says, as the change can be asked for anywhere; once made, the answer stays true
+    const changes = (text: string | null) => {
+      if (text === null || !text.toLowerCase().split(/\W+/).includes(change.word) || this.documents.stagesApplied() < BUILT) return false;
+      this.documents.advance(CHANGED);
+      return true;
+    };
     const answers = highlights.map((highlight): Answer => {
       const answer = (): AgentAnswer => {
+        if (highlight.kind === undefined && changes(highlight.note)) return { text: change.reply, addressed: true };
         if (highlight.kind === "decision") {
           const choice = picked(highlight);
           // The options again: only the agent's latest message offers them
@@ -145,21 +169,36 @@ export class DemoGuide {
       return { highlightId: highlight.id, ...answer() };
     });
     if (documentNote !== null) {
+      const changed = changes(documentNote.text);
       const accepts = documentNote.requestedStatus === "accepted" && this.documents.stagesApplied() < PLANNED;
       const open = this.documents.stagesApplied() < REVIEWED;
       if (accepts && !open) this.documents.advance(PLANNED);
       answers.push({
         highlightId: null,
-        ...(!accepts ? UNANSWERED : open ? { text: replies.undecided, addressed: false } : { text: replies.accepted, addressed: true }),
+        ...(changed ? { text: change.reply, addressed: true } : !accepts ? UNANSWERED : open ? { text: replies.undecided, addressed: false } : { text: replies.accepted, addressed: true }),
       });
     }
     return answers;
   };
 
-  /** Run the step's prompt: write the draft, or build the plan a task at a time. */
+  /** Put the change's note on the spec, as the visitor would, and send it. */
+  private async sendChange(): Promise<void> {
+    const { docId, change } = this.script;
+    const { id } = this.marks.addHighlight(docId, {
+      quote: { exact: change.passage, prefix: "", suffix: "" },
+      position: { start: 0, end: change.passage.length },
+      color: "yellow",
+      note: change.note,
+    });
+    const { roundId } = this.marks.send([{ docId, highlightIds: [id], documentNote: false }], true, DEMO_AGENT.client);
+    this.changed();
+    await runAgent(roundId, this.work, this.marks, this.changed);
+  }
+
+  /** Run the step's prompt: write the draft, build the plan a task at a time, or send the change's note. */
   async run(): Promise<void> {
     const stage = this.documents.stagesApplied();
-    if (this.running || (stage !== DRAFT - 1 && stage !== BUILT - 1)) return;
+    if (this.running || (stage !== DRAFT - 1 && stage !== BUILT - 1 && stage !== CHANGED - 1)) return;
     const run = ++this.latest;
     this.running = true;
     this.changed();
@@ -167,6 +206,9 @@ export class DemoGuide {
       await wait(WRITE_MS);
       if (run !== this.latest) return;
       this.draft();
+    } else if (stage === CHANGED - 1) {
+      await this.sendChange();
+      if (run !== this.latest) return;
     } else {
       for (let open = Infinity; open > 0; ) {
         await wait(TASK_MS);
@@ -195,6 +237,7 @@ export class DemoGuide {
       }
     } else if (stage === PLANNED - 1) this.documents.advance(PLANNED);
     else if (stage === BUILT - 1) this.built();
+    else if (stage === CHANGED - 1) this.documents.advance(CHANGED);
     this.changed();
   }
 

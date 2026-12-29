@@ -15,12 +15,16 @@ function fill(id: string, value: string): void {
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
+/** The app as opened at `address`. */
+function start(address: string): void {
+  document.body.innerHTML = page.body.innerHTML;
+  window.history.replaceState(null, "", address);
+  split = new Function(`${code}\nreturn split;`)() as Split;
+}
+
 const shares = () => [...document.querySelectorAll("#shares li span")].map((s) => s.textContent);
 
-beforeEach(() => {
-  document.body.innerHTML = page.body.innerHTML;
-  split = new Function(`${code}\nreturn split;`)() as Split;
-});
+beforeEach(() => start("?cents=spread"));
 
 describe("Split", () => {
   it("adds up to the total, whoever pays the cents left over", () => {
@@ -53,6 +57,24 @@ describe("Split", () => {
       fill(id, wrong);
       expect(document.getElementById("message")?.textContent).toMatch(id === "people" ? /^People/ : /^Total/);
       expect(shares()).toEqual([]);
+    }
+  });
+
+  it("adds the tip before the split, when it has the field", () => {
+    expect(document.getElementById("tip-field")?.hidden).toBe(true);
+    for (const cents of ["spread", "first"]) {
+      start(`?cents=${cents}&tip`);
+      expect(document.getElementById("tip-field")?.hidden).toBe(false);
+      expect(document.getElementById("total")?.textContent).toBe("Total with the tip50.00");
+      fill("tip", "12.5");
+      // 50.00 and 6.25
+      expect(document.getElementById("total")?.textContent).toBe("Total with the tip56.25");
+      expect(shares().reduce((sum, share) => sum + Math.round(Number(share) * 100), 0)).toBe(5625);
+      for (const wrong of ["101", "-1", "", "x"]) {
+        fill("tip", wrong);
+        expect(document.getElementById("message")?.textContent).toMatch(/^Tip/);
+        expect(shares()).toEqual([]);
+      }
     }
   });
 });

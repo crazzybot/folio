@@ -144,9 +144,34 @@
   font-weight: 600;
 }
 
-.finished {
-  padding-top: var(--space-3);
+.prompt q {
+  flex: 1 1 100%;
+  color: var(--color-text-strong);
+}
+
+.commands {
+  align-self: stretch;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.command {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.command + .command {
   border-top: 1px solid var(--color-border);
+}
+
+.command code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text-strong);
 }
 
 .actions {
@@ -154,7 +179,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-3);
 }
 
 /* ─── Buttons ─────────────────────────────────────────────────────────────── */
@@ -233,12 +257,28 @@
   right: 0;
   bottom: 100%;
   left: 0;
-  z-index: 5;
+  z-index: 8;
   max-height: 55vh;
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-border);
   background: var(--color-surface);
   box-shadow: var(--shadow-elevated);
+}
+
+/* Its room is the document's: the step to do, and no more */
+.strip .steps > .done,
+.strip .steps > .later {
+  display: none;
+}
+
+/* A hidden step isn't counted: the header has the number */
+.strip .steps > li {
+  padding-left: 0;
+}
+
+.strip .steps > li::before,
+.strip .stepTitle {
+  display: none;
 }
 
 .body[hidden] {
@@ -267,6 +307,10 @@
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--color-border);
+}
+
+.dialogHeader .title {
+  flex: 1;
 }
 
 .frame {

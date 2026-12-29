@@ -210,7 +210,7 @@ export function createDemoSource(base: string, browser: MarksStorage | null = br
     },
     guide: async () => {
       const state = (await load()).guide?.state();
-      return state === undefined ? null : { ...state, app: `${base}app/index.html?cents=${encodeURIComponent(state.cents)}` };
+      return state === undefined ? null : { ...state, app: `${base}app/index.html?cents=${encodeURIComponent(state.cents)}${state.tip ? "&tip" : ""}` };
     },
     runGuide: async () => (await load()).guide?.run(),
     skipGuide: async () => (await load()).guide?.skip(),

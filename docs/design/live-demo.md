@@ -28,8 +28,8 @@ server, nothing to keep running, and every visitor's marks are their own.
 | Simulated agent | **Send** works as in the app: a session named "Claude Code (demo)" is always in a review loop, and a script in the page (`frontend/src/demo/agent.ts`) takes the notes after 2 seconds, and revises and answers 4 seconds later. No model, no server and no key, so it costs nothing per visitor |
 | What it answers | Only a note on a passage a prepared revision rewrites (`demo/agent-rounds/`) gets a prepared answer. Any other note, and any after the document's one round, gets a reply saying the agent is simulated and what a real one would do: never a made-up answer to text the script didn't expect. With no note on such a passage, the document isn't revised |
 | Guide's project | A second workspace, **Split**, a page that splits a bill, at `demo/?guide`. It starts with a README and no specs, as a new project does, and goes through prepared stages: a draft spec, reviewed, planned, built, changed. Its own bundle and storage, so neither workspace's marks or **Reset demo** touch the other |
-| Guide's steps | Describe, review, accept, build, run, in a panel beside the document. A step ends when the visitor has done it in Folio itself: picked an option and sent it, or asked for **accepted**. A prompt they would type in their agent has a **Run** button, marked as simulated; there's no box to type one, which would promise a model. **Skip this step** goes to the step's result, with the first option when none was picked |
-| Guide's app | One HTML file written by hand, not generated: the address says which option was chosen. It runs in an `<iframe sandbox="allow-scripts">` without `allow-same-origin`, so it can't reach the page or its storage |
+| Guide's steps | Describe, review, accept, build, run, change, and the commands for the visitor's own project, in a panel beside the document. A step ends when the visitor has done it in Folio itself: picked an option and sent it, or asked for **accepted**. The change is a note ready to send; the visitor's own note counts too when it names the tip. A prompt they would type in their agent has a **Run** button, marked as simulated; there's no box to type one, which would promise a model. **Skip this step** goes to the step's result, with the first option when none was picked |
+| Guide's app | One HTML file written by hand, not generated: the address says which option was chosen, and whether it has the tip yet. It runs in an `<iframe sandbox="allow-scripts">` without `allow-same-origin`, so it can't reach the page or its storage |
 | Not taken for a real one | The banner, the **Send review notes** dialog and those replies say the agent is simulated, and that a real one needs the desktop app |
 | Routing | `HashRouter` (`/folio/demo/#/doc/…`) and a relative base, so deep links survive a reload on Pages (which has no SPA fallback for a subfolder) and the demo works under any path or a custom domain later |
 | Content | The Relay repository from the video, extended, committed in `demo/relay/` |
@@ -84,15 +84,19 @@ as the check.
   stays. Skipping it takes the first option. `localStorage` keeps when each
   stage was applied and the choice, not the text. A document a stage adds is
   unread, and one it changes shows as changed, as in the app.
-- **Guide** (`guide.ts`, `components/GuidePanel.tsx`): the step is the stage
-  the project is at, so nothing else needs to agree with it. Its agent works
+- **Guide** (`guide.ts`, `components/GuidePanel.tsx`): the step follows from
+  the stage the project is at (`stepAt`), and from whether the app was
+  opened, which changes no document. Its agent works
   from the notes, as the other does: a picked option records the choice, a
   request for **accepted** adds the plan, and any other note gets the
   honest reply or the one prepared for the passage the panel suggests. An
   answer in words gets the options again, and a spec with its decision open
   isn't accepted. **Build** ticks the tasks one at a time; a reload in the
   middle starts it over. On a narrow window, or closed, the panel is a strip
-  along the bottom.
+  along the bottom. On a narrow one it shows only the step to do, closes
+  when the agent starts, and opens again at the next step.
+- **Banner**: **Build a sample app** opens the guide, and **Browse the
+  sample repository** goes back. A demo built without a guide has neither.
 - **Two workspaces** (`links.ts`): with `?guide` in the address, the bundle
   comes from `guide/`, and every key in `localStorage` starts with
   `folio.guide.` instead of `folio.`, view settings included. Only the theme

@@ -8,9 +8,9 @@
  * over the document.
  */
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { fetchGuide, onWorkspaceChange, runGuide, skipGuide } from "../api";
-import type { GuideState } from "../demo/guide";
+import { CHANGE_STEP, PROJECT_STEP, RUN_STEP, stepAt, type GuideState } from "../demo/guide";
 import { DOCS } from "../demo/links";
 import { useGuideRan } from "../readerPrefs";
 import styles from "./GuidePanel.module.css";
@@ -18,12 +18,14 @@ import MessageText from "./MessageText";
 
 // The product site, one level up from the demo, as in DemoBanner
 const SITE = "../";
-// The heading of the spec's tasks (demo/guide/stages/)
+const LOOP_DOCS = `${DOCS}guide/draft-plan-implement`;
+// The spec's headings (demo/guide/stages/): its tasks, and where the change's note goes
 const PLAN = "plan";
+const INPUT = "input";
 
 interface GuidePanelProps {
-  /** Along the bottom, not a column beside the document: closed, or the window is too narrow for one. */
-  strip: boolean;
+  /** Too narrow for a column beside the document. */
+  narrow: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onOpenDocument: (id: string, anchorId: string | null) => void;
@@ -54,26 +56,45 @@ function useGuide(): GuideState | null {
   return guide;
 }
 
-export default function GuidePanel({ strip, open, onOpenChange, onOpenDocument }: GuidePanelProps): React.ReactElement | null {
+/** A command to type in the visitor's own agent. */
+function Command({ text }: { text: string }): React.ReactElement {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className={styles.command}>
+      <code>{text}</code>
+      <button
+        type="button"
+        className={styles.link}
+        aria-label={`Copy ${text}`}
+        onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true), () => undefined)}
+      >
+        {copied ? "Copied" : "Copy"}
+      </button>
+    </div>
+  );
+}
+
+export default function GuidePanel({ narrow, open, onOpenChange, onOpenDocument }: GuidePanelProps): React.ReactElement | null {
   const guide = useGuide();
   const [ran, setRan] = useGuideRan();
   const [showsApp, setShowsApp] = useState(false);
   const bodyId = useId();
+  const at = guide === null ? null : stepAt(guide.stage, ran);
 
-  // At the start and at each step reached, the top of the step
   const bodyRef = useRef<HTMLDivElement>(null);
-  const stage = guide?.stage ?? 0;
+  const shownStep = useRef<number | null>(null);
   useEffect(() => {
+    if (at === null || shownStep.current === at) return;
+    const reached = shownStep.current !== null;
+    shownStep.current = at;
+    if (!reached) return;
     bodyRef.current?.scrollTo?.({ top: 0 });
-  }, [stage]);
+    // Closed over a narrow window to see the document: what to do next is worth a look
+    if (narrow) onOpenChange(true);
+  }, [at, narrow, onOpenChange]);
 
-  const closeApp = useCallback(() => setShowsApp(false), []);
-  if (guide === null) return null;
+  if (guide === null || at === null) return null;
   const { steps, running } = guide;
-  // The last step's result isn't a document: it's done once the app was opened
-  const at = Math.min(stage, steps.length - 1);
-  const last = at === steps.length - 1;
-  const finished = last && ran;
   const step = steps[at];
   if (step === undefined) return null;
 
@@ -81,10 +102,11 @@ export default function GuidePanel({ strip, open, onOpenChange, onOpenDocument }
     fetchGuide().then((state) => {
       if (state?.docId != null) onOpenDocument(state.docId, null);
     });
-  const run = async () => {
-    // Building ticks the plan's tasks: they're worth watching
+  /** `anchorId`: the part of the spec the step changes. */
+  const run = async (anchorId: string | null) => {
+    if (narrow) onOpenChange(false);
     if (guide.docId !== null) {
-      onOpenDocument(guide.docId, PLAN);
+      onOpenDocument(guide.docId, anchorId);
       await runGuide();
       return;
     }
@@ -92,91 +114,117 @@ export default function GuidePanel({ strip, open, onOpenChange, onOpenDocument }
     await openSpec();
   };
   const skip = async () => {
-    if (last) {
+    // Opening the app changes no document
+    if (at === RUN_STEP) {
       setRan(true);
       return;
     }
     await skipGuide();
     await openSpec();
   };
-  const openApp = () => {
-    setRan(true);
-    setShowsApp(true);
-  };
+  const openApp = () => setShowsApp(true);
 
-  const progress = finished ? "Done" : `Step ${at + 1} of ${steps.length}: ${step.title}`;
   return (
-    <aside className={`${styles.panel} ${strip ? styles.strip : ""}`} aria-label="Guide">
+    <aside className={`${styles.panel} ${narrow || !open ? styles.strip : ""}`} aria-label="Guide">
       <header className={styles.header}>
         <h2 className={styles.title}>Build a sample app</h2>
         <span className={styles.progress} role="status">
-          {progress}
+          Step {at + 1} of {steps.length}: {step.title}
         </span>
         <button type="button" className={styles.toggle} aria-expanded={open} aria-controls={bodyId} onClick={() => onOpenChange(!open)}>
           {open ? "Hide guide" : "Show guide"}
         </button>
       </header>
       <div id={bodyId} ref={bodyRef} className={styles.body} hidden={!open}>
-        {stage === 0 && <p className={styles.intro}>From an idea to an app that runs, in about five minutes. Leave whenever you like: your place is kept.</p>}
+        {at === 0 && <p className={styles.intro}>From an idea to an app that runs, in about five minutes. Leave whenever you like: your place is kept.</p>}
         <ol className={styles.steps}>
-          {steps.map(({ title, text, command, yours }, i) => {
-            const done = i < at || finished;
-            const current = i === at && !finished;
-            return (
-              <li key={title} className={done ? styles.done : current ? styles.current : styles.later} aria-current={current ? "step" : undefined}>
-                <span className={styles.stepTitle}>
-                  {title}
-                  {done && <span className={styles.srOnly}> (done)</span>}
-                </span>
-                {current && (
-                  <div className={styles.step}>
-                    <MessageText text={text} />
-                    {command !== undefined && (
-                      <div className={styles.prompt}>
-                        <code>{command}</code>
-                        <button type="button" className={styles.primary} disabled={running} onClick={() => void run()}>
-                          {running ? "Running…" : "Run"}
-                        </button>
-                        <span className={styles.simulated}>{running ? "Claude Code (demo) is working on it" : "Simulated: no model runs in this demo"}</span>
-                      </div>
-                    )}
-                    {last && (
-                      <button type="button" className={styles.primary} onClick={openApp}>
-                        Open the app
-                      </button>
-                    )}
-                    <div className={styles.yours}>
-                      <span className={styles.yoursLabel}>On your own project</span>
-                      <MessageText text={yours} />
-                    </div>
-                    <button type="button" className={styles.link} onClick={() => void skip()}>
-                      Skip this step
+          {steps.map(({ title, text, command, commands, yours }, i) => (
+            <li key={title} className={i < at ? styles.done : i === at ? styles.current : styles.later} aria-current={i === at ? "step" : undefined}>
+              <span className={styles.stepTitle}>
+                {title}
+                {i < at && <span className={styles.srOnly}> (done)</span>}
+              </span>
+              {i === at && (
+                <div className={styles.step}>
+                  <MessageText text={text} />
+                  {command !== undefined && (
+                    <Prompt running={running} action="Run" onRun={() => void run(at === 0 ? null : PLAN)}>
+                      <code>{command}</code>
+                    </Prompt>
+                  )}
+                  {at === CHANGE_STEP && (
+                    <Prompt running={running} action="Send" onRun={() => void run(INPUT)}>
+                      <q>{guide.note}</q>
+                    </Prompt>
+                  )}
+                  {at === RUN_STEP && (
+                    <button type="button" className={styles.primary} onClick={openApp}>
+                      Open the app
                     </button>
-                  </div>
-                )}
-              </li>
-            );
-          })}
+                  )}
+                  {commands !== undefined && (
+                    <div className={styles.commands}>
+                      {commands.map((line) => (
+                        <Command key={line} text={line} />
+                      ))}
+                    </div>
+                  )}
+                  {at === PROJECT_STEP ? (
+                    <>
+                      <MessageText text={yours} />
+                      <div className={styles.actions}>
+                        <a className={styles.primary} href={SITE}>
+                          Download Folio
+                        </a>
+                        <a className={styles.link} href={LOOP_DOCS}>
+                          Read the docs
+                        </a>
+                        <button type="button" className={styles.link} onClick={openApp}>
+                          Open the app, with its tip
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className={styles.yours}>
+                        <span className={styles.yoursLabel}>On your own project</span>
+                        <MessageText text={yours} />
+                      </div>
+                      <button type="button" className={styles.link} onClick={() => void skip()}>
+                        Skip this step
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </li>
+          ))}
         </ol>
-        {finished && (
-          <div className={styles.finished}>
-            <MessageText text={guide.finished} />
-            <div className={styles.actions}>
-              <a className={styles.primary} href={SITE}>
-                Download Folio
-              </a>
-              <button type="button" className={styles.link} onClick={openApp}>
-                Open the app again
-              </button>
-              <a className={styles.link} href={DOCS}>
-                Read the docs
-              </a>
-            </div>
-          </div>
-        )}
       </div>
-      {showsApp && <AppDialog address={guide.app} onClose={closeApp} />}
+      {showsApp && (
+        <AppDialog
+          address={guide.app}
+          onClose={() => {
+            setShowsApp(false);
+            // Once it's closed: the panel goes on behind it otherwise
+            setRan(true);
+          }}
+        />
+      )}
     </aside>
+  );
+}
+
+/** What the step gives the agent, ready to go: nothing to type, as no model would read it. */
+function Prompt({ running, action, onRun, children }: { running: boolean; action: string; onRun: () => void; children: React.ReactNode }): React.ReactElement {
+  return (
+    <div className={styles.prompt}>
+      {children}
+      <button type="button" className={styles.primary} disabled={running} onClick={onRun}>
+        {running ? "Working…" : action}
+      </button>
+      <span className={styles.simulated}>{running ? "Claude Code (demo) is on it" : "Simulated: no model runs in this demo"}</span>
+    </div>
   );
 }
 

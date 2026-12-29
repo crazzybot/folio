@@ -1,5 +1,5 @@
 {
-  "$comment": "The demo's guide (demo/?guide): the stages its project goes through, in order, and what the panel and the simulated agent say. Each folder in stages/ has the documents that stage adds or replaces. {{name}} in one stands for the text of the option the visitor chose. An option's \"label\" is its choice on the agent's decision, and \"cents\" what it's called in app/index.html. The decision is the agent's note on the first stage's document; a visitor's note on the \"suggested\" passage gets the prepared answer. The panel's steps are in order too: the step after stage n is the one shown at stage n. desktop/scripts/guide.mjs checks it all.",
+  "$comment": "The demo's guide (demo/?guide): the stages its project goes through, in order, and what the panel and the simulated agent say. Each folder in stages/ has the documents that stage adds or replaces. {{name}} in one stands for the text of the option the visitor chose. An option's \"label\" is its choice on the agent's decision, and \"cents\" what it's called in app/index.html. The decision is the agent's note on the first stage's document; a visitor's note on the \"suggested\" passage gets the prepared answer. \"change\" is the note the visitor sends on the built spec, on its passage; any note there with its \"word\" gets the change too. The panel's steps are in the order of frontend/src/demo/guide.ts (stepAt). desktop/scripts/guide.mjs checks it all.",
   "options": [
     {
       "label": "The first people pay one cent more each",
@@ -65,9 +65,30 @@
     },
     {
       "title": "Run",
-      "text": "Split is built. Open it and split 50.00 between three people: the odd cents go where you decided.",
+      "text": "Split is built. Open it and split 50.00 between three people: the odd cents go where you decided. Close it to go on.",
       "yours": "Run your project as you always do."
+    },
+    {
+      "title": "Change",
+      "text": "Using an app is when you notice what's missing. Say it on the spec, where the rest was decided: the agent changes the spec and the app together.",
+      "yours": "Send another note, or describe a larger change with `/folio:build`: it builds first and writes the specs as it goes."
+    },
+    {
+      "title": "Your project",
+      "text": "You went from an idea to a working app, and its spec says what was decided and why. To work this way with your own coding agent, install Folio, then type these in Claude Code, in your project's folder:",
+      "commands": [
+        "/plugin marketplace add crazzybot/folio",
+        "/plugin install folio@folio",
+        "/folio:draft"
+      ],
+      "yours": "`/folio:draft` starts with a spec, as you did here. `/folio:build` does all the steps in one go."
     }
   ],
-  "finished": "You went from an idea to a working app, and the spec says what was decided and why. With Folio and its plugin, your own coding agent works the same way on your project."
+  "change": {
+    "document": "docs/specs/split.md",
+    "passage": "an amount above zero, with up to two decimals",
+    "note": "Add a tip, as a percentage of the total.",
+    "word": "tip",
+    "reply": "Added it to **Input** and **Splitting**, and to the app: open it again to see the field. The tip goes on before the split, so the amounts still add up."
+  }
 }

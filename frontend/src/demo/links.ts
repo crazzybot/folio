@@ -12,7 +12,12 @@ export const IS_DEMO = import.meta.env.MODE === "demo";
  * a project that starts from one idea (demo/guide/). Each has its own bundle
  * and its own keys in localStorage. Not when the demo was built without one.
  */
-export const IS_GUIDE = IS_DEMO && __GUIDE_START__ !== "" && new URLSearchParams(window.location.search).has("guide");
+export const HAS_GUIDE = IS_DEMO && __GUIDE_START__ !== "";
+export const IS_GUIDE = HAS_GUIDE && new URLSearchParams(window.location.search).has("guide");
+
+/** The guide's address from the sample repository, and the way back. */
+export const GUIDE_LINK = "?guide";
+export const SAMPLE_LINK = "./";
 
 /** What the guide's keys in localStorage start with, instead of "folio.". */
 export const GUIDE_KEYS = "folio.guide.";

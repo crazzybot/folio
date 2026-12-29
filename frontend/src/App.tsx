@@ -1878,7 +1878,7 @@ function AppInner(): React.ReactElement {
   };
   const guideStrip = sidebarAsDrawer || !guideOpen;
   const guidePanel = IS_GUIDE ? (
-    <GuidePanel strip={guideStrip} open={guideOpen} onOpenChange={setGuideOpen} onOpenDocument={openGuideDocument} />
+    <GuidePanel narrow={sidebarAsDrawer} open={guideOpen} onOpenChange={setGuideOpen} onOpenDocument={openGuideDocument} />
   ) : null;
 
   return (

@@ -97,15 +97,15 @@ export function guideScript(dir, stages, findPassage) {
   const fail = (message) => {
     throw new Error(`guide: ${message}`);
   };
-  const { options, decision, suggested, replies, steps, finished } = JSON.parse(readFileSync(join(dir, "steps.json"), "utf8"));
+  const { options, decision, suggested, change, replies, steps } = JSON.parse(readFileSync(join(dir, "steps.json"), "utf8"));
   for (const [i, option] of options.entries()) {
     if (!isText(option.label) || !isText(option.cents) || !isText(option.rule)) fail(`option ${i + 1} needs a label, cents and a rule`);
   }
 
-  /** The id of the first stage's `document`, which must have `passage`. */
-  const placed = (name, { document, passage } = {}) => {
-    const [id, [draft]] = Object.entries(stages[0]).find(([, [doc]]) => doc.meta.location === document) ?? [null, []];
-    if (id === null) fail(`the ${name}'s ${document} isn't in the first stage`);
+  /** The id of a stage's `document`, which must have `passage`; the first stage unless given. */
+  const placed = (name, { document, passage } = {}, stage = stages[0]) => {
+    const [id, [draft]] = Object.entries(stage).find(([, [doc]]) => doc.meta.location === document) ?? [null, []];
+    if (id === null) fail(`the ${name}'s ${document} isn't in its stage`);
     // One line of plain text: it's found in the rendered document too
     if (!isText(passage) || passage.includes("\n") || !draft.content.split("\n").some((line) => line.includes(passage))) fail(`"${passage}" isn't on a line of ${document}`);
     return id;
@@ -114,6 +114,10 @@ export function guideScript(dir, stages, findPassage) {
   if (!isText(decision.note)) fail("the decision needs a note");
   if (placed("suggested note", suggested) !== docId) fail("the suggested note is on another document than the decision");
   if (!isText(suggested.reply)) fail("the suggested note needs a reply");
+  // Sent on the built spec, the stage before the last
+  if (stages.length < 2 || placed("change", change, stages.at(-2)) !== docId) fail("the change is on another document than the decision");
+  if (!isText(change.note) || !isText(change.reply) || !isText(change.word)) fail("the change needs a note, a word and a reply");
+  if (!change.note.toLowerCase().split(/\W+/).includes(change.word)) fail(`the change's note doesn't say "${change.word}"`);
   // The note on the decision moves to the option's rule
   for (const [i, { rule }] of options.entries()) {
     const reviewed = stages[1]?.[docId]?.[i];
@@ -121,17 +125,16 @@ export function guideScript(dir, stages, findPassage) {
   }
   for (const key of ["chosen", "skipped", "words", "accepted", "undecided"]) if (!isText(replies?.[key])) fail(`it needs the reply "${key}"`);
   if (!Array.isArray(steps) || steps.length === 0) fail("it needs steps");
-  for (const { title, text, yours, command } of steps) {
-    if (!isText(title) || !isText(text) || !isText(yours) || (command !== undefined && !isText(command))) fail("a step needs a title, a text and yours");
+  for (const { title, text, yours, command, commands = [] } of steps) {
+    if (!isText(title) || !isText(text) || !isText(yours) || (command !== undefined && !isText(command)) || !commands.every(isText)) fail("a step needs a title, a text and yours");
   }
-  if (!isText(finished)) fail("it needs the text shown when it's finished");
   return {
     docId,
     options: options.map(({ label, cents, rule }) => ({ label, cents, rule })),
     decision: { passage: decision.passage, note: decision.note },
     suggested: { passage: suggested.passage, reply: suggested.reply },
+    change: { passage: change.passage, note: change.note, word: change.word, reply: change.reply },
     replies,
     steps,
-    finished,
   };
 }

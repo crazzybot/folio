@@ -83,7 +83,7 @@ describe("the demo guide's script", () => {
     suggested: { document: "docs/split.md", passage: "Undecided", reply: "Yes." },
     replies: { chosen: "a", skipped: "b", words: "c", accepted: "d", undecided: "e" },
     steps: [{ title: "Describe", text: "Do it", command: "/folio:draft", yours: "Same" }],
-    finished: "Done.",
+    change: { document: "docs/split.md", passage: "Undecided.", note: "Add a tip.", word: "tip", reply: "Added." },
   };
   const bundled = async (change: object) => {
     steps({ ...script, ...change });
@@ -97,8 +97,9 @@ describe("the demo guide's script", () => {
 
   it("refuses one that doesn't fit the documents", async () => {
     await expect(bundled({ decision: { ...script.decision, passage: "Decided." } })).rejects.toThrow(`"Decided." isn't on a line`);
-    await expect(bundled({ suggested: { ...script.suggested, document: "README.md" } })).rejects.toThrow("isn't in the first stage");
+    await expect(bundled({ suggested: { ...script.suggested, document: "README.md" } })).rejects.toThrow("isn't in its stage");
     await expect(bundled({ replies: { ...script.replies, words: "" } })).rejects.toThrow('the reply "words"');
+    await expect(bundled({ change: { ...script.change, note: "Add more." } })).rejects.toThrow(`doesn't say "tip"`);
     await expect(bundled({ steps: [{ title: "Describe" }] })).rejects.toThrow("a step needs");
     await expect(bundled({ options })).rejects.toThrow("option 1 needs a label");
   });

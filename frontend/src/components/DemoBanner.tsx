@@ -7,7 +7,7 @@
  */
 
 import { resetDemoData } from "../api";
-import { DOCS, IS_GUIDE, keysToReset } from "../demo/links";
+import { DOCS, GUIDE_LINK, HAS_GUIDE, IS_GUIDE, keysToReset, SAMPLE_LINK } from "../demo/links";
 import styles from "./DemoBanner.module.css";
 
 // The product site, one level up from the demo (…/folio/demo/ → …/folio/)
@@ -41,6 +41,11 @@ export default function DemoBanner(): React.ReactElement {
         Your notes stay in this browser.
       </span>
       <span className={styles.actions}>
+        {HAS_GUIDE && (
+          <a className={IS_GUIDE ? styles.docs : styles.download} href={IS_GUIDE ? SAMPLE_LINK : GUIDE_LINK}>
+            {IS_GUIDE ? "Browse the sample repository" : "Build a sample app"}
+          </a>
+        )}
         <button type="button" className={styles.link} onClick={() => void resetDemo()}>
           Reset demo
         </button>
