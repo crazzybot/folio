@@ -49,12 +49,13 @@ describe("nextFolds", () => {
 });
 
 describe("lineOf", () => {
-  const line = (...requests: MessageRequest[]) => lineOf(chatItems(requests)[0] as ChatItem);
+  const line = (...requests: MessageRequest[]) => lineOf(chatItems(requests)[0] as ChatItem, []);
 
   it("has the first words, how it ended, and the number of messages once the user replied", () => {
     expect(line(done("a", "2026-12-11T10:00:00Z", { text: "\nCreate a PR\nand merge it" }))).toEqual({ title: "Create a PR", committed: false, count: null, state: "Done" });
     expect(line(done("a", "2026-12-11T10:00:00Z"), request("b", "2026-12-11T10:05:00Z", { inReplyTo: "a" }))).toMatchObject({ count: 3, state: "Sent" });
     expect(line(request("a", "2026-12-11T10:00:00Z", { state: "question" })).state).toBe("Claude Code asks");
+    expect(line(request("a", "2026-12-11T10:00:00Z", { state: "taken" })).state).toBe("Claude Code stopped before it answered");
   });
 
   it("shows a commit request as its commit, never its instructions", () => {

@@ -18,6 +18,7 @@ import { progressSentence, type AgentProgress } from "../sending";
 import { authorName, canReply, newReplies, replyTime } from "../threads";
 import { imagesOf, sameImages, textWith } from "../screenshots";
 import type { Author, NoteImage, NoteState, Reply, Thread } from "../types";
+import AgentProgressLine from "./AgentProgressLine";
 import MessageText from "./MessageText";
 import { ScreenshotFields, Screenshots, useScreenshotBox } from "./Screenshots";
 import SessionMenu from "./SessionMenu";
@@ -323,7 +324,7 @@ export default function NoteThread({
         </ol>
       )}
 
-      {progress !== null && <Progress progress={progress} />}
+      {progress !== null && <AgentProgressLine stage={progress.stage} text={progressSentence(progress)} />}
 
       {draft === null
         ? replyable && (
@@ -356,27 +357,5 @@ function ReplyText({ reply, options }: { reply: Reply; options: readonly string[
       <div className={styles.choice}>{option}</div>
       {reply.text.trim() !== option && <MessageText text={reply.text} />}
     </>
-  );
-}
-
-/**
- * The agent the note went to, after the last message: a pulsing dot while
- * the note waits to be taken, dots as in a chat while the agent works on it,
- * and why no answer is coming once its loop ended. The thread shows the
- * answer in its place when it arrives.
- */
-function Progress({ progress }: { progress: AgentProgress }): React.ReactElement {
-  return (
-    <div className={`${styles.progress} ${progress.stage === "stopped" ? styles.progressStopped : ""}`} role="status">
-      {progress.stage === "queued" && <span className={styles.pulse} aria-hidden="true" />}
-      {progress.stage === "working" && (
-        <span className={styles.typing} aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </span>
-      )}
-      <span>{progressSentence(progress)}</span>
-    </div>
   );
 }

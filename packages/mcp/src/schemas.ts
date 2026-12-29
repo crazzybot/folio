@@ -6,6 +6,7 @@
  */
 
 import { z } from "zod";
+import { PROGRESS_MAX } from "../../core/src/requestTypes";
 
 /** folio_list_documents's arguments. */
 export const listInput = z.object({
@@ -48,6 +49,12 @@ export const replyInput = z.object({
     .enum(["question"])
     .optional()
     .describe("question when your reply asks the user something to answer in words; leave addressed out"),
+});
+
+/** folio_progress's arguments. */
+export const progressInput = z.object({
+  messageId: z.string().describe("The user's message from Folio you're working on, as its line gives it (8 hex digits)"),
+  text: z.string().min(1).max(PROGRESS_MAX).describe(`What you're doing now, in a few words of plain text: one line, ${PROGRESS_MAX} characters at most`),
 });
 
 /** folio_add_notes's arguments. */

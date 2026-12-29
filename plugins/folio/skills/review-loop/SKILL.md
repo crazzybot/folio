@@ -39,6 +39,9 @@ pick them up as they arrive.
    `addressed: true` when it's done, or as a question (with `options`
    for a choice) when the user has to decide. When it's **Commit this
    round**, the answer says what you committed, in one line.
+   If it takes more than a minute or so, say what you're doing with
+   `folio_progress` and that `messageId`, in a few words, when you start
+   and when you move to another part of it.
    Otherwise, after a message alone, wait again as in step 1, with the
    `since` it came with.
 

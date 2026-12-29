@@ -19,7 +19,7 @@ import { sessionLabels } from "../agents";
 import { wentTo } from "../../../packages/core/src/requestTypes";
 import { dayOf, entryKey, findIn, firstShown, hiddenText, isAboutDocument, itemHasNews, lineOf, nextFolds, PAGE, requestsOf, searchable } from "../conversations";
 import type { AboutDocument, Folds, Found } from "../conversations";
-import { aboutText, chatItems, defaultRecipient, defaultReply, hasNews, recipientsText, stateText, threadWith } from "../requests";
+import { aboutText, chatItems, defaultRecipient, defaultReply, hasNews, recipientsText, requestProgress, stateText, threadWith, workingText } from "../requests";
 import type { ChatItem, ThreadEntry } from "../requests";
 import { panelAboutChoices } from "../sending";
 import type { AboutChoice } from "../sending";
@@ -28,12 +28,15 @@ import type { MessageAbout } from "../reviewNotes";
 import { imagesOf, textWith } from "../screenshots";
 import type { AgentSession, DocumentMeta, MessageRequest, NoteImage, OutgoingMessage } from "../types";
 import listStyles from "./DocumentList.module.css";
+import AgentProgressLine from "./AgentProgressLine";
 import FilterMenu from "./FilterMenu";
 import MessageText from "./MessageText";
 import { ScreenshotFields, Screenshots, useScreenshotBox } from "./Screenshots";
 import styles from "./MessagesPanel.module.css";
 
 const IS_MAC = navigator.platform.toUpperCase().includes("MAC");
+/** How often "1 min ago" is written again while an agent works. */
+const TICK_MS = 30_000;
 const SEND_SHORTCUT = IS_MAC ? "⌘↩" : "Ctrl+Enter";
 
 interface MessagesPanelProps {
@@ -201,6 +204,15 @@ export default function MessagesPanel({
   useEffect(() => {
     if (freshKey !== "") onSeen(freshKey.split(" "));
   }, [freshKey, requests, onSeen]);
+
+  // The times by the agents' lines go on while nothing else changes
+  const [, setTick] = useState(0);
+  const ticking = listed.some(({ latest }) => latest.progress !== undefined && requestProgress(latest, sessions)?.stage === "working");
+  useEffect(() => {
+    if (!ticking) return;
+    const timer = setInterval(() => setTick((n) => n + 1), TICK_MS);
+    return () => clearInterval(timer);
+  }, [ticking]);
 
   // Every bubble of the list: an answer or a follow-up joins an item's thread
   // without adding an item, and must scroll into view too
@@ -500,6 +512,7 @@ export default function MessagesPanel({
                 {isOpen(id) ? (
                   <Item
                     item={item}
+                    sessions={sessions}
                     replying={id === answeringThread}
                     onAnswer={(request) => {
                       setChosen({ replyTo: request.id });
@@ -512,7 +525,7 @@ export default function MessagesPanel({
                     disabled={sending || noAgent}
                   />
                 ) : (
-                  <Collapsed item={item} replying={id === answeringThread} found={found?.get(id) ?? null} onOpen={() => toggle(id)} onRemove={onRemove} />
+                  <Collapsed item={item} sessions={sessions} replying={id === answeringThread} found={found?.get(id) ?? null} onOpen={() => toggle(id)} onRemove={onRemove} />
                 )}
               </Fragment>
             );
@@ -642,6 +655,7 @@ function DeleteButton({ item, onRemove }: { item: ChatItem; onRemove: (ids: stri
 
 interface CollapsedProps {
   item: ChatItem;
+  sessions: readonly AgentSession[];
   replying: boolean;
   /** The passage the search found in it. */
   found: Found | null;
@@ -650,8 +664,8 @@ interface CollapsedProps {
 }
 
 /** A conversation in one line: a click opens it in place. */
-function Collapsed({ item, replying, found, onOpen, onRemove }: CollapsedProps): React.ReactElement {
-  const { title, committed, count, state } = lineOf(item);
+function Collapsed({ item, sessions, replying, found, onOpen, onRemove }: CollapsedProps): React.ReactElement {
+  const { title, committed, count, state } = lineOf(item, sessions);
   return (
     <li className={`${styles.collapsed} ${replying ? styles.replying : ""}`} data-request={item.request.id}>
       <button type="button" data-fold="" className={styles.line} aria-expanded={false} onClick={onOpen} title={aboutText(item.request) ?? undefined}>
@@ -666,7 +680,7 @@ function Collapsed({ item, replying, found, onOpen, onRemove }: CollapsedProps):
               {count}
             </span>
           )}
-          {state !== null && <span>{state}</span>}
+          {state !== null && <span className={styles.lineState}>{state}</span>}
           <span>{timeOfDay(item.at)}</span>
         </span>
         {found !== null && (
@@ -690,6 +704,7 @@ function Collapsed({ item, replying, found, onOpen, onRemove }: CollapsedProps):
 
 interface ItemProps {
   item: ChatItem;
+  sessions: readonly AgentSession[];
   /** The box answers this thread: it's marked, and has no Reply… or Answer…, which would do nothing. */
   replying: boolean;
   onAnswer: (request: MessageRequest) => void;
@@ -700,9 +715,10 @@ interface ItemProps {
   disabled: boolean;
 }
 
-function Item({ item, replying, onAnswer, onPick, onCollapse, onRemove, onOpenPath, disabled }: ItemProps): React.ReactElement {
+function Item({ item, sessions, replying, onAnswer, onPick, onCollapse, onRemove, onOpenPath, disabled }: ItemProps): React.ReactElement {
   const { request, thread, latest } = item;
   const about = aboutText(request);
+  const progress = requestProgress(latest, sessions);
   const asking = latest.state === "question";
   const options = asking ? (latest.answers[latest.answers.length - 1]?.options ?? []) : [];
   const docPath = request.about?.kind === "document" ? request.about.path : null;
@@ -735,7 +751,13 @@ function Item({ item, replying, onAnswer, onPick, onCollapse, onRemove, onOpenPa
         <Entry key={entryKey(entry)} entry={entry} />
       ))}
       <div className={styles.state}>
-        {stateText(latest)}
+        {progress === null ? (
+          stateText(latest, sessions)
+        ) : (
+          <AgentProgressLine stage={progress.stage} text={progress.stage === "working" ? workingText(latest) : stateText(latest, sessions)}>
+            {progress.stage === "working" && latest.progress !== undefined && ` · ${replyTime(latest.progress.at)}`}
+          </AgentProgressLine>
+        )}
         {asking && (
           <>
             {options.map((option, index) => (

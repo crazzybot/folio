@@ -15,7 +15,9 @@ import path from "node:path";
 import { agentsFolder, dropMessages, messagesFor, presenceFile, readPresence, stopFile, stopRequested, writePresence } from "../../core/src/agents";
 import type { StopReason } from "../../core/src/agents";
 import { filesOnOtherBranches } from "../../core/src/git";
-import { answerRequest, findRequest, markTaken, shortRequestId } from "../../core/src/requests";
+import { answerRequest, findRequest, markTaken, setProgress, shortRequestId } from "../../core/src/requests";
+import { PROGRESS_MAX } from "../../core/src/requestTypes";
+import type { RequestRecord } from "../../core/src/requestTypes";
 import { listMarks, MarkError, MarksStore, newRoundId, realPath } from "../../core/src/marks";
 import { noteImageName } from "../../core/src/markTypes";
 import type { AgentNoteRequest, DocumentMarks, DocumentNote, Highlight, NoteState, Round } from "../../core/src/marks";
@@ -175,6 +177,11 @@ export interface ReplyRequest {
   kind?: "question" | undefined;
 }
 
+export interface ProgressRequest {
+  messageId: string;
+  text: string;
+}
+
 export interface AddNotesRequest {
   path: string;
   notes: AgentNoteRequest[];
@@ -193,6 +200,7 @@ export interface FolioSession {
   reviewNotes(request: NotesRequest, client: string): Promise<ReviewNotes | null>;
   waitForReview(request: WaitRequest, client: string): Promise<SentNotes | StopReason | null>;
   reply(request: ReplyRequest, client: string): Promise<string>;
+  progress(request: ProgressRequest, client: string): Promise<string>;
   addNotes(request: AddNotesRequest, client: string): Promise<string>;
 }
 
@@ -437,11 +445,7 @@ export class Folio implements FolioSession {
         // them: let the app finish it, so they all come together
         await this.marksChange(SETTLE_MS, request.signal);
         const sent = await this.sentAfter(after, client);
-        if (sent !== null) {
-          // Until the agent calls again, it's working on these
-          await this.announce({ state: "working", since: sent.since }, client);
-          return sent;
-        }
+        if (sent !== null) return sent;
       }
       if (request.signal?.aborted === true) {
         // Otherwise the app would show it waiting until the deadline had long passed
@@ -566,6 +570,10 @@ export class Folio implements FolioSession {
     const messages = (await messagesFor(this.dataDir, this.session, { take: true })).filter((m) => m.text.trim() !== "");
     const message = messages.map((m) => m.text.trim()).join("\n\n");
     if (picked.length === 0 && message === "") return null;
+    const next = new Date(latest).toISOString();
+    // Until the agent calls again, it's working on these. Before the messages
+    // are taken: one taken by a session that waits reads as stopped
+    await this.announce({ state: "working", since: next }, client);
     // A message the app keeps as a request gets its id, to be answered by;
     // the request records that this session took it
     const requests: string[] = [];
@@ -587,7 +595,7 @@ export class Folio implements FolioSession {
       ...shownImages(formatted.images),
       notes: formatted.notes.length + formatted.documentNotes,
       documents: picked.length,
-      since: new Date(latest).toISOString(),
+      since: next,
       ...(message === "" ? {} : { message }),
       ...(about === undefined ? {} : { about }),
     };
@@ -704,19 +712,44 @@ export class Folio implements FolioSession {
     throw new FolioError("Give noteId for a note on a passage, path for the note on a document as a whole, or messageId for a message");
   }
 
-  /** Answer the user's message `messageId`: kept beside its request, for the app's Messages panel. */
-  private async answerMessage(request: ReplyRequest, client: string): Promise<string> {
-    const id = (request.messageId ?? "").trim().toLowerCase();
-    if (!/^[0-9a-f]{8,32}$/.test(id)) throw new FolioError(`${request.messageId} isn't a message id: 8 hex digits, as the message's line gives it`);
-    if (request.noteId !== undefined || request.path !== undefined) throw new FolioError("Give messageId alone, without noteId or path");
-    if (request.passage !== undefined) throw new FolioError("passage is for a note on a passage: a message has none");
+  /** The kept request of the message `messageId` names (the first hex digits of its id). */
+  private async findMessage(messageId: string): Promise<RequestRecord> {
+    const id = messageId.trim().toLowerCase();
+    if (!/^[0-9a-f]{8,32}$/.test(id)) throw new FolioError(`${messageId} isn't a message id: 8 hex digits, as the message's line gives it`);
     const found = await findRequest(this.dataDir, id);
-    if (found === "several") throw new FolioError(`Several messages start with ${request.messageId}: give more of its id`);
+    if (found === "several") throw new FolioError(`Several messages start with ${messageId}: give more of its id`);
     if (found === null) {
       throw new FolioError(
-        `No message ${request.messageId} kept in Folio: the user cleared it, or this version of Folio doesn't keep answers. Tell the user here instead.`,
+        `No message ${messageId} kept in Folio: the user cleared it, or this version of Folio doesn't keep answers. Tell the user here instead.`,
       );
     }
+    return found;
+  }
+
+  /**
+   * What the agent is doing on the user's message `messageId`, for Messages
+   * to show until the answer (message-progress.md). The session counts as
+   * working for longer too: one silent for 30 minutes counts as stopped.
+   */
+  async progress(request: ProgressRequest, client: string): Promise<string> {
+    const text = request.text.replace(/\s+/g, " ").trim();
+    if (text === "") throw new FolioError("Say what you're doing in text");
+    if (text.length > PROGRESS_MAX) throw new FolioError(`That's ${text.length} characters: say it in ${PROGRESS_MAX} at most`);
+    const found = await this.findMessage(request.messageId);
+    const kept = await setProgress(this.dataDir, found.id, client, { text, at: new Date().toISOString() });
+    if (kept === "answered") {
+      throw new FolioError(`Message ${shortRequestId(found.id)} is already answered: progress is only for one you're still working on`);
+    }
+    const presence = await readPresence(this.dataDir, this.session);
+    if (presence?.state === "working") await this.announce({ state: "working", since: presence.since }, client);
+    return "Shown.";
+  }
+
+  /** Answer the user's message `messageId`: kept beside its request, for the app's Messages panel. */
+  private async answerMessage(request: ReplyRequest, client: string): Promise<string> {
+    if (request.noteId !== undefined || request.path !== undefined) throw new FolioError("Give messageId alone, without noteId or path");
+    if (request.passage !== undefined) throw new FolioError("passage is for a note on a passage: a message has none");
+    const found = await this.findMessage(request.messageId ?? "");
     const options = request.options;
     const reply = {
       id: randomBytes(8).toString("hex"),

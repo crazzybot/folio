@@ -7,6 +7,8 @@
 
 import { useEffect, useState } from "react";
 import { unseenAnswers, wentTo } from "../../packages/core/src/requestTypes";
+import type { AgentProgress } from "./sending";
+import { timeOfDay } from "./threads";
 import type { AgentSession, MessageRequest } from "./types";
 import type { Reply, Round } from "../../packages/core/src/markTypes";
 
@@ -71,14 +73,39 @@ export function chatItems(requests: readonly MessageRequest[]): ChatItem[] {
   return [...items.values()].sort((a, b) => byTime(a, b) || byTime(a.request, b.request));
 }
 
-/** A request's state in words, under the user's bubble: "Sent", "Taken by Claude Code", "Done". */
-export function stateText(request: MessageRequest): string {
-  const agent = request.takenBy ?? request.to[0]?.client ?? "The agent";
+const agentOf = (request: MessageRequest) => request.takenBy ?? request.to[0]?.client ?? "The agent";
+
+/**
+ * How the agent is getting on with a request not answered yet, as on a note
+ * (message-progress.md §1); null once it's answered, or nobody took it. A
+ * session that went back to waiting left the request without an answer, so
+ * it reads as stopped, as one that's gone does.
+ */
+export function requestProgress(request: MessageRequest, sessions: readonly AgentSession[]): AgentProgress | null {
+  const agent = agentOf(request);
+  if (request.state === "sent") return { stage: "queued", agent };
+  if (request.state !== "taken") return null;
+  return { stage: sessions.some((s) => s.state === "working" && wentTo(request, s)) ? "working" : "stopped", agent };
+}
+
+/** What the agent is doing on a request, in its own words when it said. */
+export function workingText(request: MessageRequest): string {
+  return request.progress?.text ?? `${agentOf(request)} is working on it`;
+}
+
+/**
+ * A request's state in words: "Sent", "Claude Code is working on it",
+ * "Done". The agent's own line has when it was said, by `when`: the clock's
+ * time by default, for text that isn't redrawn as time passes.
+ */
+export function stateText(request: MessageRequest, sessions: readonly AgentSession[], when: (at: string) => string = timeOfDay): string {
+  const agent = agentOf(request);
   switch (request.state) {
     case "sent":
       return "Sent";
     case "taken":
-      return `Taken by ${agent}`;
+      if (requestProgress(request, sessions)?.stage !== "working") return `${agent} stopped before it answered`;
+      return request.progress === undefined ? workingText(request) : `${workingText(request)} · ${when(request.progress.at)}`;
     case "question":
       return `${agent} asks`;
     case "answered":
@@ -154,10 +181,10 @@ export function lastCommitRequest(requests: readonly MessageRequest[], root: str
 }
 
 /** This Round…'s line about it: "Asked Claude Code to commit · Committed abc123". */
-export function commitRequestText(request: MessageRequest): string {
+export function commitRequestText(request: MessageRequest, sessions: readonly AgentSession[]): string {
   const asked = `Asked ${recipientsText(request)} to commit`;
   if (request.committed !== undefined) return `${asked} · Committed ${request.committed.sha.slice(0, 7)}: ${request.committed.subject}`;
-  return `${asked} · ${stateText(request)}`;
+  return `${asked} · ${stateText(request, sessions)}`;
 }
 
 /**

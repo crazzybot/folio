@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { messagesFor, postMessage, requestStop, requestStopSync, stopRequested } from "../../core/src/agents";
+import { messagesFor, postMessage, readPresence, requestStop, requestStopSync, stopRequested } from "../../core/src/agents";
 import { MarksStore, newRoundId, realPath } from "../../core/src/marks";
 import type { Highlight } from "../../core/src/marks";
 import { readRequests, writeRequest } from "../../core/src/requests";
@@ -674,6 +674,52 @@ describe("messages kept as requests", () => {
     await expect(folio.reply({ messageId: "1a2b3c4d", text: "Done", options: ["A", "B"], addressed: true }, "Claude Code")).rejects.toThrow(
       /leave addressed out/,
     );
+  });
+});
+
+describe("progress on a message", () => {
+  const ID = "1a2b3c4d-0000-4000-8000-000000000001";
+  const kept = async () => (await readRequests(dataDir, null))[0]?.agent;
+  beforeEach(async () => {
+    await writeRequest(dataDir, {
+      id: ID,
+      at: new Date().toISOString(),
+      kind: "message",
+      text: "Implement it",
+      workspace: realPath(root),
+      to: [{ pid: process.pid, client: "Claude Code" }],
+    });
+  });
+
+  it("keeps the latest line, on one line, until the answer", async () => {
+    await folio.progress({ messageId: "1a2b3c4d", text: "Reading the code" }, "Claude Code");
+    expect(await folio.progress({ messageId: "1a2b3c4d", text: " Running\nthe tests " }, "Claude Code")).toBe("Shown.");
+    expect((await kept())?.progress?.text).toBe("Running the tests");
+    await folio.reply({ messageId: "1a2b3c4d", text: "Done.", addressed: true }, "Claude Code");
+    expect((await kept())?.progress).toBeUndefined();
+    await expect(folio.progress({ messageId: "1a2b3c4d", text: "More" }, "Claude Code")).rejects.toThrow(/already answered/);
+  });
+
+  it("refuses an unknown message, a long line and an empty one", async () => {
+    await expect(folio.progress({ messageId: "deadbeef", text: "Hi" }, "Claude Code")).rejects.toThrow(/No message deadbeef/);
+    await expect(folio.progress({ messageId: "1a2b3c4d", text: "x".repeat(201) }, "Claude Code")).rejects.toThrow(/200 at most/);
+    await expect(folio.progress({ messageId: "1a2b3c4d", text: " \n" }, "Claude Code")).rejects.toThrow(FolioError);
+  });
+
+  it("renews the presence of a session that works, and leaves one that waits", async () => {
+    await postMessage(dataDir, process.pid, "Implement it", undefined, { id: ID });
+    await folio.waitForReview({ since: new Date(Date.now() - 1000).toISOString(), timeoutMs: 5_000 }, "Claude Code");
+    const before = await readPresence(dataDir, process.pid);
+    expect(before?.state).toBe("working");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await folio.progress({ messageId: "1a2b3c4d", text: "Running the tests" }, "Claude Code");
+    const after = await readPresence(dataDir, process.pid);
+    expect(after).toMatchObject({ state: "working", since: before?.since, started: before?.started });
+    expect(Date.parse(after?.updated ?? "")).toBeGreaterThan(Date.parse(before?.updated ?? ""));
+
+    await folio.waitForReview({ timeoutMs: 0 }, "Claude Code");
+    await folio.progress({ messageId: "1a2b3c4d", text: "Still here" }, "Claude Code");
+    expect((await readPresence(dataDir, process.pid))?.state).toBe("waiting");
   });
 });
 

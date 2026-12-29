@@ -7,8 +7,9 @@
  */
 
 import { wentTo } from "../../packages/core/src/requestTypes";
-import { aboutText, hasNews } from "./requests";
+import { aboutText, hasNews, stateText } from "./requests";
 import type { ChatItem, ThreadEntry } from "./requests";
+import { replyTime } from "./threads";
 import type { AgentSession, MessageRequest } from "./types";
 
 /** How many conversations the list shows, and how many more **Show earlier** adds. */
@@ -68,7 +69,7 @@ export interface Line {
   state: string | null;
 }
 
-export function lineOf(item: ChatItem): Line {
+export function lineOf(item: ChatItem, sessions: readonly AgentSession[]): Line {
   const { request, thread, latest } = item;
   const messages = 1 + thread.filter((e) => e.kind !== "commit").length;
   const count = thread.some((e) => e.kind === "user") ? messages : null;
@@ -76,7 +77,7 @@ export function lineOf(item: ChatItem): Line {
     const { sha, subject } = request.committed;
     return { title: `Committed ${sha.slice(0, 7)}: ${subject}`, committed: true, count, state: null };
   }
-  return { title: titleOf(request), committed: false, count, state: endState(latest) };
+  return { title: titleOf(request), committed: false, count, state: endState(latest, sessions) };
 }
 
 function titleOf(request: MessageRequest): string {
@@ -85,19 +86,9 @@ function titleOf(request: MessageRequest): string {
   return request.text.split("\n").find((l) => l.trim() !== "")?.trim() ?? "";
 }
 
-function endState(latest: MessageRequest): string {
-  switch (latest.state) {
-    case "sent":
-      return "Sent";
-    case "taken":
-      return "Taken";
-    case "question":
-      return `${latest.takenBy ?? latest.to[0]?.client ?? "The agent"} asks`;
-    case "answered":
-      return latest.done ? "Done" : "Answered";
-    case "not-taken":
-      return "Not taken";
-  }
+function endState(latest: MessageRequest, sessions: readonly AgentSession[]): string {
+  // Why it wasn't taken is in the open conversation
+  return latest.state === "not-taken" ? "Not taken" : stateText(latest, sessions, replyTime);
 }
 
 // ── Days (§3) ─────────────────────────────────────────────────────────────

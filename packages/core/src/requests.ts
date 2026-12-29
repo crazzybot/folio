@@ -26,11 +26,12 @@ import type {
   RequestCommit,
   RequestKind,
   RequestNotes,
+  RequestProgress,
   RequestRecipient,
   RequestRecord,
   RequestRound,
 } from "./requestTypes";
-import { requestState, shortRequestId, wentTo } from "./requestTypes";
+import { PROGRESS_MAX, requestState, shortRequestId, wentTo } from "./requestTypes";
 import type { MessageAbout } from "./reviewNotes";
 
 export type * from "./requestTypes";
@@ -151,12 +152,20 @@ function answer(value: unknown): Reply | null {
   };
 }
 
+function progress(value: unknown): RequestProgress | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { text, at } = value as Record<string, unknown>;
+  if (!isString(text) || text.trim() === "" || text.length > PROGRESS_MAX) return null;
+  return isString(at) && !Number.isNaN(Date.parse(at)) ? { text, at } : null;
+}
+
 /** An agent file's content, checked. */
 export function parseAgentRecord(value: unknown): RequestAgentRecord | null {
   if (typeof value !== "object" || value === null) return null;
   const v = value as Record<string, unknown>;
   if (v["version"] !== VERSION || !isString(v["id"])) return null;
   const answers = Array.isArray(v["answers"]) ? v["answers"].flatMap((a: unknown) => answer(a) ?? []) : [];
+  const p = progress(v["progress"]);
   return {
     version: VERSION,
     id: v["id"],
@@ -164,6 +173,7 @@ export function parseAgentRecord(value: unknown): RequestAgentRecord | null {
     ...(isString(v["takenBy"]) ? { takenBy: v["takenBy"] } : {}),
     answers,
     ...(v["done"] === true ? { done: true } : {}),
+    ...(p === null ? {} : { progress: p }),
   };
 }
 
@@ -299,6 +309,7 @@ export function requestView(
     answers: agent?.answers ?? [],
     done: agent?.done === true,
     ...(agent?.takenBy === undefined ? {} : { takenBy: agent.takenBy }),
+    ...(agent?.progress === undefined ? {} : { progress: agent.progress }),
   };
 }
 
@@ -336,8 +347,26 @@ export async function findRequest(dataDir: string, short: string): Promise<Reque
   return found[0]?.record ?? null;
 }
 
-/** Change request `id`'s agent file, made when there's none yet; only beside a request. */
+/** The last change to each agent file still being written, by file. */
+const changing = new Map<string, Promise<unknown>>();
+
+/**
+ * Change request `id`'s agent file, made when there's none yet; only beside
+ * a request. One change at a time: an agent can report progress and answer
+ * at once, and the answer must not be lost.
+ */
 async function updateAgent(dataDir: string, id: string, change: (r: RequestAgentRecord) => RequestAgentRecord): Promise<boolean> {
+  const file = agentFile(dataDir, id);
+  const turn = (changing.get(file) ?? Promise.resolve()).catch(() => {}).then(() => changeAgent(dataDir, id, change));
+  changing.set(file, turn);
+  try {
+    return await turn;
+  } finally {
+    if (changing.get(file) === turn) changing.delete(file);
+  }
+}
+
+async function changeAgent(dataDir: string, id: string, change: (r: RequestAgentRecord) => RequestAgentRecord): Promise<boolean> {
   if (!(await requestExists(dataDir, id))) return false;
   const file = agentFile(dataDir, id);
   const record = parseAgentRecord(await readJson(file)) ?? { version: VERSION, id, answers: [] };
@@ -350,9 +379,23 @@ export function markTaken(dataDir: string, id: string, by: string, at = new Date
   return updateAgent(dataDir, id, (r) => (r.taken === undefined ? { ...r, taken: at, takenBy: by } : r));
 }
 
-/** The agent's answer to request `id`; `done` when it set addressed. False when there's no such request. */
+/**
+ * What the agent `by` is doing on request `id` now, in place of what it said
+ * before. "answered" when it already answered, which keeps nothing; false
+ * when there's no such request.
+ */
+export async function setProgress(dataDir: string, id: string, by: string, said: RequestProgress): Promise<boolean | "answered"> {
+  let answered = false;
+  const found = await updateAgent(dataDir, id, (r) => {
+    answered = r.answers.length > 0;
+    return answered ? r : { ...r, progress: said, taken: r.taken ?? said.at, takenBy: r.takenBy ?? by };
+  });
+  return found && answered ? "answered" : found;
+}
+
+/** The agent's answer to request `id`, in place of its progress; `done` when it set addressed. False when there's no such request. */
 export function answerRequest(dataDir: string, id: string, reply: Reply, done: boolean): Promise<boolean> {
-  return updateAgent(dataDir, id, (r) => ({
+  return updateAgent(dataDir, id, ({ progress: _progress, ...r }) => ({
     ...r,
     answers: [...r.answers, reply],
     ...(done ? { done: true } : {}),

@@ -166,7 +166,7 @@ Under it, its state and the agent's answers, with option buttons and
 | State | Reads |
 |---|---|
 | Sent, not taken | **Sent**: the mailbox file is still there |
-| Taken, no answer | **Taken by Claude Code** |
+| Taken, no answer | **Claude Code is working on it**, or what it says it's doing ([message-progress.md](message-progress.md)) |
 | Answered | The answer, and **Done** when the agent set `addressed` |
 | A question | **Claude Code asks**, with its options; counts in "N questions" |
 | Commit seen | **Committed abc123: <subject>**, with or without an answer |

@@ -1,5 +1,5 @@
 /**
- * server.ts — The MCP server: seven tools over a Folio session (folio.ts: in
+ * server.ts — The MCP server: eight tools over a Folio session (folio.ts: in
  * this process, or run by the Folio server, remote.ts) for a coding
  * agent. The descriptions are the agent's instructions, so they say what to
  * do with the notes as well as what each tool returns.
@@ -8,7 +8,7 @@
 import { CLIENT_INFO_META_KEY, McpServer } from "@modelcontextprotocol/server";
 import type { CallToolResult, ServerContext } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { addNotesInput, listInput, notesInput, replyInput } from "./schemas";
+import { addNotesInput, listInput, notesInput, progressInput, replyInput } from "./schemas";
 import { defaultDataDir } from "../../core/src/marks";
 import { NOTE_IMAGE_TYPES, NoteImages } from "../../core/src/noteImages";
 import { agentName, FolioError } from "./folio";
@@ -226,7 +226,8 @@ export function createServer(folio: FolioSession, options: ServerOptions = {}): 
               : `When you've done what ${sent.requests.length === 1 ? "the message" : "each message"} asks, or can't, answer it with folio_reply and ` +
                 `${sent.requests.map((id) => `messageId: "${id}"`).join(" or ")} (from its line), in a sentence or two: ` +
                 "addressed: true when it's done; a question, with options when it's a choice, when you need the user to decide. " +
-                "A message that asks you to stop the loop needs no answer. ";
+                "A message that asks you to stop the loop needs no answer. " +
+                "If it takes more than a minute or so, say what you're doing with folio_progress, in a few words, when you start and when you move to another part. ";
           if (sent.notes === 0) {
             // A message alone, from the Send dialog: nothing to reply to
             return withImages(
@@ -351,6 +352,22 @@ export function createServer(folio: FolioSession, options: ServerOptions = {}): 
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     (input, ctx) => answer(async () => text(await folio.reply(input, client(ctx)))),
+  );
+
+  server.registerTool(
+    "folio_progress",
+    {
+      title: "Say what you're doing",
+      description:
+        "Tell the user what you're doing on a message they sent you from Folio, while you work on it: one short line of plain text " +
+        "(\"Running the desktop tests\"), shown under their message in Folio until you answer. " +
+        "Use it when the task takes more than a minute or so: when you start, then when you move to another part of it, not for every step or file. " +
+        "Each line replaces the one before. It doesn't answer the message, and the user isn't notified: " +
+        "give the answer, and ask any question, with folio_reply.",
+      inputSchema: progressInput,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    (input, ctx) => answer(async () => text(await folio.progress(input, client(ctx)))),
   );
 
   server.registerTool(

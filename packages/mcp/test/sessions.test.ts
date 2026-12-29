@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { messagesFor, postMessage, presenceFile, requestStop } from "../../core/src/agents";
 import { MarksStore, newRoundId } from "../../core/src/marks";
+import { readRequests, writeRequest } from "../../core/src/requests";
 import { FolioError } from "../src/folio";
 import { RemoteFolio } from "../src/remote";
 import { callSocket } from "../src/serve/client";
@@ -154,6 +155,15 @@ describe("the tools through the server", () => {
     expect(bad.status).toBe(400);
     const none = await callSocket<{ error: string }>(daemon.files.socket, "GET", `/api/sessions/${OTHER}/documents`);
     expect(none.status).toBe(404);
+  });
+
+  it("takes progress on a message, and checks its length", async () => {
+    const session = remote();
+    await writeRequest(dataDir, { id: "1a2b3c4d-0000-4000-8000-000000000001", at: new Date().toISOString(), kind: "message", text: "Go", workspace: root, to: [{ pid: PID, client: "Claude Code" }] });
+    expect(await session.progress({ messageId: "1a2b3c4d", text: "Running the tests" }, "Claude Code")).toBe("Shown.");
+    expect((await readRequests(dataDir, null))[0]?.agent).toMatchObject({ takenBy: "Claude Code", progress: { text: "Running the tests" } });
+    const long = await callSocket<{ error: string }>(daemon.files.socket, "POST", `/api/sessions/${PID}/progress`, { messageId: "1a2b3c4d", text: "x".repeat(201) });
+    expect(long.status).toBe(400);
   });
 
   it("tells the agent why when the server is too old for it", async () => {

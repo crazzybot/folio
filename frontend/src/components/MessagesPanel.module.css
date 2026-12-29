@@ -290,6 +290,14 @@
   font-size: var(--text-sm);
 }
 
+/* The agent's own line can be long: it gives way with the title */
+.lineState {
+  min-width: 0;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .lineCommit {
   color: var(--color-git-added);
 }

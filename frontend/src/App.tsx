@@ -842,10 +842,10 @@ function AppInner(): React.ReactElement {
         ? null
         : {
             // The state first: the line is cut at the column's width
-            text: `${recipientsText(shownRequest)}: ${stateText(shownRequest)} · You asked: ${shownRequest.text.split("\n")[0] ?? ""}`,
+            text: `${recipientsText(shownRequest)}: ${stateText(shownRequest, agents)} · You asked: ${shownRequest.text.split("\n")[0] ?? ""}`,
             onOpen: () => openConversation(shownRequest.id),
           },
-    [shownRequest, openConversation],
+    [shownRequest, agents, openConversation],
   );
   const recentAgents = useMemo(
     () => [...usedSessions, ...recentSessions(requests, [...marks.byDoc.values()].flatMap((m) => m.rounds ?? []))],
@@ -2237,7 +2237,7 @@ function AppInner(): React.ReactElement {
             if (doc !== undefined) go("/doc/" + encodeURIComponent(doc.id));
           }}
           onClose={() => setRoundLocation(null)}
-          lastRequest={roundLastRequest === null ? null : commitRequestText(roundLastRequest)}
+          lastRequest={roundLastRequest === null ? null : commitRequestText(roundLastRequest, agents)}
           onOpenRequest={
             roundLastRequest === null
               ? undefined
