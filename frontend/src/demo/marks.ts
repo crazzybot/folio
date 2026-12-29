@@ -55,13 +55,16 @@ export interface AgentAnswer {
   addressed: boolean;
   /** The text that now stands where the note's quote was. */
   passage?: string;
+  /** A choice for the visitor, 2 to 4. */
+  options?: string[];
 }
 
 /** The notes of a round that the agent hasn't answered yet, on one document. */
 export interface WaitingNotes {
   docId: string;
   highlights: Highlight[];
-  documentNote: boolean;
+  /** The note on the document as a whole; null when it isn't one of them. */
+  documentNote: DocumentNote | null;
 }
 
 /** The parts of Storage the store uses (localStorage, or a stand-in in tests). */
@@ -113,12 +116,12 @@ export class DemoMarks {
   private storage: MarksStorage | null;
 
   /**
-   * @param listed  the demo's documents, for listing order and locations
+   * @param listed  the demo's documents now, for listing order and locations
    * @param seed    the marks a first visit starts with, by document id
    * @param storage where the marks are kept; null keeps them in memory
    */
   constructor(
-    private readonly listed: readonly { id: string; location: string }[],
+    private readonly listed: () => readonly { id: string; location: string }[],
     private readonly seed: Readonly<Record<string, StoredMarks>>,
     storage: MarksStorage | null,
   ) {
@@ -168,7 +171,7 @@ export class DemoMarks {
   /** The marks of the documents that have any, in document-list order. */
   list(): MarksListing {
     const documents: DocumentMarks[] = [];
-    for (const { id, location } of this.listed) {
+    for (const { id, location } of this.listed()) {
       const marks = this.documents[id];
       if (marks === undefined) continue;
       documents.push({ docId: id, location, ...structuredClone(marks) });
@@ -337,15 +340,15 @@ export class DemoMarks {
 
   /** The round's notes still there and not answered since, by document. */
   waitingNotes(roundId: string): WaitingNotes[] {
-    return this.listed.flatMap(({ id: docId }) => {
+    return this.listed().flatMap(({ id: docId }) => {
       const marks = this.documents[docId];
       const round = marks?.rounds?.find((r) => r.id === roundId);
       if (marks === undefined || round === undefined) return [];
       const waits = (mark: Highlight | DocumentNote) =>
         mark.state !== "resolved" && !(mark.replies ?? []).some((r) => r.author.kind === "agent" && r.at > round.at);
       const highlights = marks.highlights.filter((h) => round.notes.includes(h.id) && waits(h));
-      const documentNote = round.documentNote === true && marks.note !== undefined && waits(marks.note);
-      return highlights.length === 0 && !documentNote ? [] : [{ docId, highlights: structuredClone(highlights), documentNote }];
+      const documentNote = round.documentNote === true && marks.note !== undefined && waits(marks.note) ? structuredClone(marks.note) : null;
+      return highlights.length === 0 && documentNote === null ? [] : [{ docId, highlights: structuredClone(highlights), documentNote }];
     });
   }
 
@@ -357,12 +360,45 @@ export class DemoMarks {
     this.save();
   }
 
+  /** The agent's own decision for the visitor, on `passage` (docs/design/agent-notes.md). */
+  ask(docId: string, passage: string, note: string, options: readonly string[], agent: string): void {
+    const time = now();
+    this.marksOf(docId).highlights.push({
+      id: newId(),
+      color: "blue",
+      note,
+      // As a seed mark: the viewer finds the quote by its text
+      quote: { exact: passage, prefix: "", suffix: "" },
+      position: { start: 0, end: passage.length },
+      author: { kind: "agent", name: agent },
+      kind: "decision",
+      options: [...options],
+      state: "sent",
+      created: time,
+      updated: time,
+    });
+    this.changed(docId);
+  }
+
+  /** The agent's decision on a document, if there's one: its latest. */
+  decision(docId: string): Highlight | undefined {
+    return structuredClone([...(this.documents[docId]?.highlights ?? [])].reverse().find((h) => h.kind === "decision"));
+  }
+
+  /** Resolve the note on a document, if it was answered. */
+  resolveNote(docId: string): void {
+    const target = this.documents[docId]?.note;
+    if (target === undefined || target.state !== "addressed") return;
+    applyLoop(target, { state: "resolved" });
+    this.changed(docId);
+  }
+
   /** The agent's reply to a note (highlightId null: the document's), as the desktop store records it. */
-  answer(docId: string, highlightId: string | null, agent: string, { text, addressed, passage }: AgentAnswer): void {
+  answer(docId: string, highlightId: string | null, agent: string, { text, addressed, passage, options }: AgentAnswer): void {
     const target = highlightId === null ? this.documents[docId]?.note : this.highlight(docId, highlightId);
     if (target === undefined) throw new Error("The document has no note");
     const at = now();
-    target.replies = [...(target.replies ?? []), { id: newId(), author: { kind: "agent", name: agent }, text, at }];
+    target.replies = [...(target.replies ?? []), { id: newId(), author: { kind: "agent", name: agent }, text, at, ...(options === undefined ? {} : { options }) }];
     target.state = addressed ? "addressed" : "sent";
     target.updated = at;
     if (passage !== undefined && "quote" in target) target.passage = { exact: passage, at };

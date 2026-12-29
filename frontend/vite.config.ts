@@ -83,9 +83,19 @@ const DEMO_DATA = process.env.FOLIO_DEMO_DATA ?? "../demo/build";
 function demoStart(): string {
   const file = `${DEMO_DATA}/bundle.json`;
   if (!existsSync(file)) throw new Error(`No demo data in ${DEMO_DATA}: run \`npm run demo:bundle\` in desktop/ first`);
+  return startOf(file);
+}
+
+/** The guide's (`?guide`), or "" when the bundle has none: another workspace's. */
+function guideStart(): string {
+  const file = `${DEMO_DATA}/guide/bundle.json`;
+  return existsSync(file) ? startOf(file) : "";
+}
+
+function startOf(file: string): string {
   const { documents } = JSON.parse(readFileSync(file, "utf8")) as { documents: { id: string; location: string }[] };
   const start = documents.find((doc) => doc.location === "README.md") ?? documents[0];
-  if (start === undefined) throw new Error(`The demo bundle in ${DEMO_DATA} has no documents`);
+  if (start === undefined) throw new Error(`${file} has no documents`);
   return start.id;
 }
 
@@ -96,9 +106,10 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), thirdPartyNotices(), demoLinkPreview(), folioServerProxy()],
   define: {
     __DEMO_START__: JSON.stringify(mode === "demo" ? demoStart() : ""),
+    __GUIDE_START__: JSON.stringify(mode === "demo" ? guideStart() : ""),
     __APP_VERSION__: JSON.stringify(VERSION),
   },
-  // The live demo's bundle.json and workspace/ (desktop/scripts/demo-bundle.mjs),
+  // The live demo's bundle.json, workspace/ and guide/ (desktop/scripts/demo-bundle.mjs),
   // served next to the app; other builds have no public files
   publicDir: mode === "demo" ? DEMO_DATA : "public",
   build: {

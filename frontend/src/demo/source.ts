@@ -7,12 +7,15 @@
  * Next to the app, the build publishes:
  *   bundle.json     the documents, their Markdown, attachments and seed marks
  *   workspace/…     the demo repository's files, for images and linked files
+ *   guide/…         the same two for the guide's project (`?guide`), and
+ *                   app/, the app it builds
  */
 
 import type { DataSource } from "../dataSource";
-import { DEMO_AGENT, runAgent } from "./agent";
+import { DEMO_AGENT, reviseDocuments, runAgent, type Work } from "./agent";
 import type { AgentSession, DocumentContent, DocumentMeta } from "../types";
-import { DemoDocuments, type AgentRound } from "./documents";
+import { DemoDocuments, type AgentRound, type GuideStage } from "./documents";
+import { DemoGuide, type GuideScript, type GuideState } from "./guide";
 import { DemoMarks, type MarksStorage, type StoredMarks } from "./marks";
 import { DemoReads, sha1Of, type ReadVersionSeed } from "./reads";
 import { searchDocuments } from "./search";
@@ -32,6 +35,10 @@ export interface DemoBundle {
   readVersions?: Record<string, ReadVersionSeed>;
   /** What the simulated agent does with a document it's sent notes on, by document id; missing: the demo has no agent. */
   agentRounds?: Record<string, AgentRound>;
+  /** The stages the guide's project goes through; missing in the sample repository's. */
+  stages?: GuideStage[];
+  /** What the guide's panel and agent say, with the stages. */
+  guide?: GuideScript;
 }
 
 /** The bundle, and what the visitor's browser keeps over it. */
@@ -40,11 +47,22 @@ interface Loaded {
   documents: DemoDocuments;
   marks: DemoMarks;
   reads: DemoReads;
+  /** Null in the sample repository. */
+  guide: DemoGuide | null;
+  /** What the agent does with a document's notes. */
+  work: Work;
 }
 
 export interface DemoSource extends DataSource {
   /** Put a document's prepared revision in place, as an agent's edit would; false when it has none, or is revised already. */
   revise(docId: string): Promise<boolean>;
+  /** Take the guide's project to a stage, 1 the first (documents.ts, advance); false when it's there already, or has none. */
+  advance(stage: number, choice?: number): Promise<boolean>;
+  /** Where the guide is; null in the sample repository. */
+  guide(): Promise<GuideState | null>;
+  /** Run the prompt of the guide's step, or skip the step: resolves when its documents are there. */
+  runGuide(): Promise<void>;
+  skipGuide(): Promise<void>;
   /** The simulated agent, in a review loop on the whole workspace; null in a demo without one. */
   agent(): Promise<AgentSession | null>;
   /** Back to the original documents, the seed marks and the first visit's read records. */
@@ -60,11 +78,23 @@ function browserStorage(): MarksStorage | null {
   }
 }
 
+/** `storage` with the "folio." its keys start with replaced by `keys`: a demo workspace's own. */
+function withKeys(storage: MarksStorage, keys: string): MarksStorage {
+  const own = (key: string) => key.replace(/^folio\./, keys);
+  return {
+    getItem: (key) => storage.getItem(own(key)),
+    setItem: (key, value) => storage.setItem(own(key), value),
+    removeItem: (key) => storage.removeItem(own(key)),
+  };
+}
+
 /**
  * @param base    where the bundle and workspace/ are, ending in "/"
- * @param storage where marks are kept; null keeps them in memory
+ * @param browser where marks are kept; null keeps them in memory
+ * @param keys    what its keys there start with (links.ts, GUIDE_KEYS)
  */
-export function createDemoSource(base: string, storage: MarksStorage | null = browserStorage()): DemoSource {
+export function createDemoSource(base: string, browser: MarksStorage | null = browserStorage(), keys = "folio."): DemoSource {
+  const storage = browser === null ? null : withKeys(browser, keys);
   let loaded: Promise<Loaded> | null = null;
   const listeners = new Set<() => void>();
   const changed = () => {
@@ -77,15 +107,19 @@ export function createDemoSource(base: string, storage: MarksStorage | null = br
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
         const bundle = (await res.json()) as DemoBundle;
-        const documents = new DemoDocuments(bundle.documents, bundle.contents, bundle.agentRounds ?? {}, storage);
-        const marks = new DemoMarks(bundle.documents, bundle.seedMarks, storage);
+        const documents = new DemoDocuments(bundle.documents, bundle.contents, bundle.agentRounds ?? {}, storage, bundle.stages);
+        const marks = new DemoMarks(() => documents.list(), bundle.seedMarks, storage);
+        const guide = bundle.guide === undefined ? null : new DemoGuide(bundle.guide, documents, marks, changed);
+        const work = guide?.work ?? reviseDocuments(documents);
         // Sent before a reload, and not answered yet
-        if (bundle.agentRounds !== undefined) for (const round of marks.waitingRounds()) void runAgent(round, documents, marks, changed);
+        if (bundle.agentRounds !== undefined) for (const round of marks.waitingRounds()) void runAgent(round, work, marks, changed);
         return {
           bundle,
           documents,
           marks,
           reads: new DemoReads(documents, storage, bundle.readVersions),
+          guide,
+          work,
         };
       })
       .catch((err: unknown) => {
@@ -150,7 +184,7 @@ export function createDemoSource(base: string, storage: MarksStorage | null = br
       send: async (docs, markSent, agent) => {
         const now = await load();
         const round = now.marks.send(docs, markSent, agent ?? null);
-        if (agent != null) void runAgent(round.roundId, now.documents, now.marks, changed);
+        if (agent != null) void runAgent(round.roundId, now.work, now.marks, changed);
         return round;
       },
       unsend: async (round) => (await marks()).unsend(round),
@@ -169,9 +203,21 @@ export function createDemoSource(base: string, storage: MarksStorage | null = br
       if (revised) changed();
       return revised;
     },
+    advance: async (stage, choice) => {
+      const advanced = (await documents()).advance(stage, choice);
+      if (advanced) changed();
+      return advanced;
+    },
+    guide: async () => {
+      const state = (await load()).guide?.state();
+      return state === undefined ? null : { ...state, app: `${base}app/index.html?cents=${encodeURIComponent(state.cents)}` };
+    },
+    runGuide: async () => (await load()).guide?.run(),
+    skipGuide: async () => (await load()).guide?.skip(),
     // Together, so the seeded round shows again as on a first visit
     reset: async () => {
       const loaded = await load();
+      loaded.guide?.stop();
       loaded.documents.reset();
       loaded.reads.reset();
       loaded.marks.reset();

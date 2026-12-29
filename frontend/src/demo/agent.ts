@@ -14,7 +14,7 @@ import { agentProgress } from "../sending";
 import type { AgentSession, DocumentNote, Highlight } from "../types";
 import type { DocMarks } from "../useMarks";
 import type { AgentReply, DemoDocuments } from "./documents";
-import type { DemoMarks } from "./marks";
+import type { AgentAnswer, DemoMarks, WaitingNotes } from "./marks";
 
 /** As a session in a review loop on the whole workspace; `root` is the bundle's. */
 export const DEMO_AGENT: Omit<AgentSession, "root"> = {
@@ -53,27 +53,54 @@ export function workingText(
   return `${DEMO_AGENT.client} is working on ${working.length === 1 ? first.filename : `${working.length} documents`}…`;
 }
 
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+export const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** The prepared answer to a highlight: the one whose passage in `source` it overlaps. */
-function replyTo(highlight: Highlight, source: string, replies: readonly AgentReply[]): AgentReply | undefined {
+/** The one of `on` whose passage in `source` a highlight overlaps. */
+export function onPassage<T extends { passage: string }>(highlight: Highlight, source: string, on: readonly T[]): T | undefined {
   // Its line first, as the same words can be elsewhere; a line can hold several passages
   const line = locateInSource(source, highlight)?.startLine;
   if (line === undefined) return undefined;
   const lineStart = source.split("\n", line - 1).reduce((n, text) => n + text.length + 1, 0);
-  const on = findPassage(source, highlight.quote.exact, lineStart);
-  if (on === null) return undefined;
-  return replies.find(({ passage }) => {
+  const quote = findPassage(source, highlight.quote.exact, lineStart);
+  if (quote === null) return undefined;
+  return on.find(({ passage }) => {
     const at = findPassage(source, passage);
-    return at !== null && at.start < on.end && on.start < at.end;
+    return at !== null && at.start < quote.end && quote.start < at.end;
   });
+}
+
+/** An answer to a note of a round; `highlightId` null: the document's. */
+export type Answer = AgentAnswer & { highlightId: string | null };
+
+/** The agent's work on one document's notes: changes the documents, and says what to answer. */
+export type Work = (notes: WaitingNotes) => Answer[];
+
+export const UNANSWERED: AgentAnswer = { text: NO_ANSWER, addressed: false };
+
+/** The work on a document with a prepared revision, or without one. */
+export function reviseDocuments(documents: DemoDocuments): Work {
+  return ({ docId, highlights, documentNote }) => {
+    const round = documents.round(docId);
+    const source = documents.text(docId) ?? "";
+    const answers = highlights.map((highlight) => ({ highlight, reply: onPassage<AgentReply>(highlight, source, round?.replies ?? []) }));
+    if (answers.some(({ reply }) => reply !== undefined)) documents.revise(docId);
+    return [
+      ...answers.map(({ highlight, reply }): Answer => {
+        if (reply === undefined) return { highlightId: highlight.id, ...UNANSWERED };
+        // Its quote may be in a part of the passage that stayed
+        const gone = findPassage(documents.text(docId) ?? "", highlight.quote.exact) === null;
+        return { highlightId: highlight.id, text: reply.text, addressed: true, ...(gone ? { passage: reply.replacement } : {}) };
+      }),
+      ...(documentNote === null ? [] : [{ highlightId: null, ...UNANSWERED }]),
+    ];
+  };
 }
 
 /**
  * Work through round `roundId`, calling `changed` when its notes are taken
  * and when they're answered. A round undone or reset meanwhile is left alone.
  */
-export async function runAgent(roundId: string, documents: DemoDocuments, marks: DemoMarks, changed: () => void): Promise<void> {
+export async function runAgent(roundId: string, work: Work, marks: DemoMarks, changed: () => void): Promise<void> {
   await wait(TAKE_MS);
   if (marks.waitingNotes(roundId).length === 0) return;
   marks.pick(roundId);
@@ -81,21 +108,8 @@ export async function runAgent(roundId: string, documents: DemoDocuments, marks:
 
   await wait(REVISE_MS);
   const waiting = marks.waitingNotes(roundId);
-  for (const { docId, highlights, documentNote } of waiting) {
-    const round = documents.round(docId);
-    const source = documents.text(docId) ?? "";
-    const answers = highlights.map((highlight) => ({ highlight, reply: replyTo(highlight, source, round?.replies ?? []) }));
-    if (answers.some(({ reply }) => reply !== undefined)) documents.revise(docId);
-    for (const { highlight, reply } of answers) {
-      if (reply === undefined) {
-        marks.answer(docId, highlight.id, DEMO_AGENT.client, { text: NO_ANSWER, addressed: false });
-        continue;
-      }
-      // Its quote may be in a part of the passage that stayed
-      const gone = findPassage(documents.text(docId) ?? "", highlight.quote.exact) === null;
-      marks.answer(docId, highlight.id, DEMO_AGENT.client, { text: reply.text, addressed: true, ...(gone ? { passage: reply.replacement } : {}) });
-    }
-    if (documentNote) marks.answer(docId, null, DEMO_AGENT.client, { text: NO_ANSWER, addressed: false });
+  for (const notes of waiting) {
+    for (const { highlightId, ...answer } of work(notes)) marks.answer(notes.docId, highlightId, DEMO_AGENT.client, answer);
   }
   if (waiting.length > 0) changed();
 }

@@ -1,0 +1,120 @@
+<!doctype html>
+<!--
+  Split, the app the live demo's guide builds (docs/design/live-demo.md).
+  It's written by hand and does what demo/guide/stages/4-built says. The
+  address says what the visitor decided:
+    cents=spread  the first people pay one of the cents left over each
+    cents=first   the first person pays them all
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Split</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --text: light-dark(#1d2b27, #e4ece9);
+        --muted: light-dark(#5a6b66, #9db0aa);
+        --line: light-dark(#d5dfdb, #35443f);
+        --paper: light-dark(#f7faf8, #16201d);
+        --accent: light-dark(#0b6b52, #5fcfae);
+      }
+      * { box-sizing: border-box; margin: 0; }
+      body {
+        max-width: 26rem;
+        margin: 0 auto;
+        padding: 1.5rem 1.25rem;
+        background: var(--paper);
+        color: var(--text);
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      h1 { font-size: 1.5rem; }
+      form { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem; margin: 1.25rem 0; }
+      label { color: var(--muted); font-size: 0.875rem; }
+      input {
+        display: block;
+        width: 100%;
+        padding: 0.5rem 0.625rem;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: transparent;
+        color: var(--text);
+        font: 600 1.25rem/1.4 system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+      #message { color: var(--muted); }
+      ol { padding: 0; list-style: none; }
+      li, #total {
+        display: flex;
+        justify-content: space-between;
+        padding: 0.5rem 0;
+        border-top: 1px solid var(--line);
+        font-variant-numeric: tabular-nums;
+      }
+      #total { border-top: 2px solid var(--text); font-weight: 600; }
+      .more { color: var(--accent); font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <h1>Split</h1>
+    <form>
+      <label>Total <input id="amount" inputmode="decimal" autocomplete="off" value="50.00" /></label>
+      <label>People <input id="people" inputmode="numeric" autocomplete="off" value="3" /></label>
+    </form>
+    <p id="message" role="status"></p>
+    <ol id="shares" aria-label="What each person pays"></ol>
+    <p id="total"><span>Total</span><span></span></p>
+    <script>
+      /** What each of `people` pays of `total`, in whole cents; `cents`: who pays those left over. */
+      function split(total, people, cents) {
+        const each = Math.floor(total / people);
+        const left = total - each * people;
+        return Array.from({ length: people }, (_, i) => each + (cents === "first" ? (i === 0 ? left : 0) : i < left ? 1 : 0));
+      }
+
+      /** "50", "50.5" or "50,50" in cents; null when it isn't an amount above zero with up to two decimals. */
+      function inCents(text) {
+        const [, whole, part = ""] = /^\s*(\d{1,9})(?:[.,](\d{1,2}))?\s*$/.exec(text) ?? [];
+        const value = whole === undefined ? 0 : Number(whole) * 100 + Number(part.padEnd(2, "0"));
+        return value > 0 ? value : null;
+      }
+
+      const money = (value) => `${Math.floor(value / 100)}.${String(value % 100).padStart(2, "0")}`;
+      const byId = (id) => document.getElementById(id);
+      const cents = new URLSearchParams(location.search).get("cents");
+
+      function show() {
+        const total = inCents(byId("amount").value);
+        const text = byId("people").value.trim();
+        const people = /^\d+$/.test(text) && Number(text) >= 2 && Number(text) <= 20 ? Number(text) : null;
+        const wrong =
+          total === null ? "Total needs an amount above zero, such as 50.00." : people === null ? "People needs a whole number, from 2 to 20." : "";
+        byId("message").textContent = wrong;
+        byId("message").hidden = wrong === "";
+        byId("shares").hidden = wrong !== "";
+        // A flex row: hidden wouldn't hide it
+        byId("total").style.display = wrong === "" ? "" : "none";
+        if (wrong !== "") return byId("shares").replaceChildren();
+        const shares = split(total, people, cents);
+        byId("shares").replaceChildren(
+          ...shares.map((share, i) => {
+            const row = document.createElement("li");
+            const amount = document.createElement("span");
+            amount.textContent = money(share);
+            // Who pays a cent or more than the others
+            if (share > Math.min(...shares)) amount.className = "more";
+            row.append(`Person ${i + 1}`, amount);
+            return row;
+          }),
+        );
+        byId("total").lastElementChild.textContent = money(shares.reduce((sum, share) => sum + share, 0));
+      }
+
+      document.querySelector("form").addEventListener("input", show);
+      document.querySelector("form").addEventListener("submit", (event) => event.preventDefault());
+      show();
+    </script>
+  </body>
+</html>

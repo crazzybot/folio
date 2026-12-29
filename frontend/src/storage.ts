@@ -5,15 +5,23 @@
  *
  * Desktop app: kept by the main process in view-state.json (see
  * desktop/src/viewState.ts) — Chromium doesn't keep localStorage of the
- * app's own app:// origin across restarts. Browser: localStorage.
+ * app's own app:// origin across restarts. Browser: localStorage, where the
+ * live demo's guide keeps its own beside the sample repository's.
  */
 
+import { GUIDE_KEYS, IS_GUIDE } from "./demo/links";
+
 const desktop = window.markdownApi?.viewState;
+
+// The theme is the same in both: it shouldn't change on the way into the guide
+const SHARED_KEYS = new Set(["folio.theme"]);
+
+const stored = (key: string) => (IS_GUIDE && !SHARED_KEYS.has(key) ? key.replace(/^folio\./, GUIDE_KEYS) : key);
 
 export function getItem(key: string): string | null {
   if (desktop) return desktop.get(key);
   try {
-    return localStorage.getItem(key);
+    return localStorage.getItem(stored(key));
   } catch {
     return null; // Storage unavailable: callers fall back to defaults
   }
@@ -25,7 +33,7 @@ export function setItem(key: string, value: string): void {
     return;
   }
   try {
-    localStorage.setItem(key, value);
+    localStorage.setItem(stored(key), value);
   } catch {
     // Not remembered, but still applied
   }

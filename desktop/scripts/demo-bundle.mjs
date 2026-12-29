@@ -6,6 +6,9 @@
 //                            agent's rounds
 //   demo/build/workspace/…   a copy of the demo repository, for images and
 //                            linked files
+//   demo/build/guide/…       the same two for the demo's guide (`?guide`),
+//                            from demo/guide/, with the stages its project
+//                            goes through (guide.mjs), and app/, the app it builds
 //
 // from demo/relay/, demo/seed-marks.json and demo/agent-rounds/. It scans with the desktop app's
 // own scanner (run `npm run build:main` first; `npm run demo:bundle` does),
@@ -17,14 +20,14 @@
 //   npm run demo:bundle -- --workspace <dir> [--seed <file>] [--out <dir>]
 //
 // Paths are relative to where npm was run. With --workspace, there are no
-// seed marks unless --seed names a file, and no simulated agent; --out defaults to demo/build/
+// seed marks unless --seed names a file, no simulated agent and no guide; --out defaults to demo/build/
 // either way (`npm run dev:demo` serves another one with FOLIO_DEMO_DATA).
 //
 // Fails when a seed mark's quote or heading isn't in its document, so
 // editing the demo documents can't silently drop a seed mark; and when a
 // version read before the round doesn't differ from the document, or lacks
 // a quote noted on it; and when an agent's round doesn't fit its document
-// (agentRounds.mjs).
+// (agentRounds.mjs), or a stage of the guide the ones before it (guide.mjs).
 
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -33,6 +36,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { agentRound, readAgentRounds } from "./agentRounds.mjs";
+import { guideScript, guideStages } from "./guide.mjs";
 
 const desktop = dirname(dirname(fileURLToPath(import.meta.url)));
 const root = join(desktop, "..");
@@ -81,15 +85,29 @@ if (existsSync(out) && readdirSync(out).length > 0 && !existsSync(join(out, "bun
   fail(`${out} isn't empty and has no bundle.json: not replacing it`);
 }
 
-const documents = await scanWorkspace(workspace);
-if (documents.length === 0) fail(`no documents in ${workspace}`);
-const contents = {};
-for (const doc of documents) {
-  const found = await findDocument(workspace, doc.id);
-  if (found === null) fail(`can't read ${doc.location}`);
-  contents[doc.id] = found.content;
+/** The documents in `dir` with their text, in list order. */
+async function scan(dir) {
+  const found = [];
+  for (const meta of await scanWorkspace(dir)) {
+    const doc = await findDocument(dir, meta.id);
+    if (doc === null) fail(`can't read ${meta.location}`);
+    found.push({ meta, content: doc.content });
+  }
+  return found;
 }
-const attachments = await scanAttachments(workspace);
+
+/** What every bundle has, whichever folder it's of. */
+async function bundleOf(dir) {
+  const found = await scan(dir);
+  if (found.length === 0) fail(`no documents in ${dir}`);
+  return {
+    documents: found.map(({ meta }) => meta),
+    contents: Object.fromEntries(found.map(({ meta, content }) => [meta.id, content])),
+    attachments: await scanAttachments(dir),
+  };
+}
+
+const { documents, contents, attachments } = await bundleOf(workspace);
 
 /** A highlight from its quote: the viewer finds the quote in the rendered text. */
 function highlight(location, content, entry, index, round) {
@@ -227,10 +245,30 @@ if (args.workspace === undefined) {
   }
 }
 
+// The guide's project; another workspace has none
+let guide;
+if (args.workspace === undefined) {
+  const dir = join(root, "demo", "guide");
+  try {
+    const stages = await guideStages(dir, scan);
+    guide = { workspaceName: "split", ...(await bundleOf(join(dir, "workspace"))), seedMarks: {}, agentRounds: {}, stages, guide: guideScript(dir, stages, findPassage) };
+  } catch (error) {
+    fail(error.message);
+  }
+}
+
+function write(to, bundle, from) {
+  mkdirSync(to, { recursive: true });
+  writeFileSync(join(to, "bundle.json"), JSON.stringify(bundle) + "\n");
+  cpSync(from, join(to, "workspace"), { recursive: true, filter: (src) => !src.split(/[\\/]/).pop().startsWith(".") });
+}
+
 rmSync(out, { recursive: true, force: true });
-mkdirSync(out, { recursive: true });
-writeFileSync(join(out, "bundle.json"), JSON.stringify({ workspaceName: basename(workspace), documents, contents, attachments, seedMarks, readVersions, agentRounds }) + "\n");
-cpSync(workspace, join(out, "workspace"), { recursive: true, filter: (src) => !src.split(/[\\/]/).pop().startsWith(".") });
+write(out, { workspaceName: basename(workspace), documents, contents, attachments, seedMarks, readVersions, agentRounds }, workspace);
+if (guide !== undefined) {
+  write(join(out, "guide"), guide, join(root, "demo", "guide", "workspace"));
+  cpSync(join(root, "demo", "guide", "app"), join(out, "guide", "app"), { recursive: true });
+}
 
 const marks = Object.values(seedMarks).reduce((n, m) => n + m.bookmarks.length + m.highlights.length, 0);
-console.log(`demo-bundle: ${documents.length} documents, ${attachments.length} attachments, ${marks} seed marks → ${out}`);
+console.log(`demo-bundle: ${documents.length} documents, ${attachments.length} attachments, ${marks} seed marks${guide === undefined ? "" : `, a guide of ${guide.stages.length} stages`} → ${out}`);

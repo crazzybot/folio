@@ -27,6 +27,9 @@ server, nothing to keep running, and every visitor's marks are their own.
 | First visit | A few marks are already there (two notes, a highlight, a bookmark), so the Marks view and **Send** have something to show. One note, on ADR 0003, was sent in a review round: a coding agent addressed it and revised the ADR, so it starts as changed since you read it. The other, on the rate limits spec, is ready to send. The agent also left a decision and questions of its own, waiting for the visitor. **Reset demo** brings all of it back |
 | Simulated agent | **Send** works as in the app: a session named "Claude Code (demo)" is always in a review loop, and a script in the page (`frontend/src/demo/agent.ts`) takes the notes after 2 seconds, and revises and answers 4 seconds later. No model, no server and no key, so it costs nothing per visitor |
 | What it answers | Only a note on a passage a prepared revision rewrites (`demo/agent-rounds/`) gets a prepared answer. Any other note, and any after the document's one round, gets a reply saying the agent is simulated and what a real one would do: never a made-up answer to text the script didn't expect. With no note on such a passage, the document isn't revised |
+| Guide's project | A second workspace, **Split**, a page that splits a bill, at `demo/?guide`. It starts with a README and no specs, as a new project does, and goes through prepared stages: a draft spec, reviewed, planned, built, changed. Its own bundle and storage, so neither workspace's marks or **Reset demo** touch the other |
+| Guide's steps | Describe, review, accept, build, run, in a panel beside the document. A step ends when the visitor has done it in Folio itself: picked an option and sent it, or asked for **accepted**. A prompt they would type in their agent has a **Run** button, marked as simulated; there's no box to type one, which would promise a model. **Skip this step** goes to the step's result, with the first option when none was picked |
+| Guide's app | One HTML file written by hand, not generated: the address says which option was chosen. It runs in an `<iframe sandbox="allow-scripts">` without `allow-same-origin`, so it can't reach the page or its storage |
 | Not taken for a real one | The banner, the **Send review notes** dialog and those replies say the agent is simulated, and that a real one needs the desktop app |
 | Routing | `HashRouter` (`/folio/demo/#/doc/…`) and a relative base, so deep links survive a reload on Pages (which has no SPA fallback for a subfolder) and the demo works under any path or a custom domain later |
 | Content | The Relay repository from the video, extended, committed in `demo/relay/` |
@@ -75,6 +78,25 @@ as the check.
   revised, not their text. A revision or a reset calls the listeners of
   `onWorkspaceChange`, as a file changing on disk does in the app, so the
   open document, the list, the marks and the read records reload.
+- **Stages** (`documents.ts`, `advance`): the guide's project moves forward
+  only, through each stage's documents, which are added or replaced. Some
+  depend on the option the visitor chose: once a stage does, the choice
+  stays. Skipping it takes the first option. `localStorage` keeps when each
+  stage was applied and the choice, not the text. A document a stage adds is
+  unread, and one it changes shows as changed, as in the app.
+- **Guide** (`guide.ts`, `components/GuidePanel.tsx`): the step is the stage
+  the project is at, so nothing else needs to agree with it. Its agent works
+  from the notes, as the other does: a picked option records the choice, a
+  request for **accepted** adds the plan, and any other note gets the
+  honest reply or the one prepared for the passage the panel suggests. An
+  answer in words gets the options again, and a spec with its decision open
+  isn't accepted. **Build** ticks the tasks one at a time; a reload in the
+  middle starts it over. On a narrow window, or closed, the panel is a strip
+  along the bottom.
+- **Two workspaces** (`links.ts`): with `?guide` in the address, the bundle
+  comes from `guide/`, and every key in `localStorage` starts with
+  `folio.guide.` instead of `folio.`, view settings included. Only the theme
+  is shared.
 - **Agent** (`agent.ts`): works through a round sent to it, from the marks
   alone. The round is recorded as `via: "send"`, so the notes show as sent,
   then taken, then answered, with the app's own UI. The status bar says it's
@@ -136,6 +158,16 @@ as the check.
   when a passage isn't in the document or is still in the revision, a
   replacement isn't in the revision, or a seeded note loses its passage
   without a reply.
+- `demo/guide/`: the guide's project. `workspace/` is what it starts with,
+  `stages/<name>/` the documents each stage adds or replaces, and
+  `steps.json` the stages in order, the options, and what the panel and the
+  agent say. `{{name}}` in a stage's document stands for the chosen
+  option's text. `app/` is the app.
+  `desktop/scripts/guide.mjs` lays each stage over the ones before it and
+  scans it, once per option. The build fails when a stage changes nothing,
+  a file isn't a document, a placeholder and the options don't match, or the
+  passage of the agent's decision or the suggested note isn't in the draft.
+  The result goes to `demo/build/guide/`.
 
 ## 4. Demo build
 
@@ -174,7 +206,10 @@ on the download page. README: a link under the screenshot.
 ## 6. Tests
 
 - Unit tests for the demo source: listing, content, attachments, marks
-  CRUD, seed marks, reset, storage that throws.
+  CRUD, seed marks, reset, storage that throws, the guide's stages, and its
+  steps for each option, skipped, out of order and after a reload.
+- The guide's app: the shares add up to the total for both options, and match
+  the spec's example.
 - Search parity with `packages/core/src/search.ts` (above).
 - The existing component tests stay on the HTTP source and are unaffected.
 - Manual check before the launch: the review flow end to end in Chrome,

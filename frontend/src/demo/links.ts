@@ -7,6 +7,25 @@
 /** The live demo build, not the desktop app's frontend. */
 export const IS_DEMO = import.meta.env.MODE === "demo";
 
+/**
+ * The guide's workspace (`demo/?guide`) rather than the sample repository:
+ * a project that starts from one idea (demo/guide/). Each has its own bundle
+ * and its own keys in localStorage. Not when the demo was built without one.
+ */
+export const IS_GUIDE = IS_DEMO && __GUIDE_START__ !== "" && new URLSearchParams(window.location.search).has("guide");
+
+/** What the guide's keys in localStorage start with, instead of "folio.". */
+export const GUIDE_KEYS = "folio.guide.";
+
+// The site's own key in the same origin: not the demo's to clear
+const SITE_KEYS = new Set(["folio.latestRelease"]);
+
+/** Of the keys in localStorage, those Reset demo removes: the shown workspace's (`guide`: the guide's), not the other's. */
+export function keysToReset(keys: readonly string[], guide: boolean): string[] {
+  if (guide) return keys.filter((key) => key.startsWith(GUIDE_KEYS));
+  return keys.filter((key) => key.startsWith("folio.") && !key.startsWith(GUIDE_KEYS) && !SITE_KEYS.has(key));
+}
+
 /** The user docs (docs-site/), published beside the demo (…/folio/demo/ → …/folio/docs/). */
 export const DOCS = "../docs/";
 

@@ -40,7 +40,7 @@ import {
   useNotePlace,
   useOutlinePinned,
   useReadingWidth,
-  useMarkSent,
+  useGuideOpen, useMarkSent,
   useReviewIntro,
   useSearchDocumentText,
   useSmartValues,
@@ -63,8 +63,9 @@ import { useStatusMessage } from "./useStatusMessage";
 import { unreadCount } from "./reads";
 import { useMarkReadWhenShown, useReads, useWhenShown } from "./useReads";
 import { workingText } from "./demo/agent";
-import { IS_DEMO } from "./demo/links";
+import { IS_DEMO, IS_GUIDE } from "./demo/links";
 import DemoBanner from "./components/DemoBanner";
+import GuidePanel from "./components/GuidePanel";
 import ServerBanner from "./components/ServerBanner";
 import DisplayMenu from "./components/DisplayMenu";
 import MoreMenu from "./components/MoreMenu";
@@ -830,6 +831,7 @@ function AppInner(): React.ReactElement {
   const shownRounds = contentId === null ? undefined : marks.byDoc.get(contentId)?.rounds;
   const [statusMessage, setStatusMessage] = useStatusMessage();
   const [markSent, setMarkSent] = useMarkSent();
+  const [guideOpen, setGuideOpen] = useGuideOpen();
   // The agents in a review loop on the shown document: its note editors
   // offer Send, which gives them one note without the Send dialog
   const shownLocation = documents.find((doc) => doc.id === contentId)?.location ?? null;
@@ -1870,6 +1872,15 @@ function AppInner(): React.ReactElement {
     />
   ) : null;
 
+  // The demo's guide: the spec its step is about
+  const openGuideDocument = (id: string, anchorId: string | null) => {
+    if (id !== selectedId || anchorId !== null) handleOpenDocument(id, anchorId);
+  };
+  const guideStrip = sidebarAsDrawer || !guideOpen;
+  const guidePanel = IS_GUIDE ? (
+    <GuidePanel strip={guideStrip} open={guideOpen} onOpenChange={setGuideOpen} onOpenDocument={openGuideDocument} />
+  ) : null;
+
   return (
     <MessageLinksContext.Provider value={messageLinks}>
     <div
@@ -2202,7 +2213,9 @@ function AppInner(): React.ReactElement {
             {messagesOpen && agentPlace === "right" && messagesPanel}
           </div>
         )}
+        {!guideStrip && guidePanel}
       </div>
+      {guideStrip && guidePanel}
 
       {/* Behind an open drawer: a tap outside it closes it */}
       {sidebarAsDrawer && (

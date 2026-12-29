@@ -109,6 +109,15 @@ export function useOutlinePinned(): [boolean, (pinned: boolean) => void] {
   return useStoredFlag("folio.outline", false);
 }
 
+/** The live demo's guide (GuidePanel.tsx): whether it's open, and whether the app it ends with was opened. */
+export function useGuideOpen(): [boolean, (open: boolean) => void] {
+  return useStoredFlag("folio.guideOpen", true);
+}
+
+export function useGuideRan(): [boolean, (ran: boolean) => void] {
+  return useStoredFlag("folio.guideRan", false);
+}
+
 /** How front matter is shown in the document header: as a table of properties, or as written. */
 export const FRONT_MATTER_VIEWS = [
   { id: "table", label: "Table" },

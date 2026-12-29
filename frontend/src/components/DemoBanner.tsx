@@ -7,23 +7,23 @@
  */
 
 import { resetDemoData } from "../api";
-import { DOCS } from "../demo/links";
+import { DOCS, IS_GUIDE, keysToReset } from "../demo/links";
 import styles from "./DemoBanner.module.css";
 
 // The product site, one level up from the demo (…/folio/demo/ → …/folio/)
 const SITE = "../";
-// The site's own key in the same origin: not the demo's to clear
-const SITE_KEYS = new Set(["folio.latestRelease"]);
 
-/** Back to a first visit: the original documents, the seed marks, default view settings, the README. */
+/**
+ * Back to a first visit of the workspace shown, the sample repository or the
+ * guide's: the original documents, the seed marks, default view settings, the
+ * README. The other keeps its own.
+ */
 async function resetDemo(): Promise<void> {
   if (!window.confirm("Reset the demo? Your highlights, notes and bookmarks will be removed.")) return;
   await resetDemoData();
   try {
-    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
-    for (const key of keys) {
-      if (key?.startsWith("folio.") && !SITE_KEYS.has(key)) localStorage.removeItem(key);
-    }
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((key) => key !== null);
+    for (const key of keysToReset(keys, IS_GUIDE)) localStorage.removeItem(key);
   } catch {
     // Storage unavailable: nothing was kept there
   }
@@ -35,7 +35,9 @@ export default function DemoBanner(): React.ReactElement {
     <div className={styles.banner} role="note">
       <span className={styles.label}>Demo</span>
       <span className={styles.text}>
-        A sample repository, one review round in. Send your notes and a simulated agent answers; a real one needs the desktop app.
+        {IS_GUIDE
+          ? "A sample project that starts from an idea. Its agent is simulated; a real one needs the desktop app."
+          : "A sample repository, one review round in. Send your notes and a simulated agent answers; a real one needs the desktop app."}{" "}
         Your notes stay in this browser.
       </span>
       <span className={styles.actions}>
