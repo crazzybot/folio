@@ -10,7 +10,9 @@
  */
 
 import { findPassage, locateInSource } from "../../../packages/core/src/sourceMap";
-import type { AgentSession, Highlight } from "../types";
+import { agentProgress } from "../sending";
+import type { AgentSession, DocumentNote, Highlight } from "../types";
+import type { DocMarks } from "../useMarks";
 import type { AgentReply, DemoDocuments } from "./documents";
 import type { DemoMarks } from "./marks";
 
@@ -30,15 +32,40 @@ export const NO_ANSWER =
 export const TAKE_MS = 2_000;
 export const REVISE_MS = 4_000;
 
+/**
+ * What the agent is doing, for the status bar: "Claude Code (demo) is working
+ * on rate-limits.md…", from the notes it took and hasn't answered; null
+ * while it waits for some. In the app, the agent panel shows its work.
+ */
+export function workingText(
+  byDoc: ReadonlyMap<string, DocMarks>,
+  documents: readonly { id: string; filename: string }[],
+  agents: readonly AgentSession[],
+): string | null {
+  const working = documents.filter(({ id }) => {
+    const marks = byDoc.get(id);
+    if (marks === undefined) return false;
+    const on = (mark: Highlight | DocumentNote, highlightId: string | null) => agentProgress(mark, marks.rounds, highlightId, agents)?.stage === "working";
+    return marks.highlights.some((h) => on(h, h.id)) || (marks.note !== undefined && on(marks.note, null));
+  });
+  const [first] = working;
+  if (first === undefined) return null;
+  return `${DEMO_AGENT.client} is working on ${working.length === 1 ? first.filename : `${working.length} documents`}…`;
+}
+
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** The prepared answer to a highlight: the one whose passage is on the same lines of `source`. */
+/** The prepared answer to a highlight: the one whose passage in `source` it overlaps. */
 function replyTo(highlight: Highlight, source: string, replies: readonly AgentReply[]): AgentReply | undefined {
-  const on = locateInSource(source, highlight);
+  // Its line first, as the same words can be elsewhere; a line can hold several passages
+  const line = locateInSource(source, highlight)?.startLine;
+  if (line === undefined) return undefined;
+  const lineStart = source.split("\n", line - 1).reduce((n, text) => n + text.length + 1, 0);
+  const on = findPassage(source, highlight.quote.exact, lineStart);
   if (on === null) return undefined;
   return replies.find(({ passage }) => {
-    const at = locateInSource(source, { quote: { exact: passage, prefix: "", suffix: "" }, position: { start: 0, end: 0 } });
-    return at !== null && at.startLine <= on.endLine && on.startLine <= at.endLine;
+    const at = findPassage(source, passage);
+    return at !== null && at.start < on.end && on.start < at.end;
   });
 }
 

@@ -77,8 +77,10 @@ as the check.
   open document, the list, the marks and the read records reload.
 - **Agent** (`agent.ts`): works through a round sent to it, from the marks
   alone. The round is recorded as `via: "send"`, so the notes show as sent,
-  then taken, then answered, with the app's own UI. A note belongs to a
-  prepared reply when they share a source line. A round the page was closed
+  then taken, then answered, with the app's own UI. The status bar says it's
+  working on the document in between, as the demo has no agent panel to show
+  it (`workingText`). A note belongs to a prepared reply when its quote and
+  the reply's passage overlap in the source. A round the page was closed
   on is answered on the next visit. A bundle without `agentRounds` (another
   workspace's, for a recording) has no agent, and the dialog offers **Copy**.
 - **Search** (`search.ts`): `searchContent()` and its snippet rules mirrored
@@ -126,7 +128,8 @@ as the check.
   with the version read before the round (`demo/read-versions/`); the build
   fails when it's the same as the document or lacks a quote noted on it.
 
-- `demo/agent-rounds/`: the simulated agent's rounds. For a document,
+- `demo/agent-rounds/`: the simulated agent's rounds, on the rate limits
+  and delivery queue specs. For a document,
   `<its path>.json` names its `revision` (a file beside it) and `replies`:
   the `passage` a note must be on, the `replacement` that stands there
   after, and the `text`. `desktop/scripts/agentRounds.mjs` fails the build

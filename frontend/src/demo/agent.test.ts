@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DocumentMarks } from "../types";
-import { DEMO_AGENT, NO_ANSWER, REVISE_MS, TAKE_MS } from "./agent";
+import { DEMO_AGENT, NO_ANSWER, REVISE_MS, TAKE_MS, workingText } from "./agent";
 import { createDemoSource, type DemoBundle } from "./source";
 
 const meta = (id: string) => ({ id, filename: `${id}.md`, location: `docs/${id}.md`, title: id, created: "2026-11-01T00:00:00Z", headings: [] });
@@ -84,6 +84,48 @@ describe("the simulated agent", () => {
     await send(source, "limits", [id]);
     await vi.advanceTimersByTimeAsync(TAKE_MS + REVISE_MS);
     expect(await answers(source, "limits")).toEqual([["addressed", [reply.text], undefined]]);
+  });
+
+  it("tells apart passages on one line, and the same words elsewhere", async () => {
+    const revision = "Limits are per tenant. Never dropped.\n\nNot per week.\n";
+    served.mockReturnValue({
+      ...bundle,
+      contents: { ...bundle.contents, limits: "Limits are per endpoint. Never dropped.\n\nNot per week.\n" },
+      agentRounds: { limits: { revision, replies: [{ passage: "Limits are per endpoint.", replacement: "Limits are per tenant.", text: "Changed." }] } },
+    });
+    const source = createDemoSource("./", null);
+    const sameLine = await note(source, "limits", "Never dropped");
+    const elsewhere = await source.marks.addHighlight("limits", {
+      quote: { exact: "per", prefix: "Not ", suffix: " week." },
+      position: { start: 45, end: 48 },
+      color: "yellow",
+      note: "Hm",
+    });
+    await send(source, "limits", [sameLine.id, elsewhere.id]);
+    await vi.advanceTimersByTimeAsync(TAKE_MS + REVISE_MS);
+    expect((await answers(source, "limits")).map(([, texts]) => texts)).toEqual([[NO_ANSWER], [NO_ANSWER]]);
+    const on = await note(source, "limits", "per endpoint");
+    await send(source, "limits", [on.id]);
+    await vi.advanceTimersByTimeAsync(TAKE_MS + REVISE_MS);
+    expect((await answers(source, "limits"))[2]?.[1]).toEqual(["Changed."]);
+  });
+
+  it("is said to be working from when it takes the notes until it answers", async () => {
+    const source = createDemoSource("./", null);
+    const agent = await source.agent();
+    const text = async () =>
+      workingText(new Map((await source.marks.list()).documents.map((d) => [d.docId, d])), await source.listDocuments(), agent === null ? [] : [agent]);
+    const { id } = await note(source, "limits", "not per tenant");
+    await source.marks.setNote("other", { text: "Fine.", requestedStatus: null });
+    await send(source, "limits", [id]);
+    expect(await text()).toBeNull();
+    await vi.advanceTimersByTimeAsync(TAKE_MS);
+    expect(await text()).toBe("Claude Code (demo) is working on limits.md…");
+    await send(source, "other", [], true);
+    await vi.advanceTimersByTimeAsync(TAKE_MS);
+    expect(await text()).toBe("Claude Code (demo) is working on 2 documents…");
+    await vi.advanceTimersByTimeAsync(REVISE_MS);
+    expect(await text()).toBeNull();
   });
 
   it("says it has no answer elsewhere, and leaves the document alone", async () => {

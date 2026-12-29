@@ -1,0 +1,26 @@
+{
+  "$comment": "The simulated agent's round on docs/specs/delivery-queue.md: see rate-limits.md.json for the fields.",
+  "revision": "delivery-queue.md",
+  "replies": [
+    {
+      "passage": "When a receiver is down, Relay keeps its events in a durable queue and\ndelivers them once the receiver is back.",
+      "replacement": "When a receiver is down, Relay keeps its events in a durable queue for up\nto 24 hours, and delivers them once the receiver is back.",
+      "text": "The summary now has the 24-hour limit from ADR 0005. The goals and **Design** say the same."
+    },
+    {
+      "passage": "No event is lost while a receiver is unreachable.",
+      "replacement": "No event is lost while a receiver is unreachable for less than 24 hours.",
+      "text": "The goal now has a limit: ADR 0005 gives up on an event after 24 hours of failed attempts, so the spec can't promise more than that."
+    },
+    {
+      "passage": "Failed deliveries are retried indefinitely with exponential backoff, starting at 2 seconds.",
+      "replacement": "Failed deliveries are retried for up to 24 hours with exponential backoff and jitter, starting at 30 seconds",
+      "text": "Retries now follow ADR 0005: they start at 30 seconds and stop after 24 hours. I put the same limit in the summary and the goals."
+    },
+    {
+      "passage": "Partitions older than 14 days are dropped, along with any events still in them.",
+      "replacement": "Partitions older than 14 days are dropped. Every event in them was delivered or given up on long before.",
+      "text": "Dropping a partition no longer loses a waiting event: retries now stop after 24 hours, as in ADR 0005, so nothing in a 14-day-old partition is still waiting. **Storage** says so."
+    }
+  ]
+}

@@ -62,6 +62,7 @@ import { useShownDocument } from "./useShownDocument";
 import { useStatusMessage } from "./useStatusMessage";
 import { unreadCount } from "./reads";
 import { useMarkReadWhenShown, useReads, useWhenShown } from "./useReads";
+import { workingText } from "./demo/agent";
 import { IS_DEMO } from "./demo/links";
 import DemoBanner from "./components/DemoBanner";
 import ServerBanner from "./components/ServerBanner";
@@ -1148,6 +1149,8 @@ function AppInner(): React.ReactElement {
   // A browser tab asks for attention for replies to notes too
   useTabAttention(window.markdownApi?.browser === true, repliedText);
   const repliedParts = repliesParts(replied);
+  // The live demo has no agent panel to show its simulated agent at work
+  const demoWorking = useMemo(() => (IS_DEMO ? workingText(marks.byDoc, documents, agents) : null), [marks.byDoc, documents, agents]);
   const showNextReplied = useCallback(() => {
     const note = replied[0];
     if (note === undefined) return;
@@ -2390,7 +2393,13 @@ function AppInner(): React.ReactElement {
           }
         />
         <span className={styles.statusSpacer} />
-        {statusMessage !== null && (
+        {demoWorking !== null && (
+          <span className={styles.statusItem} role="status">
+            {demoWorking}
+          </span>
+        )}
+        {/* "Sent 1 note" gives way to the agent at work on it; an action, as Undo, stays */}
+        {statusMessage !== null && (demoWorking === null || statusMessage.action !== undefined) && (
           <span className={styles.statusItem} role="status">
             {statusMessage.text}
             {statusMessage.action !== undefined && (

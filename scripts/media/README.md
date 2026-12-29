@@ -33,7 +33,8 @@ Claude Code's first decision on the ADR is open with its options.
   for "accepted", then: hover ADR 0004 (hover card), focus docs/specs, open
   the delivery queue spec, two notes (shown inline under their passages)
   and a highlight (private: not sent), a note on the document asking for
-  "accepted", Send review notes: the list, the Text tab, Copy. Then the
+  "accepted", Send review notes: the list, the Text tab, Copy (not **Send**,
+  which the demo's simulated agent would answer by revising the spec). Then the
   notes are sent (dashed underlines, "Sent 3 notes · Undo") and the Marks
   view sums it up. Draws its own cursor. Captures JPEG frames over CDP to
   `out/frames/` and `out/frames.json` (encoding live made the page stall).
