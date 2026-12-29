@@ -1,7 +1,7 @@
 /**
  * DemoBanner — The strip above the live demo (`vite build --mode demo`):
- * says it's a sample repository (with a review round whose agent replies
- * are simulated, and a real agent only in the desktop app), links to the
+ * says it's a sample repository (whose agent is simulated, and a real one
+ * only in the desktop app), links to the
  * docs and back to the download,
  * and resets the demo to how a first visit finds it.
  */
@@ -35,7 +35,7 @@ export default function DemoBanner(): React.ReactElement {
     <div className={styles.banner} role="note">
       <span className={styles.label}>Demo</span>
       <span className={styles.text}>
-        A sample repository, one review round in. Claude Code's replies are simulated: a real agent needs the desktop app.
+        A sample repository, one review round in. Send your notes and a simulated agent answers; a real one needs the desktop app.
         Your notes stay in this browser.
       </span>
       <span className={styles.actions}>

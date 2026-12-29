@@ -17,10 +17,20 @@ import type { MarksStorage } from "./marks";
 export const REVISED_STORAGE_KEY = "folio.demo.revised";
 const VERSION = 1;
 
-/** What the scripted agent does with a document. */
+/** What the simulated agent (agent.ts) does with a document. */
 export interface AgentRound {
   /** The document's text after the round. */
   revision: string;
+  /** Its answers to notes on the passages the revision rewrites. */
+  replies: AgentReply[];
+}
+
+export interface AgentReply {
+  /** The text before the round that a note must be on. */
+  passage: string;
+  /** The text that stands there after it. */
+  replacement: string;
+  text: string;
 }
 
 /** What's kept under REVISED_STORAGE_KEY. */
@@ -98,6 +108,11 @@ export class DemoDocuments {
   /** A document's text now; undefined when it isn't in the bundle. */
   text(id: string): string | undefined {
     return this.revised.has(id) ? this.rounds[id]?.revision : this.texts[id];
+  }
+
+  /** What the agent can still do with a document: undefined when it has no round, or has had it. */
+  round(id: string): AgentRound | undefined {
+    return this.revised.has(id) ? undefined : this.rounds[id];
   }
 
   /** Every document's text now, by id. */

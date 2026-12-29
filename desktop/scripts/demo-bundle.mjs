@@ -2,11 +2,12 @@
 //
 //   demo/build/bundle.json   the documents, their Markdown, the attachments,
 //                            the seed marks, and the versions read before
-//                            the seeded review round
+//                            the seeded review round, and the simulated
+//                            agent's rounds
 //   demo/build/workspace/…   a copy of the demo repository, for images and
 //                            linked files
 //
-// from demo/relay/ and demo/seed-marks.json. It scans with the desktop app's
+// from demo/relay/, demo/seed-marks.json and demo/agent-rounds/. It scans with the desktop app's
 // own scanner (run `npm run build:main` first; `npm run demo:bundle` does),
 // so titles, headings and ids are what the app would show.
 //
@@ -16,13 +17,14 @@
 //   npm run demo:bundle -- --workspace <dir> [--seed <file>] [--out <dir>]
 //
 // Paths are relative to where npm was run. With --workspace, there are no
-// seed marks unless --seed names a file; --out defaults to demo/build/
+// seed marks unless --seed names a file, and no simulated agent; --out defaults to demo/build/
 // either way (`npm run dev:demo` serves another one with FOLIO_DEMO_DATA).
 //
 // Fails when a seed mark's quote or heading isn't in its document, so
 // editing the demo documents can't silently drop a seed mark; and when a
 // version read before the round doesn't differ from the document, or lacks
-// a quote noted on it.
+// a quote noted on it; and when an agent's round doesn't fit its document
+// (agentRounds.mjs).
 
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -30,6 +32,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { agentRound, readAgentRounds } from "./agentRounds.mjs";
 
 const desktop = dirname(dirname(fileURLToPath(import.meta.url)));
 const root = join(desktop, "..");
@@ -44,9 +47,9 @@ const seedFile =
   args.seed !== undefined ? fromCwd(args.seed) : args.workspace === undefined ? join(root, "demo", "seed-marks.json") : null;
 const out = args.out === undefined ? join(root, "demo", "build") : fromCwd(args.out);
 
-const { scanWorkspace, scanAttachments, findDocument } = createRequire(import.meta.url)(
-  join(desktop, "dist", "packages", "core", "src", "scanner.js"),
-);
+const core = (name) => createRequire(import.meta.url)(join(desktop, "dist", "packages", "core", "src", name));
+const { scanWorkspace, scanAttachments, findDocument } = core("scanner.js");
+const { findPassage } = core("sourceMap.js");
 
 // Seed marks carry fixed ids and times, so the bundle only changes when the
 // demo does
@@ -208,9 +211,25 @@ for (const [location, entry] of Object.entries(seed.documents ?? {})) {
   };
 }
 
+// What the simulated agent does with notes on a document; another workspace has no such agent
+let agentRounds;
+if (args.workspace === undefined) {
+  agentRounds = {};
+  try {
+    for (const { location, revision, replies } of readAgentRounds(join(root, "demo", "agent-rounds"))) {
+      const meta = documents.find((doc) => doc.location === location);
+      if (meta === undefined) fail(`an agent round on ${location}, which isn't a demo document`);
+      const noted = (seedMarks[meta.id]?.highlights ?? []).filter((h) => h.note !== null).map((h) => h.quote.exact);
+      agentRounds[meta.id] = agentRound({ location, content: contents[meta.id], revision, replies, noted, findPassage });
+    }
+  } catch (error) {
+    fail(error.message);
+  }
+}
+
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-writeFileSync(join(out, "bundle.json"), JSON.stringify({ workspaceName: basename(workspace), documents, contents, attachments, seedMarks, readVersions }) + "\n");
+writeFileSync(join(out, "bundle.json"), JSON.stringify({ workspaceName: basename(workspace), documents, contents, attachments, seedMarks, readVersions, agentRounds }) + "\n");
 cpSync(workspace, join(out, "workspace"), { recursive: true, filter: (src) => !src.split(/[\\/]/).pop().startsWith(".") });
 
 const marks = Object.values(seedMarks).reduce((n, m) => n + m.bookmarks.length + m.highlights.length, 0);

@@ -1,0 +1,16 @@
+{
+  "$comment": "What the live demo's simulated agent does with notes on docs/specs/rate-limits.md (docs/design/live-demo.md \u00a72). \"revision\" is the document's text after the round, a file beside this one. A note on a \"passage\" gets its \"text\"; \"replacement\" is the text that stands there after the round. desktop/scripts/demo-bundle.mjs checks them.",
+  "revision": "rate-limits.md",
+  "replies": [
+    {
+      "passage": "Limits apply per endpoint, not per tenant, so a tenant with ten endpoints on\nthe Team plan can send 500 deliveries per second in total.",
+      "replacement": "Limits apply per tenant, whatever the number of endpoints",
+      "text": "Limits are now per tenant, shared by all its endpoints. I changed **Limits by plan** and the summary to say so, and kept each plan's totals as they were."
+    },
+    {
+      "passage": "Each endpoint gets a token bucket, so one tenant's burst of events can't",
+      "replacement": "Each tenant gets a token bucket, shared by all its endpoints",
+      "text": "The bucket is now the tenant's, shared by all its endpoints. **Limits by plan** says the same: it contradicted this summary."
+    }
+  ]
+}

@@ -49,6 +49,21 @@ interface Saved {
   documents: Record<string, StoredMarks>;
 }
 
+/** The simulated agent's answer to a note. */
+export interface AgentAnswer {
+  text: string;
+  addressed: boolean;
+  /** The text that now stands where the note's quote was. */
+  passage?: string;
+}
+
+/** The notes of a round that the agent hasn't answered yet, on one document. */
+export interface WaitingNotes {
+  docId: string;
+  highlights: Highlight[];
+  documentNote: boolean;
+}
+
 /** The parts of Storage the store uses (localStorage, or a stand-in in tests). */
 export type MarksStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -260,8 +275,8 @@ export class DemoMarks {
     this.changed(docId);
   }
 
-  /** Record a round of sent notes, as the desktop store does; the demo has no file to fingerprint. */
-  send(docs: readonly SendDocument[], markSent: boolean): SentRound {
+  /** Record a round of sent notes, as the desktop store does, to `agent` or copied; the demo has no file to fingerprint. */
+  send(docs: readonly SendDocument[], markSent: boolean, agent: string | null = null): SentRound {
     const roundId = newId();
     const sent: SendDocument[] = [];
     for (const doc of docs) {
@@ -283,7 +298,7 @@ export class DemoMarks {
       const round: Round = {
         id: roundId,
         at: now(),
-        via: "copy",
+        ...(agent === null ? { via: "copy" } : { via: "send", client: agent, ...(doc.to === undefined ? {} : { to: doc.to }) }),
         sha1: "",
         notes: marks.highlights.filter((h) => wanted.has(h.id)).map((h) => h.id),
         ...(noteSent ? { documentNote: true } : {}),
@@ -308,6 +323,50 @@ export class DemoMarks {
       else delete marks.rounds;
       this.changed(doc.docId);
     }
+  }
+
+  /**
+   * The rounds sent to the agent with notes it hasn't answered, oldest
+   * first: after a reload, those the page was closed on.
+   */
+  waitingRounds(): string[] {
+    const rounds = Object.values(this.documents).flatMap((marks) => (marks.rounds ?? []).filter((r) => r.via === "send"));
+    const ids = new Set(rounds.sort((a, b) => a.at.localeCompare(b.at)).map((r) => r.id));
+    return [...ids].filter((id) => this.waitingNotes(id).length > 0);
+  }
+
+  /** The round's notes still there and not answered since, by document. */
+  waitingNotes(roundId: string): WaitingNotes[] {
+    return this.listed.flatMap(({ id: docId }) => {
+      const marks = this.documents[docId];
+      const round = marks?.rounds?.find((r) => r.id === roundId);
+      if (marks === undefined || round === undefined) return [];
+      const waits = (mark: Highlight | DocumentNote) =>
+        mark.state !== "resolved" && !(mark.replies ?? []).some((r) => r.author.kind === "agent" && r.at > round.at);
+      const highlights = marks.highlights.filter((h) => round.notes.includes(h.id) && waits(h));
+      const documentNote = round.documentNote === true && marks.note !== undefined && waits(marks.note);
+      return highlights.length === 0 && !documentNote ? [] : [{ docId, highlights: structuredClone(highlights), documentNote }];
+    });
+  }
+
+  /** The agent took a round: its notes show as being worked on. */
+  pick(roundId: string): void {
+    for (const marks of Object.values(this.documents)) {
+      for (const round of marks.rounds ?? []) if (round.id === roundId) round.picked ??= now();
+    }
+    this.save();
+  }
+
+  /** The agent's reply to a note (highlightId null: the document's), as the desktop store records it. */
+  answer(docId: string, highlightId: string | null, agent: string, { text, addressed, passage }: AgentAnswer): void {
+    const target = highlightId === null ? this.documents[docId]?.note : this.highlight(docId, highlightId);
+    if (target === undefined) throw new Error("The document has no note");
+    const at = now();
+    target.replies = [...(target.replies ?? []), { id: newId(), author: { kind: "agent", name: agent }, text, at }];
+    target.state = addressed ? "addressed" : "sent";
+    target.updated = at;
+    if (passage !== undefined && "quote" in target) target.passage = { exact: passage, at };
+    this.changed(docId);
   }
 
   /** The visitor's reply to a note (highlightId null: the document's), as the desktop store makes it: the note is open again. */

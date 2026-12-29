@@ -140,7 +140,7 @@ describe("createDemoSource", () => {
 
     beforeEach(() => {
       fetchMock.mockImplementation(
-        async () => new Response(JSON.stringify({ ...bundle, agentRounds: { a: { revision } } }), { status: 200 }),
+        async () => new Response(JSON.stringify({ ...bundle, agentRounds: { a: { revision, replies: [] } } }), { status: 200 }),
       );
     });
 

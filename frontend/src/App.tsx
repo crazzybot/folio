@@ -62,7 +62,7 @@ import { useShownDocument } from "./useShownDocument";
 import { useStatusMessage } from "./useStatusMessage";
 import { unreadCount } from "./reads";
 import { useMarkReadWhenShown, useReads, useWhenShown } from "./useReads";
-import { IS_DEMO, openReviewLoopDocs } from "./demo/links";
+import { IS_DEMO } from "./demo/links";
 import DemoBanner from "./components/DemoBanner";
 import ServerBanner from "./components/ServerBanner";
 import DisplayMenu from "./components/DisplayMenu";
@@ -80,8 +80,9 @@ import type { MessageLinks } from "./messageLinksContext";
 import { lineOfHeading } from "./sourceLines";
 import type { LineRange } from "./sourceLines";
 import { BranchIcon, WorktreeIcon } from "./components/GitIcons";
-import { agentsElsewhere, agentsFor, listed, recipientFor, sessionLabels, useAgents } from "./agents";
+import { agentsElsewhere, agentsFor, listed, recipientFor, sessionLabels } from "./agents";
 import type { Recipients } from "./agents";
+import { useAgents } from "./useAgents";
 import LivePill from "./components/LivePill";
 import { branchSentence, changesById, folderName, isOnBase, repositoryOf, statusBranchText, useGitState, useRound } from "./git";
 import { commitRequest, committer, decisionsSince } from "./round";
@@ -969,13 +970,6 @@ function AppInner(): React.ReactElement {
     };
   }, [marks, sendTo, sendNow, setStatusMessage]);
 
-  // The live demo has no agent: a reply saved there says where one would answer it
-  const demoSaved = useCallback(() => {
-    if (IS_DEMO) {
-      setStatusMessage({ text: "Saved. In the desktop app, Claude Code answers it.", action: { label: "Learn how", run: openReviewLoopDocs } });
-    }
-  }, [setStatusMessage]);
-
   // Changes to the shown document's marks, from the viewer
   const markHandlers = useMemo((): MarkHandlers | undefined => {
     if (contentId === null) return undefined;
@@ -987,8 +981,8 @@ function AppInner(): React.ReactElement {
       setLoop: (id, changes) => void setLoop(contentId, id, changes),
       setSection: (id, section) => void setSection(contentId, id, section),
       takePassage: (id, replacement) => void takePassage(contentId, id, replacement),
-      reply: (id, text, choice, images) => void reply(contentId, id, text, choice, images).then(demoSaved),
-      editReply: (id, replyId, text, choice, images) => void editReply(contentId, id, replyId, text, choice, images).then(demoSaved),
+      reply: (id, text, choice, images) => void reply(contentId, id, text, choice, images),
+      editReply: (id, replyId, text, choice, images) => void editReply(contentId, id, replyId, text, choice, images),
       deleteReply: (id, replyId) => void deleteReply(contentId, id, replyId),
       markSeen: (id) => void markSeen(contentId, id),
       toggleHeadingBookmark: (heading) => void toggleBookmark(contentId, heading),
@@ -1007,7 +1001,7 @@ function AppInner(): React.ReactElement {
           { highlightId: id },
         ),
     };
-  }, [contentId, addMark, recolor, setNote, removeMark, setLoop, setSection, takePassage, reply, editReply, deleteReply, markSeen, toggleBookmark, shownRounds, sendTo, recipients, elsewhere, sendNow, demoSaved]);
+  }, [contentId, addMark, recolor, setNote, removeMark, setLoop, setSection, takePassage, reply, editReply, deleteReply, markSeen, toggleBookmark, shownRounds, sendTo, recipients, elsewhere, sendNow]);
   const shownMarks = contentId === null ? undefined : marks.byDoc.get(contentId);
   const documentBookmarked = shownMarks !== undefined && findBookmark(shownMarks.bookmarks, null) !== undefined;
   // The Marks button: disabled with nothing to list, and the notes waiting on the reader as its count
@@ -2381,14 +2375,19 @@ function AppInner(): React.ReactElement {
             (folders, a search, the Marks view): its menu says where each is and ends it */}
         <LivePill
           agents={agents}
-          onClick={(e) => {
-            const box = e.currentTarget.getBoundingClientRect();
-            void window.markdownApi?.agents.showMenu(
-              agents.map((a) => a.pid),
-              box.left,
-              box.top,
-            );
-          }}
+          // The live demo's simulated agent has no loop to end
+          onClick={
+            IS_DEMO
+              ? undefined
+              : (e) => {
+                  const box = e.currentTarget.getBoundingClientRect();
+                  void window.markdownApi?.agents.showMenu(
+                    agents.map((a) => a.pid),
+                    box.left,
+                    box.top,
+                  );
+                }
+          }
         />
         <span className={styles.statusSpacer} />
         {statusMessage !== null && (

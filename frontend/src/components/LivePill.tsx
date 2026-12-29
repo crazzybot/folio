@@ -17,7 +17,7 @@ export default function LivePill({
   dot = false,
 }: {
   agents: readonly AgentSession[];
-  onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onClick?: ((e: React.MouseEvent<HTMLButtonElement>) => void) | undefined;
   dot?: boolean;
 }): React.ReactElement | null {
   if (agents.length === 0) return null;

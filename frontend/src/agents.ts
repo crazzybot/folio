@@ -1,34 +1,11 @@
 /**
  * agents.ts — Agents in a review loop on the workspace (desktop): which
  * folders they listen on, and which of them get notes sent from a document.
- * The browser and the demo have none.
+ * useAgents.ts lists them.
  */
 
-import { useEffect, useState } from "react";
 import { sessionLabels as labelSessions } from "../../packages/core/src/sessionLabels";
 import type { AgentSession } from "./types";
-
-/** The agents in a loop now; [] outside the desktop app. */
-export function useAgents(): readonly AgentSession[] {
-  const [sessions, setSessions] = useState<readonly AgentSession[]>([]);
-  useEffect(() => {
-    const api = window.markdownApi;
-    if (!api) return;
-    let live = true;
-    api.agents.list().then(
-      (initial) => {
-        if (live) setSessions(initial);
-      },
-      () => {},
-    );
-    const unsubscribe = api.agents.onChange(setSessions);
-    return () => {
-      live = false;
-      unsubscribe();
-    };
-  }, []);
-  return sessions;
-}
 
 /** The agents that take notes from the document at `location`. */
 export function agentsFor(sessions: readonly AgentSession[], location: string): AgentSession[] {

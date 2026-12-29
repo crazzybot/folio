@@ -24,8 +24,10 @@ server, nothing to keep running, and every visitor's marks are their own.
 | Documents | A JSON bundle made at build time with the desktop app's scanner, so titles, headings and ids match the app exactly |
 | Search | In the browser, mirroring `packages/core/src/search.ts`, as the desktop app mirrors the backend |
 | Marks | `localStorage`, per visitor. No validation beyond what the UI already ensures: nothing is shared, so nothing to protect |
-| First visit | A few marks are already there (two notes, a highlight, a bookmark), so the Marks view and Copy review notes have something to show. The two notes were sent in a review round, and a coding agent's replies are there: one note addressed, one answered with a question. The agent also left a decision of its own on ADR 0003 (whether to leave room for public keys), waiting for the visitor to pick an option. The agent revised ADR 0003 in that round, so it starts as changed since you read it. **Reset demo** brings all of it back |
-| Simulated replies | Written in `demo/seed-marks.json`, by an agent named "Claude Code (demo)", and the demo banner says the replies are simulated and that a real agent needs the desktop app: a visitor shouldn't take them for a real agent at work. Where a visitor would reach for the agent, the demo says where it is: the **Send review notes** dialog has a line on **Send** in the desktop app, and a saved reply's status message ("Saved. In the desktop app, Claude Code answers it.") links to the review loop's guide (`frontend/src/demo/links.ts`) |
+| First visit | A few marks are already there (two notes, a highlight, a bookmark), so the Marks view and **Send** have something to show. One note, on ADR 0003, was sent in a review round: a coding agent addressed it and revised the ADR, so it starts as changed since you read it. The other, on the rate limits spec, is ready to send. The agent also left a decision and questions of its own, waiting for the visitor. **Reset demo** brings all of it back |
+| Simulated agent | **Send** works as in the app: a session named "Claude Code (demo)" is always in a review loop, and a script in the page (`frontend/src/demo/agent.ts`) takes the notes after 2 seconds, and revises and answers 4 seconds later. No model, no server and no key, so it costs nothing per visitor |
+| What it answers | Only a note on a passage a prepared revision rewrites (`demo/agent-rounds/`) gets a prepared answer. Any other note, and any after the document's one round, gets a reply saying the agent is simulated and what a real one would do: never a made-up answer to text the script didn't expect. With no note on such a passage, the document isn't revised |
+| Not taken for a real one | The banner, the **Send review notes** dialog and those replies say the agent is simulated, and that a real one needs the desktop app |
 | Routing | `HashRouter` (`/folio/demo/#/doc/…`) and a relative base, so deep links survive a reload on Pages (which has no SPA fallback for a subfolder) and the demo works under any path or a custom domain later |
 | Content | The Relay repository from the video, extended, committed in `demo/relay/` |
 | Built from | `main`, on every push that touches the frontend or the demo. It can run ahead of the latest release, so a visitor may try a feature the download doesn't have yet. Building from the release tag is the fix if that starts to matter |
@@ -67,12 +69,18 @@ as the check.
   `readVersions` (id → the text read before the seeded round, and when).
 - **Documents** (`documents.ts`): the bundle's, or a prepared revision in
   place of one (`agentRounds` in the bundle, id → its text after the
-  round; optional, and the published bundle has none). The title, headings
+  round, and the replies). The title, headings
   and metadata of a revised document come from its new text, with the
   scanner's own functions. `localStorage` keeps which documents are
   revised, not their text. A revision or a reset calls the listeners of
   `onWorkspaceChange`, as a file changing on disk does in the app, so the
   open document, the list, the marks and the read records reload.
+- **Agent** (`agent.ts`): works through a round sent to it, from the marks
+  alone. The round is recorded as `via: "send"`, so the notes show as sent,
+  then taken, then answered, with the app's own UI. A note belongs to a
+  prepared reply when they share a source line. A round the page was closed
+  on is answered on the next visit. A bundle without `agentRounds` (another
+  workspace's, for a recording) has no agent, and the dialog offers **Copy**.
 - **Search** (`search.ts`): `searchContent()` and its snippet rules mirrored
   from `packages/core/src/search.ts` (same limits: 2–200 characters, 200 results,
   3 snippets). A test runs both on the same inputs, so they can't drift.
@@ -118,6 +126,14 @@ as the check.
   with the version read before the round (`demo/read-versions/`); the build
   fails when it's the same as the document or lacks a quote noted on it.
 
+- `demo/agent-rounds/`: the simulated agent's rounds. For a document,
+  `<its path>.json` names its `revision` (a file beside it) and `replies`:
+  the `passage` a note must be on, the `replacement` that stands there
+  after, and the `text`. `desktop/scripts/agentRounds.mjs` fails the build
+  when a passage isn't in the document or is still in the revision, a
+  replacement isn't in the revision, or a seeded note loses its passage
+  without a reply.
+
 ## 4. Demo build
 
 - `frontend`: `npm run build:demo` → `vite build --mode demo --base ./`,
@@ -127,8 +143,7 @@ as the check.
   address with no document opens the sample repository's README (its id
   comes from the bundle at build time). Links to other documents get their
   `href` from the router, so a new tab or a copied link uses `#/doc/…` too.
-- **Banner** above the app, demo mode only: "Demo with a sample repository.
-  Your marks stay in this browser." with **Download Folio** (back to the
+- **Banner** above the app, demo mode only: what the demo is, and that its agent is simulated, with **Download Folio** (back to the
   site) and **Reset demo** (clears the demo's marks and view preferences,
   then reloads).
 - View preferences use the existing `localStorage` keys. They're per origin,

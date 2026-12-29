@@ -10,7 +10,8 @@
  */
 
 import type { DataSource } from "../dataSource";
-import type { DocumentContent, DocumentMeta } from "../types";
+import { DEMO_AGENT, runAgent } from "./agent";
+import type { AgentSession, DocumentContent, DocumentMeta } from "../types";
 import { DemoDocuments, type AgentRound } from "./documents";
 import { DemoMarks, type MarksStorage, type StoredMarks } from "./marks";
 import { DemoReads, sha1Of, type ReadVersionSeed } from "./reads";
@@ -29,7 +30,7 @@ export interface DemoBundle {
   seedMarks: Record<string, StoredMarks>;
   /** Versions read before the seeded review round, by document id: those start as changed. */
   readVersions?: Record<string, ReadVersionSeed>;
-  /** What the scripted agent does with a document it's sent notes on, by document id. */
+  /** What the simulated agent does with a document it's sent notes on, by document id; missing: the demo has no agent. */
   agentRounds?: Record<string, AgentRound>;
 }
 
@@ -44,6 +45,8 @@ interface Loaded {
 export interface DemoSource extends DataSource {
   /** Put a document's prepared revision in place, as an agent's edit would; false when it has none, or is revised already. */
   revise(docId: string): Promise<boolean>;
+  /** The simulated agent, in a review loop on the whole workspace; null in a demo without one. */
+  agent(): Promise<AgentSession | null>;
   /** Back to the original documents, the seed marks and the first visit's read records. */
   reset(): Promise<void>;
 }
@@ -75,10 +78,13 @@ export function createDemoSource(base: string, storage: MarksStorage | null = br
         if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
         const bundle = (await res.json()) as DemoBundle;
         const documents = new DemoDocuments(bundle.documents, bundle.contents, bundle.agentRounds ?? {}, storage);
+        const marks = new DemoMarks(bundle.documents, bundle.seedMarks, storage);
+        // Sent before a reload, and not answered yet
+        if (bundle.agentRounds !== undefined) for (const round of marks.waitingRounds()) void runAgent(round, documents, marks, changed);
         return {
           bundle,
           documents,
-          marks: new DemoMarks(bundle.documents, bundle.seedMarks, storage),
+          marks,
           reads: new DemoReads(documents, storage, bundle.readVersions),
         };
       })
@@ -141,13 +147,22 @@ export function createDemoSource(base: string, storage: MarksStorage | null = br
       // The demo's documents never move or disappear, so no marks are ever missing
       relink: async () => undefined,
       forget: async () => undefined,
-      send: async (docs, markSent) => (await marks()).send(docs, markSent),
+      send: async (docs, markSent, agent) => {
+        const now = await load();
+        const round = now.marks.send(docs, markSent, agent ?? null);
+        if (agent != null) void runAgent(round.roundId, now.documents, now.marks, changed);
+        return round;
+      },
       unsend: async (round) => (await marks()).unsend(round),
       reply: async (docId, highlightId, text, choice) => (await marks()).reply(docId, highlightId, text, choice),
       editReply: async (docId, highlightId, replyId, text, choice) =>
         (await marks()).editReply(docId, highlightId, replyId, text, choice),
       deleteReply: async (docId, highlightId, replyId) => (await marks()).deleteReply(docId, highlightId, replyId),
       markSeen: async (docId, highlightId, status) => (await marks()).markSeen(docId, highlightId, status ?? null),
+    },
+    agent: async () => {
+      const { agentRounds, workspaceName } = await bundle();
+      return agentRounds === undefined ? null : { ...DEMO_AGENT, root: workspaceName ?? "" };
     },
     revise: async (docId) => {
       const revised = (await documents()).revise(docId);

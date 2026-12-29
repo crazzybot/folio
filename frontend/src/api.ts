@@ -2,6 +2,7 @@ import type { DataSource, HighlightChanges, NoteChanges, WorkspaceInfo } from ".
 import { createDemoSource } from "./demo/source";
 import { folderName } from "./git";
 import type {
+  AgentSession,
   Bookmark,
   BookmarkHeading,
   DocumentContent,
@@ -344,6 +345,11 @@ export async function deleteNoteReply(docId: string, highlightId: string | null,
 /** Record that the user saw a note's thread; for the document's note, with the document's status then. */
 export async function markNoteSeen(docId: string, highlightId: string | null, status: string | null = null): Promise<void> {
   return source.marks.markSeen(docId, highlightId, status);
+}
+
+/** Live demo: its simulated agent. Elsewhere null: agents come from the desktop API (agents.ts). */
+export async function fetchDemoAgent(): Promise<AgentSession | null> {
+  return (await demo?.agent()) ?? null;
 }
 
 /** Live demo: back to the documents, marks and read records a first visit starts with. Elsewhere, nothing. */

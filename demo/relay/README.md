@@ -5,8 +5,9 @@ them and retries until the receiver accepts them.
 
 This is a **sample repository for the Folio demo**. Its documents were
 written the way coding agents write them: confident, complete-looking and
-worth a careful read. Try highlighting a claim you doubt, add a note, and
-copy your notes for the agent from the clipboard button in the header.
+worth a careful read. Highlight a claim you doubt and add a note, or start
+with the note already on [[rate-limits|Per-tenant rate limits]], then click
+**Send**: a simulated agent revises the spec and answers.
 
 ## Where to start
 
