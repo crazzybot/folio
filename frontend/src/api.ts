@@ -1,7 +1,10 @@
 import type { DataSource, HighlightChanges, NoteChanges, WorkspaceInfo } from "./dataSource";
+import { GUIDE_KEYS, IS_GUIDE } from "./demo/links";
+import type { GuideState } from "./demo/guide";
 import { createDemoSource } from "./demo/source";
 import { folderName } from "./git";
 import type {
+  AgentSession,
   Bookmark,
   BookmarkHeading,
   DocumentContent,
@@ -34,6 +37,7 @@ function desktopSource(api: NonNullable<Window["markdownApi"]>): DataSource {
     searchDocuments: (query) => api.searchDocuments(query),
     workspaceFileUrl: (encoded) => api.workspaceFileBaseUrl + encoded,
     getDocumentContent: (id) => api.getDocumentContent(id),
+    onWorkspaceChange: (callback) => api.onWorkspaceChange(callback),
     files: {
       list: (folder) => api.files.list(folder),
       content: (location, showSecret) => api.files.content(location, showSecret),
@@ -90,6 +94,7 @@ const unavailableSource: DataSource = {
   searchDocuments: unavailable,
   workspaceFileUrl: () => "",
   getDocumentContent: unavailable,
+  onWorkspaceChange: () => () => undefined,
   files: null,
   reads: {
     list: unavailable,
@@ -122,10 +127,16 @@ const unavailableSource: DataSource = {
 // In the desktop app the documents come over IPC; the live demo
 // (`vite build --mode demo`) brings its own. Other builds leave the demo
 // out: the mode is a constant, so its branch is dropped.
-const demo = import.meta.env.MODE === "demo" ? createDemoSource(import.meta.env.BASE_URL) : null;
+const demoSource = (base: string) => (IS_GUIDE ? createDemoSource(`${base}guide/`, undefined, GUIDE_KEYS) : createDemoSource(base));
+const demo = import.meta.env.MODE === "demo" ? demoSource(import.meta.env.BASE_URL) : null;
 const source: DataSource = demo ?? (window.markdownApi ? desktopSource(window.markdownApi) : unavailableSource);
 
 // ─── Documents ────────────────────────────────────────────────────────────────
+
+/** Call `callback` when the workspace's documents change; returns an unsubscribe function. */
+export function onWorkspaceChange(callback: () => void): () => void {
+  return source.onWorkspaceChange(callback);
+}
 
 export async function fetchDocuments(): Promise<DocumentMeta[]> {
   return source.listDocuments();
@@ -339,7 +350,26 @@ export async function markNoteSeen(docId: string, highlightId: string | null, st
   return source.marks.markSeen(docId, highlightId, status);
 }
 
-/** Live demo: back to the marks a first visit starts with. Elsewhere, nothing. */
-export async function resetDemoMarks(): Promise<void> {
-  await demo?.resetMarks();
+/** Live demo: its simulated agent. Elsewhere null: agents come from the desktop API (agents.ts). */
+export async function fetchDemoAgent(): Promise<AgentSession | null> {
+  return (await demo?.agent()) ?? null;
+}
+
+/** The demo's guide: where it is; null elsewhere, the sample repository included. */
+export async function fetchGuide(): Promise<GuideState | null> {
+  return (await demo?.guide()) ?? null;
+}
+
+/** The demo's guide: run its step's prompt, or skip the step. Resolves when the step's documents are there. */
+export async function runGuide(): Promise<void> {
+  await demo?.runGuide();
+}
+
+export async function skipGuide(): Promise<void> {
+  await demo?.skipGuide();
+}
+
+/** Live demo: back to the documents, marks and read records a first visit starts with. Elsewhere, nothing. */
+export async function resetDemoData(): Promise<void> {
+  await demo?.reset();
 }

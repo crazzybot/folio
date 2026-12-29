@@ -78,7 +78,7 @@ describe("createDemoSource", () => {
     // Read now, then reset: changed again
     await source.reads.mark("a", a?.sha1 ?? "");
     expect(await source.reads.snapshot("a")).toBe(bundle.contents["a"]);
-    await source.resetMarks();
+    await source.reset();
     expect((await source.reads.list())[0]?.read?.sha1 === a?.sha1).toBe(false);
   });
 
@@ -115,7 +115,7 @@ describe("createDemoSource", () => {
     const anchor = { quote: { exact: "lease", prefix: "The ", suffix: " expires" }, position: { start: 10, end: 15 } };
     await source.marks.addHighlight("a", { ...anchor, color: "yellow", note: "Hm" });
     expect((await source.marks.list()).documents.map((d) => d.docId)).toEqual(["a"]);
-    await source.resetMarks();
+    await source.reset();
     expect((await source.marks.list()).documents).toEqual([]);
   });
 
@@ -124,5 +124,102 @@ describe("createDemoSource", () => {
     const source = createDemoSource("./", null);
     await expect(source.listDocuments()).rejects.toThrow("HTTP 503");
     expect(await source.listDocuments()).toHaveLength(2);
+  });
+
+  describe("a revised document", () => {
+    const revision = "---\nstatus: accepted\n---\n# Alpha, revised\n\nThe grant expires.\n\n## Renewal\n";
+
+    function memory() {
+      const saved = new Map<string, string>();
+      return {
+        getItem: (key: string) => saved.get(key) ?? null,
+        setItem: (key: string, value: string) => void saved.set(key, value),
+        removeItem: (key: string) => void saved.delete(key),
+      };
+    }
+
+    beforeEach(() => {
+      fetchMock.mockImplementation(
+        async () => new Response(JSON.stringify({ ...bundle, agentRounds: { a: { revision, replies: [] } } }), { status: 200 }),
+      );
+    });
+
+    it("shows its new text everywhere, and tells the app once", async () => {
+      const source = createDemoSource("./", null);
+      const onChange = vi.fn();
+      source.onWorkspaceChange(onChange);
+      expect(await source.revise("a")).toBe(true);
+      expect(onChange).toHaveBeenCalledOnce();
+      expect((await source.getDocumentContent("a")).content).toBe(revision);
+      const [a, b] = await source.listDocuments();
+      expect([a?.id, a?.title, a?.headings.map((h) => h.text), a?.meta?.status]).toEqual([
+        "a",
+        "Alpha, revised",
+        ["Alpha, revised", "Renewal"],
+        "accepted",
+      ]);
+      expect(b).toEqual(bundle.documents[1]);
+      expect((await source.searchDocuments("grant")).map((r) => r.id)).toEqual(["a"]);
+      expect((await source.searchDocuments("lease")).map((r) => r.id)).toEqual(["b"]);
+    });
+
+    it("is changed since read, with the version read to compare", async () => {
+      const source = createDemoSource("./", null);
+      await source.reads.list();
+      await source.revise("a");
+      const a = (await source.reads.list())[0];
+      expect(a?.read?.sha1 === a?.sha1).toBe(false);
+      expect(await source.reads.snapshot("a")).toBe(bundle.contents["a"]);
+      await source.reads.mark("a", a?.sha1 ?? "");
+      expect(await source.reads.snapshot("a")).toBe(revision);
+    });
+
+    it("has nothing to do without a revision, or a second time", async () => {
+      const source = createDemoSource("./", null);
+      const onChange = vi.fn();
+      const unsubscribe = source.onWorkspaceChange(onChange);
+      expect(await source.revise("b")).toBe(false);
+      expect(await source.revise("zzz")).toBe(false);
+      expect(onChange).not.toHaveBeenCalled();
+      unsubscribe();
+      expect(await source.revise("a")).toBe(true);
+      expect(await source.revise("a")).toBe(false);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("stays revised after a reload, until the demo no longer has the revision", async () => {
+      const storage = memory();
+      await createDemoSource("./", storage).revise("a");
+      expect((await createDemoSource("./", storage).getDocumentContent("a")).content).toBe(revision);
+      fetchMock.mockImplementation(async () => new Response(JSON.stringify(bundle), { status: 200 }));
+      expect((await createDemoSource("./", storage).getDocumentContent("a")).content).toBe(bundle.contents["a"]);
+    });
+
+    it("goes back to the original on reset, read as on a first visit", async () => {
+      const storage = memory();
+      const source = createDemoSource("./", storage);
+      await source.reads.list();
+      await source.revise("a");
+      const onChange = vi.fn();
+      source.onWorkspaceChange(onChange);
+      await source.reset();
+      expect(onChange).toHaveBeenCalledOnce();
+      expect(await source.listDocuments()).toEqual(bundle.documents);
+      expect((await source.getDocumentContent("a")).content).toBe(bundle.contents["a"]);
+      const a = (await source.reads.list())[0];
+      expect(a?.read?.sha1 === a?.sha1).toBe(true);
+      expect((await createDemoSource("./", storage).getDocumentContent("a")).content).toBe(bundle.contents["a"]);
+    });
+
+    it("is kept in memory when storage refuses", async () => {
+      const refuse = () => {
+        throw new Error("blocked");
+      };
+      const source = createDemoSource("./", { getItem: refuse, setItem: refuse, removeItem: refuse });
+      expect(await source.revise("a")).toBe(true);
+      expect((await source.getDocumentContent("a")).content).toBe(revision);
+      await source.reset();
+      expect((await source.getDocumentContent("a")).content).toBe(bundle.contents["a"]);
+    });
   });
 });

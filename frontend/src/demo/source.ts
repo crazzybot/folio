@@ -1,15 +1,21 @@
 /**
  * demo/source.ts — The live demo's data source: the whole workspace comes
  * from a bundle made at build time (desktop/scripts/demo-bundle.mjs), search
- * runs in the page and marks are kept in the browser. No server.
+ * runs in the page, and marks and which documents were revised are kept in
+ * the browser. No server.
  *
  * Next to the app, the build publishes:
  *   bundle.json     the documents, their Markdown, attachments and seed marks
  *   workspace/…     the demo repository's files, for images and linked files
+ *   guide/…         the same two for the guide's project (`?guide`), and
+ *                   app/, the app it builds
  */
 
 import type { DataSource } from "../dataSource";
-import type { DocumentContent, DocumentMeta } from "../types";
+import { DEMO_AGENT, reviseDocuments, runAgent, type Work } from "./agent";
+import type { AgentSession, DocumentContent, DocumentMeta } from "../types";
+import { DemoDocuments, type AgentRound, type GuideStage } from "./documents";
+import { DemoGuide, type GuideScript, type GuideState } from "./guide";
 import { DemoMarks, type MarksStorage, type StoredMarks } from "./marks";
 import { DemoReads, sha1Of, type ReadVersionSeed } from "./reads";
 import { searchDocuments } from "./search";
@@ -27,11 +33,40 @@ export interface DemoBundle {
   seedMarks: Record<string, StoredMarks>;
   /** Versions read before the seeded review round, by document id: those start as changed. */
   readVersions?: Record<string, ReadVersionSeed>;
+  /** What the simulated agent does with a document it's sent notes on, by document id; missing: the demo has no agent. */
+  agentRounds?: Record<string, AgentRound>;
+  /** The stages the guide's project goes through; missing in the sample repository's. */
+  stages?: GuideStage[];
+  /** What the guide's panel and agent say, with the stages. */
+  guide?: GuideScript;
+}
+
+/** The bundle, and what the visitor's browser keeps over it. */
+interface Loaded {
+  bundle: DemoBundle;
+  documents: DemoDocuments;
+  marks: DemoMarks;
+  reads: DemoReads;
+  /** Null in the sample repository. */
+  guide: DemoGuide | null;
+  /** What the agent does with a document's notes. */
+  work: Work;
 }
 
 export interface DemoSource extends DataSource {
-  /** Back to the seed marks and the first visit's read records. */
-  resetMarks(): Promise<void>;
+  /** Put a document's prepared revision in place, as an agent's edit would; false when it has none, or is revised already. */
+  revise(docId: string): Promise<boolean>;
+  /** Take the guide's project to a stage, 1 the first (documents.ts, advance); false when it's there already, or has none. */
+  advance(stage: number, choice?: number): Promise<boolean>;
+  /** Where the guide is; null in the sample repository. */
+  guide(): Promise<GuideState | null>;
+  /** Run the prompt of the guide's step, or skip the step: resolves when its documents are there. */
+  runGuide(): Promise<void>;
+  skipGuide(): Promise<void>;
+  /** The simulated agent, in a review loop on the whole workspace; null in a demo without one. */
+  agent(): Promise<AgentSession | null>;
+  /** Back to the original documents, the seed marks and the first visit's read records. */
+  reset(): Promise<void>;
 }
 
 /** localStorage, or null where reading it throws (blocked storage). */
@@ -43,23 +78,48 @@ function browserStorage(): MarksStorage | null {
   }
 }
 
+/** `storage` with the "folio." its keys start with replaced by `keys`: a demo workspace's own. */
+function withKeys(storage: MarksStorage, keys: string): MarksStorage {
+  const own = (key: string) => key.replace(/^folio\./, keys);
+  return {
+    getItem: (key) => storage.getItem(own(key)),
+    setItem: (key, value) => storage.setItem(own(key), value),
+    removeItem: (key) => storage.removeItem(own(key)),
+  };
+}
+
 /**
  * @param base    where the bundle and workspace/ are, ending in "/"
- * @param storage where marks are kept; null keeps them in memory
+ * @param browser where marks are kept; null keeps them in memory
+ * @param keys    what its keys there start with (links.ts, GUIDE_KEYS)
  */
-export function createDemoSource(base: string, storage: MarksStorage | null = browserStorage()): DemoSource {
-  let loaded: Promise<{ bundle: DemoBundle; marks: DemoMarks; reads: DemoReads }> | null = null;
+export function createDemoSource(base: string, browser: MarksStorage | null = browserStorage(), keys = "folio."): DemoSource {
+  const storage = browser === null ? null : withKeys(browser, keys);
+  let loaded: Promise<Loaded> | null = null;
+  const listeners = new Set<() => void>();
+  const changed = () => {
+    for (const listener of [...listeners]) listener();
+  };
 
   // Fetched on first use; a failed fetch is retried on the next call
-  function load(): Promise<{ bundle: DemoBundle; marks: DemoMarks; reads: DemoReads }> {
+  function load(): Promise<Loaded> {
     loaded ??= fetch(`${base}bundle.json`)
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
         const bundle = (await res.json()) as DemoBundle;
+        const documents = new DemoDocuments(bundle.documents, bundle.contents, bundle.agentRounds ?? {}, storage, bundle.stages);
+        const marks = new DemoMarks(() => documents.list(), bundle.seedMarks, storage);
+        const guide = bundle.guide === undefined ? null : new DemoGuide(bundle.guide, documents, marks, changed);
+        const work = guide?.work ?? reviseDocuments(documents);
+        // Sent before a reload, and not answered yet
+        if (bundle.agentRounds !== undefined) for (const round of marks.waitingRounds()) void runAgent(round, work, marks, changed);
         return {
           bundle,
-          marks: new DemoMarks(bundle.documents, bundle.seedMarks, storage),
-          reads: new DemoReads(bundle.documents, bundle.contents, storage, bundle.readVersions),
+          documents,
+          marks,
+          reads: new DemoReads(documents, storage, bundle.readVersions),
+          guide,
+          work,
         };
       })
       .catch((err: unknown) => {
@@ -70,6 +130,7 @@ export function createDemoSource(base: string, storage: MarksStorage | null = br
   }
 
   const bundle = async () => (await load()).bundle;
+  const documents = async () => (await load()).documents;
   const marks = async () => (await load()).marks;
   const reads = async () => (await load()).reads;
 
@@ -78,19 +139,25 @@ export function createDemoSource(base: string, storage: MarksStorage | null = br
       const name = (await bundle()).workspaceName;
       return name === undefined ? null : { name, path: null };
     },
-    listDocuments: async () => structuredClone((await bundle()).documents),
+    listDocuments: async () => (await documents()).list(),
     listAttachments: async () => [...(await bundle()).attachments],
     searchDocuments: async (query) => {
-      const { documents, contents } = await bundle();
-      return searchDocuments(documents, contents, query);
+      const now = await documents();
+      return searchDocuments(now.list(), now.contents(), query);
     },
     workspaceFileUrl: (encoded) => `${base}workspace/${encoded}`,
     // Only the sample's documents are in the bundle
     files: null,
     getDocumentContent: async (id): Promise<DocumentContent> => {
-      const content = (await bundle()).contents[id];
+      const content = (await documents()).text(id);
       if (content === undefined) throw new Error(`Document '${id}' not found`);
       return { id, content, sha1: await sha1Of(content) };
+    },
+    onWorkspaceChange: (callback) => {
+      // Its own function, so the same callback can subscribe twice
+      const listener = () => callback();
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
     },
     reads: {
       list: async () => (await reads()).list(),
@@ -114,7 +181,12 @@ export function createDemoSource(base: string, storage: MarksStorage | null = br
       // The demo's documents never move or disappear, so no marks are ever missing
       relink: async () => undefined,
       forget: async () => undefined,
-      send: async (docs, markSent) => (await marks()).send(docs, markSent),
+      send: async (docs, markSent, agent) => {
+        const now = await load();
+        const round = now.marks.send(docs, markSent, agent ?? null);
+        if (agent != null) void runAgent(round.roundId, now.work, now.marks, changed);
+        return round;
+      },
       unsend: async (round) => (await marks()).unsend(round),
       reply: async (docId, highlightId, text, choice) => (await marks()).reply(docId, highlightId, text, choice),
       editReply: async (docId, highlightId, replyId, text, choice) =>
@@ -122,11 +194,34 @@ export function createDemoSource(base: string, storage: MarksStorage | null = br
       deleteReply: async (docId, highlightId, replyId) => (await marks()).deleteReply(docId, highlightId, replyId),
       markSeen: async (docId, highlightId, status) => (await marks()).markSeen(docId, highlightId, status ?? null),
     },
-    // The marks and the read records: the seeded round shows again
-    resetMarks: async () => {
+    agent: async () => {
+      const { agentRounds, workspaceName } = await bundle();
+      return agentRounds === undefined ? null : { ...DEMO_AGENT, root: workspaceName ?? "" };
+    },
+    revise: async (docId) => {
+      const revised = (await documents()).revise(docId);
+      if (revised) changed();
+      return revised;
+    },
+    advance: async (stage, choice) => {
+      const advanced = (await documents()).advance(stage, choice);
+      if (advanced) changed();
+      return advanced;
+    },
+    guide: async () => {
+      const state = (await load()).guide?.state();
+      return state === undefined ? null : { ...state, app: `${base}app/index.html?cents=${encodeURIComponent(state.cents)}${state.tip ? "&tip" : ""}` };
+    },
+    runGuide: async () => (await load()).guide?.run(),
+    skipGuide: async () => (await load()).guide?.skip(),
+    // Together, so the seeded round shows again as on a first visit
+    reset: async () => {
       const loaded = await load();
+      loaded.guide?.stop();
+      loaded.documents.reset();
       loaded.reads.reset();
-      return loaded.marks.reset();
+      loaded.marks.reset();
+      changed();
     },
   };
 }

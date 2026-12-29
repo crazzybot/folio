@@ -65,4 +65,12 @@ your editor or the pull request.
 
 The [live demo](https://crazzybot.github.io/folio/demo/) opens a sample
 repository of specs and ADRs in your browser, with nothing to install. Your
-highlights and notes stay in that browser.
+highlights and notes stay in that browser. **Send** gives them to a
+simulated agent, so you can watch a review round; a real one needs the
+desktop app.
+
+To see the whole way from an idea to code, click **Build a sample app** in
+the banner, or open [the guide](https://crazzybot.github.io/folio/demo/?guide).
+In about five minutes you review a draft spec, accept it, watch its plan
+being built, and use the app that comes out. The agent is simulated there
+too.

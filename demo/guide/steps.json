@@ -1,0 +1,94 @@
+{
+  "$comment": "The demo's guide (demo/?guide): the stages its project goes through, in order, and what the panel and the simulated agent say. Each folder in stages/ has the documents that stage adds or replaces. {{name}} in one stands for the text of the option the visitor chose. An option's \"label\" is its choice on the agent's decision, and \"cents\" what it's called in app/index.html. The decision is the agent's note on the first stage's document; a visitor's note on the \"suggested\" passage gets the prepared answer. \"change\" is the note the visitor sends on the built spec, on its passage; any note there with its \"word\" gets the change too. The panel's steps are in the order of frontend/src/demo/guide.ts (stepAt). desktop/scripts/guide.mjs checks it all.",
+  "options": [
+    {
+      "label": "The first people pay one cent more each",
+      "cents": "spread",
+      "rule": "The first people on the list pay one cent more each, until none are left.",
+      "example": "16.67, 16.67 and 16.66.",
+      "reason": "No two people are more than a cent apart."
+    },
+    {
+      "label": "The first person pays all of them",
+      "cents": "first",
+      "rule": "The first person on the list pays all of them.",
+      "example": "16.68, 16.66 and 16.66.",
+      "reason": "Everyone else pays the same amount, which is easier to ask for."
+    }
+  ],
+  "stages": [
+    "1-draft",
+    "2-reviewed",
+    "3-planned",
+    "4-built",
+    "5-changed"
+  ],
+  "decision": {
+    "document": "docs/specs/split.md",
+    "passage": "The first people on the list pay one cent more each",
+    "note": "The README leaves this open. For 50.00 and three people, 2 cents are left. Who pays them?"
+  },
+  "suggested": {
+    "document": "docs/specs/split.md",
+    "passage": "Currencies: the page shows amounts, without a symbol.",
+    "reply": "The amounts split the same way in every currency, so without a symbol the page works anywhere and has nothing to set up. I left the spec as it is."
+  },
+  "replies": {
+    "chosen": "**Splitting** now has your choice, with the example worked out again.",
+    "skipped": "You skipped this step, so I took the first option.",
+    "words": "I'm simulated, so I can only act on one of the options. In the desktop app, your coding agent would take your own words.",
+    "accepted": "The spec is accepted. I added a **Plan** to it: four tasks, in the order to build them.",
+    "undecided": "There's still a decision open on the spec: who pays the cents left over. Pick an option there, then send this again."
+  },
+  "steps": [
+    {
+      "title": "Describe",
+      "text": "**Split** is only an idea so far: its README is all there is. Ask the agent to write it up as a spec, before anything is built.",
+      "command": "/folio:draft a bill splitter",
+      "yours": "Type `/folio:draft` and what you want to build in your coding agent."
+    },
+    {
+      "title": "Review",
+      "text": "The agent wrote a draft, and left a decision on it: who pays the odd cents. Click the highlighted text under **Splitting** and pick an option.\n\nYou can add a note of your own too: select the line on currencies, at the end, and ask why there's no symbol. Then click **Send**.",
+      "yours": "The same. **Send** gives your notes to your own agent."
+    },
+    {
+      "title": "Accept",
+      "text": "The spec has your choice now. When it says what you want, click its status at the top, change it to **accepted** and send it. The agent then plans the work.",
+      "yours": "Accept the spec, then type `/folio:plan`."
+    },
+    {
+      "title": "Build",
+      "text": "The spec ends with a **Plan** now. Ask the agent to build it, and watch it tick the tasks.",
+      "command": "/folio:implement",
+      "yours": "Type `/folio:implement`. Questions come back as notes on the spec."
+    },
+    {
+      "title": "Run",
+      "text": "Split is built. Open it and split 50.00 between three people: the odd cents go where you decided. Close it to go on.",
+      "yours": "Run your project as you always do."
+    },
+    {
+      "title": "Change",
+      "text": "Using an app is when you notice what's missing. Say it on the spec, where the rest was decided: the agent changes the spec and the app together.",
+      "yours": "Send another note, or describe a larger change with `/folio:build`: it builds first and writes the specs as it goes."
+    },
+    {
+      "title": "Your project",
+      "text": "You went from an idea to a working app, and its spec says what was decided and why. To work this way with your own coding agent, install Folio, then type these in Claude Code, in your project's folder:",
+      "commands": [
+        "/plugin marketplace add crazzybot/folio",
+        "/plugin install folio@folio",
+        "/folio:draft"
+      ],
+      "yours": "`/folio:draft` starts with a spec, as you did here. `/folio:build` does all the steps in one go."
+    }
+  ],
+  "change": {
+    "document": "docs/specs/split.md",
+    "passage": "an amount above zero, with up to two decimals",
+    "note": "Add a tip, as a percentage of the total.",
+    "word": "tip",
+    "reply": "Added it to **Input** and **Splitting**, and to the app: open it again to see the field. The tip goes on before the split, so the amounts still add up."
+  }
+}

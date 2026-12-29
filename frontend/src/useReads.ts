@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchReads, markFolderRead, markRead, markUnread } from "./api";
+import { fetchReads, markFolderRead, markRead, markUnread, onWorkspaceChange } from "./api";
 import { readStateOf } from "./reads";
 import type { DocumentRead } from "./types";
 
@@ -41,17 +41,14 @@ export function useReads(): Reads {
 
   useEffect(() => {
     reload();
-    const api = window.markdownApi;
-    if (api) {
-      const fromWorkspace = api.onWorkspaceChange(reload);
-      const fromReads = api.reads.onChange(reload);
-      return () => {
-        fromWorkspace();
-        fromReads();
-      };
-    }
-    window.addEventListener("focus", reload);
-    return () => window.removeEventListener("focus", reload);
+    const fromWorkspace = onWorkspaceChange(reload);
+    const fromReads = window.markdownApi?.reads.onChange(reload);
+    if (!fromReads) window.addEventListener("focus", reload);
+    return () => {
+      fromWorkspace();
+      fromReads?.();
+      window.removeEventListener("focus", reload);
+    };
   }, [reload]);
 
   const byDoc = useMemo(() => new Map(list.map((entry) => [entry.docId, entry])), [list]);

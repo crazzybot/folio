@@ -1,11 +1,11 @@
 /**
  * useShownDocument.ts — The content of the document in the URL: fetched
  * when it changes, and refreshed in place when the workspace changes
- * (desktop live reload): no loading state then, so the scroll position stays.
+ * (live reload): no loading state then, so the scroll position stays.
  */
 
 import { useEffect, useRef, useState } from "react";
-import { fetchDocumentContent } from "./api";
+import { fetchDocumentContent, onWorkspaceChange } from "./api";
 
 export type LoadState =
   | { status: "idle" }
@@ -51,11 +51,9 @@ export function useShownDocument(selectedId: string | null): LoadState {
   }, [selectedId]);
 
   useEffect(() => {
-    const api = window.markdownApi;
-    if (!api) return;
     // Only the latest refresh may update state; older ones finish late
     let generation = 0;
-    const unsubscribe = api.onWorkspaceChange(() => {
+    const unsubscribe = onWorkspaceChange(() => {
       const current = ++generation;
       const id = selectedIdRef.current;
       if (id === null) return;

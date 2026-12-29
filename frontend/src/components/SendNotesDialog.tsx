@@ -415,10 +415,16 @@ export default function SendNotesDialog({
           <TextView ref={textRef} notes={notes} onOpenNote={(docId, highlightId) => onOpenNote(docId, highlightId)} />
         )}
 
-        {/* The demo has no agent to send to: say where Send is */}
+        {/* The demo's agent is simulated: say so where its notes are sent */}
         {IS_DEMO && (
           <p className={styles.demoNote}>
-            In the desktop app, <strong>Send</strong> hands these notes to Claude Code while it waits for your review.{" "}
+            {live ? (
+              "This agent is simulated: it doesn't read what you write. In the desktop app, Claude Code gets these notes and answers them."
+            ) : (
+              <>
+                In the desktop app, <strong>Send</strong> hands these notes to Claude Code while it waits for your review.
+              </>
+            )}{" "}
             <a href={REVIEW_LOOP_DOCS} target="_blank" rel="noopener">
               How it works
             </a>

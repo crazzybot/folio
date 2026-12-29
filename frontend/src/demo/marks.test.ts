@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DemoMarks, STORAGE_KEY, type MarksStorage, type StoredMarks } from "./marks";
 import type { Highlight } from "../types";
 
-const listed = [
+const listed = () => [
   { id: "a", location: "docs/a.md" },
   { id: "b", location: "docs/b.md" },
 ];

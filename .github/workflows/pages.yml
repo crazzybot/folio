@@ -18,6 +18,8 @@ on:
       - frontend/**
       - desktop/src/**
       - desktop/scripts/demo-bundle.mjs
+      - desktop/scripts/agentRounds.mjs
+      - desktop/scripts/guide.mjs
       - desktop/package*.json
   workflow_dispatch:
 

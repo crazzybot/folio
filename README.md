@@ -46,7 +46,8 @@ and you change the code by changing the spec. Code review stays in your
 editor or the pull request.
 
 **Try it in your browser:** the [live demo](https://crazzybot.github.io/folio/demo/)
-opens a sample repository of specs and ADRs, with nothing to install.
+opens a sample repository of specs and ADRs, with nothing to install, or
+[takes you through building a small app](https://crazzybot.github.io/folio/demo/?guide).
 
 ## Download
 

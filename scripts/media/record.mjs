@@ -114,14 +114,16 @@ await sleep(700);
 await m.click('[role="dialog"][aria-label="Note on this document"] textarea', 250);
 await m.typeSlowly("Accept once retries are capped and nothing is dropped.");
 await sleep(400);
-await m.click('[role="dialog"][aria-label="Note on this document"] button:last-child:not([aria-label="Close"])', 1300);
+// Close saves it; the dialog's Send would give it to the demo's simulated agent
+await m.click('[role="dialog"][aria-label="Note on this document"] [aria-label="Close"]', 1300);
 
 console.log('note saved', new Date().toISOString());
 // Send review notes: the list (the green highlight is private, so not in it),
 // the Markdown an agent gets, then Copy
 await m.click('main [aria-label^="Send review notes"]', 2600);
 await m.click('[role="dialog"] [role="tab"]:nth-child(2)', 4000);
-await m.click('[role="dialog"] footer button:last-child', 900);
+// (not Send, last: the demo's simulated agent would revise the spec)
+await m.click('[role="dialog"] footer button:nth-last-child(2)', 900);
 
 // Sent: dashed underlines, sent icons, "Sent 3 notes · Undo". The cursor
 // waits in the outline's blank space, where it shows no hover controls

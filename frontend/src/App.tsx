@@ -1,7 +1,7 @@
 import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Routes, Route, useNavigate, useNavigationType, useParams, useLocation } from "react-router-dom";
 import type { NavigateOptions } from "react-router-dom";
-import { canListFiles, fetchAttachments, fetchDocumentContent, fetchLastRead, fetchWorkspace } from "./api";
+import { canListFiles, fetchAttachments, fetchDocumentContent, fetchLastRead, fetchWorkspace, onWorkspaceChange } from "./api";
 import type { WorkspaceInfo } from "./dataSource";
 import { readingPositionForEntry } from "./readingPosition";
 import type { ReadingPosition } from "./readingPosition";
@@ -40,7 +40,7 @@ import {
   useNotePlace,
   useOutlinePinned,
   useReadingWidth,
-  useMarkSent,
+  useGuideOpen, useMarkSent,
   useReviewIntro,
   useSearchDocumentText,
   useSmartValues,
@@ -62,8 +62,10 @@ import { useShownDocument } from "./useShownDocument";
 import { useStatusMessage } from "./useStatusMessage";
 import { unreadCount } from "./reads";
 import { useMarkReadWhenShown, useReads, useWhenShown } from "./useReads";
-import { IS_DEMO, openReviewLoopDocs } from "./demo/links";
+import { workingText } from "./demo/agent";
+import { IS_DEMO, IS_GUIDE } from "./demo/links";
 import DemoBanner from "./components/DemoBanner";
+import GuidePanel from "./components/GuidePanel";
 import ServerBanner from "./components/ServerBanner";
 import DisplayMenu from "./components/DisplayMenu";
 import MoreMenu from "./components/MoreMenu";
@@ -80,8 +82,9 @@ import type { MessageLinks } from "./messageLinksContext";
 import { lineOfHeading } from "./sourceLines";
 import type { LineRange } from "./sourceLines";
 import { BranchIcon, WorktreeIcon } from "./components/GitIcons";
-import { agentsElsewhere, agentsFor, listed, recipientFor, sessionLabels, useAgents } from "./agents";
+import { agentsElsewhere, agentsFor, listed, recipientFor, sessionLabels } from "./agents";
 import type { Recipients } from "./agents";
+import { useAgents } from "./useAgents";
 import LivePill from "./components/LivePill";
 import { branchSentence, changesById, folderName, isOnBase, repositoryOf, statusBranchText, useGitState, useRound } from "./git";
 import { commitRequest, committer, decisionsSince } from "./round";
@@ -543,10 +546,10 @@ function AppInner(): React.ReactElement {
         });
     };
     load();
-    const unsubscribe = window.markdownApi?.onWorkspaceChange(load);
+    const unsubscribe = onWorkspaceChange(load);
     return () => {
       cancelled = true;
-      unsubscribe?.();
+      unsubscribe();
     };
   }, []);
 
@@ -828,6 +831,7 @@ function AppInner(): React.ReactElement {
   const shownRounds = contentId === null ? undefined : marks.byDoc.get(contentId)?.rounds;
   const [statusMessage, setStatusMessage] = useStatusMessage();
   const [markSent, setMarkSent] = useMarkSent();
+  const [guideOpen, setGuideOpen] = useGuideOpen();
   // The agents in a review loop on the shown document: its note editors
   // offer Send, which gives them one note without the Send dialog
   const shownLocation = documents.find((doc) => doc.id === contentId)?.location ?? null;
@@ -969,13 +973,6 @@ function AppInner(): React.ReactElement {
     };
   }, [marks, sendTo, sendNow, setStatusMessage]);
 
-  // The live demo has no agent: a reply saved there says where one would answer it
-  const demoSaved = useCallback(() => {
-    if (IS_DEMO) {
-      setStatusMessage({ text: "Saved. In the desktop app, Claude Code answers it.", action: { label: "Learn how", run: openReviewLoopDocs } });
-    }
-  }, [setStatusMessage]);
-
   // Changes to the shown document's marks, from the viewer
   const markHandlers = useMemo((): MarkHandlers | undefined => {
     if (contentId === null) return undefined;
@@ -987,8 +984,8 @@ function AppInner(): React.ReactElement {
       setLoop: (id, changes) => void setLoop(contentId, id, changes),
       setSection: (id, section) => void setSection(contentId, id, section),
       takePassage: (id, replacement) => void takePassage(contentId, id, replacement),
-      reply: (id, text, choice, images) => void reply(contentId, id, text, choice, images).then(demoSaved),
-      editReply: (id, replyId, text, choice, images) => void editReply(contentId, id, replyId, text, choice, images).then(demoSaved),
+      reply: (id, text, choice, images) => void reply(contentId, id, text, choice, images),
+      editReply: (id, replyId, text, choice, images) => void editReply(contentId, id, replyId, text, choice, images),
       deleteReply: (id, replyId) => void deleteReply(contentId, id, replyId),
       markSeen: (id) => void markSeen(contentId, id),
       toggleHeadingBookmark: (heading) => void toggleBookmark(contentId, heading),
@@ -1007,7 +1004,7 @@ function AppInner(): React.ReactElement {
           { highlightId: id },
         ),
     };
-  }, [contentId, addMark, recolor, setNote, removeMark, setLoop, setSection, takePassage, reply, editReply, deleteReply, markSeen, toggleBookmark, shownRounds, sendTo, recipients, elsewhere, sendNow, demoSaved]);
+  }, [contentId, addMark, recolor, setNote, removeMark, setLoop, setSection, takePassage, reply, editReply, deleteReply, markSeen, toggleBookmark, shownRounds, sendTo, recipients, elsewhere, sendNow]);
   const shownMarks = contentId === null ? undefined : marks.byDoc.get(contentId);
   const documentBookmarked = shownMarks !== undefined && findBookmark(shownMarks.bookmarks, null) !== undefined;
   // The Marks button: disabled with nothing to list, and the notes waiting on the reader as its count
@@ -1154,6 +1151,8 @@ function AppInner(): React.ReactElement {
   // A browser tab asks for attention for replies to notes too
   useTabAttention(window.markdownApi?.browser === true, repliedText);
   const repliedParts = repliesParts(replied);
+  // The live demo has no agent panel to show its simulated agent at work
+  const demoWorking = useMemo(() => (IS_DEMO ? workingText(marks.byDoc, documents, agents) : null), [marks.byDoc, documents, agents]);
   const showNextReplied = useCallback(() => {
     const note = replied[0];
     if (note === undefined) return;
@@ -1873,6 +1872,15 @@ function AppInner(): React.ReactElement {
     />
   ) : null;
 
+  // The demo's guide: the spec its step is about
+  const openGuideDocument = (id: string, anchorId: string | null) => {
+    if (id !== selectedId || anchorId !== null) handleOpenDocument(id, anchorId);
+  };
+  const guideStrip = sidebarAsDrawer || !guideOpen;
+  const guidePanel = IS_GUIDE ? (
+    <GuidePanel narrow={sidebarAsDrawer} open={guideOpen} onOpenChange={setGuideOpen} onOpenDocument={openGuideDocument} />
+  ) : null;
+
   return (
     <MessageLinksContext.Provider value={messageLinks}>
     <div
@@ -2205,7 +2213,9 @@ function AppInner(): React.ReactElement {
             {messagesOpen && agentPlace === "right" && messagesPanel}
           </div>
         )}
+        {!guideStrip && guidePanel}
       </div>
+      {guideStrip && guidePanel}
 
       {/* Behind an open drawer: a tap outside it closes it */}
       {sidebarAsDrawer && (
@@ -2381,17 +2391,28 @@ function AppInner(): React.ReactElement {
             (folders, a search, the Marks view): its menu says where each is and ends it */}
         <LivePill
           agents={agents}
-          onClick={(e) => {
-            const box = e.currentTarget.getBoundingClientRect();
-            void window.markdownApi?.agents.showMenu(
-              agents.map((a) => a.pid),
-              box.left,
-              box.top,
-            );
-          }}
+          // The live demo's simulated agent has no loop to end
+          onClick={
+            IS_DEMO
+              ? undefined
+              : (e) => {
+                  const box = e.currentTarget.getBoundingClientRect();
+                  void window.markdownApi?.agents.showMenu(
+                    agents.map((a) => a.pid),
+                    box.left,
+                    box.top,
+                  );
+                }
+          }
         />
         <span className={styles.statusSpacer} />
-        {statusMessage !== null && (
+        {demoWorking !== null && (
+          <span className={styles.statusItem} role="status">
+            {demoWorking}
+          </span>
+        )}
+        {/* "Sent 1 note" gives way to the agent at work on it; an action, as Undo, stays */}
+        {statusMessage !== null && (demoWorking === null || statusMessage.action !== undefined) && (
           <span className={styles.statusItem} role="status">
             {statusMessage.text}
             {statusMessage.action !== undefined && (

@@ -1,5 +1,5 @@
 {
-  "$comment": "Marks a first visit to the live demo starts with (see docs/design/live-demo.md). Each quote must be on one line of its document and contain no Markdown syntax; desktop/scripts/demo-bundle.mjs fails when one isn't found. \"round\" is a review round already sent to a coding agent: highlights with a \"state\" were in it, and their \"replies\" are the agent's, simulated. \"readVersions\" are the versions the visitor read before that round, by document (files relative to this one): those documents start as changed since. A highlight with a \"kind\" (question, decision with 2 to 4 \"options\", or comment) is the agent's own note, waiting on the visitor (docs/design/agent-notes.md).",
+  "$comment": "Marks a first visit to the live demo starts with (see docs/design/live-demo.md). Each quote must be on one line of its document and contain no Markdown syntax; desktop/scripts/demo-bundle.mjs fails when one isn't found. \"round\" is a review round already sent to a coding agent: highlights with a \"state\" were in it, and their \"replies\" are the agent's, simulated; a note without one is ready to send. \"readVersions\" are the versions the visitor read before that round, by document (files relative to this one): those documents start as changed since. A highlight with a \"kind\" (question, decision with 2 to 4 \"options\", or comment) is the agent's own note, waiting on the visitor (docs/design/agent-notes.md).",
   "round": {
     "at": "2026-11-12T16:20:00Z",
     "agent": "Claude Code (demo)"
@@ -13,14 +13,7 @@
         {
           "quote": "Limits apply per endpoint, not per tenant",
           "color": "yellow",
-          "note": "This contradicts the summary: a tenant can get around its plan by adding endpoints. Should the limit be per tenant, shared by its endpoints?",
-          "state": "sent",
-          "replies": [
-            {
-              "text": "Per tenant would change what the plans promise: a Team tenant with ten endpoints gets 500 deliveries per second today. Should the totals in **Limits by plan** stay as they are and be shared by the endpoints, or go up?",
-              "at": "2026-11-12T16:31:00Z"
-            }
-          ]
+          "note": "This contradicts the summary: a tenant can get around its plan by adding endpoints. Should the limit be per tenant, shared by its endpoints?"
         }
       ]
     },

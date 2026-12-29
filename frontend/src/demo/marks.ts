@@ -5,8 +5,8 @@
  * returned rather than duplicated, a blank note removed.
  *
  * Nothing is shared, so there's no validation beyond what the UI already
- * ensures. The demo's documents never change, so there are never missing
- * documents, and relink / forget have nothing to do.
+ * ensures. The demo's documents never move or disappear, so there are never
+ * missing documents, and relink / forget have nothing to do.
  *
  * Until the visitor changes something, the marks are the bundle's seed
  * marks; reset() brings them back. When storage is unavailable (blocked,
@@ -47,6 +47,24 @@ export interface StoredMarks {
 interface Saved {
   version: number;
   documents: Record<string, StoredMarks>;
+}
+
+/** The simulated agent's answer to a note. */
+export interface AgentAnswer {
+  text: string;
+  addressed: boolean;
+  /** The text that now stands where the note's quote was. */
+  passage?: string;
+  /** A choice for the visitor, 2 to 4. */
+  options?: string[];
+}
+
+/** The notes of a round that the agent hasn't answered yet, on one document. */
+export interface WaitingNotes {
+  docId: string;
+  highlights: Highlight[];
+  /** The note on the document as a whole; null when it isn't one of them. */
+  documentNote: DocumentNote | null;
 }
 
 /** The parts of Storage the store uses (localStorage, or a stand-in in tests). */
@@ -98,12 +116,12 @@ export class DemoMarks {
   private storage: MarksStorage | null;
 
   /**
-   * @param listed  the demo's documents, for listing order and locations
+   * @param listed  the demo's documents now, for listing order and locations
    * @param seed    the marks a first visit starts with, by document id
    * @param storage where the marks are kept; null keeps them in memory
    */
   constructor(
-    private readonly listed: readonly { id: string; location: string }[],
+    private readonly listed: () => readonly { id: string; location: string }[],
     private readonly seed: Readonly<Record<string, StoredMarks>>,
     storage: MarksStorage | null,
   ) {
@@ -153,7 +171,7 @@ export class DemoMarks {
   /** The marks of the documents that have any, in document-list order. */
   list(): MarksListing {
     const documents: DocumentMarks[] = [];
-    for (const { id, location } of this.listed) {
+    for (const { id, location } of this.listed()) {
       const marks = this.documents[id];
       if (marks === undefined) continue;
       documents.push({ docId: id, location, ...structuredClone(marks) });
@@ -260,8 +278,8 @@ export class DemoMarks {
     this.changed(docId);
   }
 
-  /** Record a round of sent notes, as the desktop store does; the demo has no file to fingerprint. */
-  send(docs: readonly SendDocument[], markSent: boolean): SentRound {
+  /** Record a round of sent notes, as the desktop store does, to `agent` or copied; the demo has no file to fingerprint. */
+  send(docs: readonly SendDocument[], markSent: boolean, agent: string | null = null): SentRound {
     const roundId = newId();
     const sent: SendDocument[] = [];
     for (const doc of docs) {
@@ -283,7 +301,7 @@ export class DemoMarks {
       const round: Round = {
         id: roundId,
         at: now(),
-        via: "copy",
+        ...(agent === null ? { via: "copy" } : { via: "send", client: agent, ...(doc.to === undefined ? {} : { to: doc.to }) }),
         sha1: "",
         notes: marks.highlights.filter((h) => wanted.has(h.id)).map((h) => h.id),
         ...(noteSent ? { documentNote: true } : {}),
@@ -308,6 +326,83 @@ export class DemoMarks {
       else delete marks.rounds;
       this.changed(doc.docId);
     }
+  }
+
+  /**
+   * The rounds sent to the agent with notes it hasn't answered, oldest
+   * first: after a reload, those the page was closed on.
+   */
+  waitingRounds(): string[] {
+    const rounds = Object.values(this.documents).flatMap((marks) => (marks.rounds ?? []).filter((r) => r.via === "send"));
+    const ids = new Set(rounds.sort((a, b) => a.at.localeCompare(b.at)).map((r) => r.id));
+    return [...ids].filter((id) => this.waitingNotes(id).length > 0);
+  }
+
+  /** The round's notes still there and not answered since, by document. */
+  waitingNotes(roundId: string): WaitingNotes[] {
+    return this.listed().flatMap(({ id: docId }) => {
+      const marks = this.documents[docId];
+      const round = marks?.rounds?.find((r) => r.id === roundId);
+      if (marks === undefined || round === undefined) return [];
+      const waits = (mark: Highlight | DocumentNote) =>
+        mark.state !== "resolved" && !(mark.replies ?? []).some((r) => r.author.kind === "agent" && r.at > round.at);
+      const highlights = marks.highlights.filter((h) => round.notes.includes(h.id) && waits(h));
+      const documentNote = round.documentNote === true && marks.note !== undefined && waits(marks.note) ? structuredClone(marks.note) : null;
+      return highlights.length === 0 && documentNote === null ? [] : [{ docId, highlights: structuredClone(highlights), documentNote }];
+    });
+  }
+
+  /** The agent took a round: its notes show as being worked on. */
+  pick(roundId: string): void {
+    for (const marks of Object.values(this.documents)) {
+      for (const round of marks.rounds ?? []) if (round.id === roundId) round.picked ??= now();
+    }
+    this.save();
+  }
+
+  /** The agent's own decision for the visitor, on `passage` (docs/design/agent-notes.md). */
+  ask(docId: string, passage: string, note: string, options: readonly string[], agent: string): void {
+    const time = now();
+    this.marksOf(docId).highlights.push({
+      id: newId(),
+      color: "blue",
+      note,
+      // As a seed mark: the viewer finds the quote by its text
+      quote: { exact: passage, prefix: "", suffix: "" },
+      position: { start: 0, end: passage.length },
+      author: { kind: "agent", name: agent },
+      kind: "decision",
+      options: [...options],
+      state: "sent",
+      created: time,
+      updated: time,
+    });
+    this.changed(docId);
+  }
+
+  /** The agent's decision on a document, if there's one: its latest. */
+  decision(docId: string): Highlight | undefined {
+    return structuredClone([...(this.documents[docId]?.highlights ?? [])].reverse().find((h) => h.kind === "decision"));
+  }
+
+  /** Resolve the note on a document, if it was answered. */
+  resolveNote(docId: string): void {
+    const target = this.documents[docId]?.note;
+    if (target === undefined || target.state !== "addressed") return;
+    applyLoop(target, { state: "resolved" });
+    this.changed(docId);
+  }
+
+  /** The agent's reply to a note (highlightId null: the document's), as the desktop store records it. */
+  answer(docId: string, highlightId: string | null, agent: string, { text, addressed, passage, options }: AgentAnswer): void {
+    const target = highlightId === null ? this.documents[docId]?.note : this.highlight(docId, highlightId);
+    if (target === undefined) throw new Error("The document has no note");
+    const at = now();
+    target.replies = [...(target.replies ?? []), { id: newId(), author: { kind: "agent", name: agent }, text, at, ...(options === undefined ? {} : { options }) }];
+    target.state = addressed ? "addressed" : "sent";
+    target.updated = at;
+    if (passage !== undefined && "quote" in target) target.passage = { exact: passage, at };
+    this.changed(docId);
   }
 
   /** The visitor's reply to a note (highlightId null: the document's), as the desktop store makes it: the note is open again. */

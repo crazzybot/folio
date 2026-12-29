@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -53,4 +55,26 @@ test("a note on a document is kept, and still there after a reload", async ({ pa
 
   await page.reload();
   await expect(note()).toHaveCount(1);
+});
+
+test("a document edited on disk is shown as it is now, in place", async ({ page }) => {
+  await page.goto(url());
+  await page.waitForFunction(() => window.markdownApi !== undefined);
+  const root = await page.evaluate(async () => (await window.markdownApi?.settings.get())?.workspace ?? "");
+  const file = path.join(root, "README.md");
+  const original = readFileSync(file, "utf8");
+  // The server remembers the document shown last, by the tests before this one
+  const item = page.getByRole("treeitem", { name: /README\.md/ });
+  await item.click();
+  const heading = viewer(page).getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText("Relay");
+  try {
+    writeFileSync(file, original.replace(/^# Relay$/m, "# Relay, edited"));
+    await expect(heading).toHaveText("Relay, edited");
+    // The list and the read records follow, without a reload
+    await expect(item).toContainText("Relay, edited");
+    await expect(page.getByRole("button", { name: "Mark as Read" })).toBeVisible();
+  } finally {
+    writeFileSync(file, original);
+  }
 });
