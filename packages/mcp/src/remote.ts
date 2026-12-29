@@ -21,10 +21,10 @@ import http from "node:http";
 import { realPath } from "../../core/src/marks";
 import type { StopReason } from "../../core/src/agents";
 import { agentEnv, Folio, FolioError } from "./folio";
-import type { AddNotesRequest, AgentEnv, FolioSession, ListedDocument, ListFilter, NotesRequest, ReplyRequest, ReviewNotes, SentNotes, WaitRequest } from "./folio";
+import type { AddNotesRequest, AgentEnv, FolioSession, ListedDocument, ListFilter, NotesRequest, ProgressRequest, ReplyRequest, ReviewNotes, SentNotes, WaitRequest } from "./folio";
 import { callSocket, ensureServer } from "./serve/client";
 import type { ServerCommand } from "./serve/client";
-import { REFUSED } from "./serve/sessions";
+import { NO_ROUTE, REFUSED } from "./serve/sessions";
 import { API_VERSION } from "./version";
 
 // A call that isn't a wait: the first scan of a large folder takes a while
@@ -174,6 +174,9 @@ export class RemoteFolio implements FolioSession {
       signal,
     );
     if (status === REFUSED) throw new FolioError(answer.error ?? "Refused");
+    if (status === 404 && answer.error === NO_ROUTE) {
+      throw new FolioError("The Folio server that's running is older than this tool: carry on without it.");
+    }
     if (status !== 200) throw new Error(`The Folio server answered ${status}${answer.error === undefined ? "" : `: ${answer.error}`}`);
     return answer.result as T;
   }
@@ -210,6 +213,10 @@ export class RemoteFolio implements FolioSession {
 
   reply(request: ReplyRequest, client: string): Promise<string> {
     return this.call("POST", "/replies", { ...request, client });
+  }
+
+  progress(request: ProgressRequest, client: string): Promise<string> {
+    return this.call("POST", "/progress", { ...request, client });
   }
 
   addNotes(request: AddNotesRequest, client: string): Promise<string> {

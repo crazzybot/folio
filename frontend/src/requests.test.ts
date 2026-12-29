@@ -9,6 +9,7 @@ import {
   lastCommitRequest,
   newsLine,
   recentSessions,
+  requestProgress,
   stateText,
 } from "./requests";
 import type { AgentSession, MessageRequest, Round } from "./types";
@@ -81,12 +82,30 @@ describe("chatItems", () => {
 });
 
 describe("words", () => {
+  const session = (state: AgentSession["state"], pid = 1): AgentSession => ({ pid, location: "", root: "/ws", client: "Claude Code", state });
+
   it("says each state", () => {
-    expect(stateText(request("a", "t"))).toBe("Sent");
-    expect(stateText(request("a", "t", { state: "taken", takenBy: "Codex" }))).toBe("Taken by Codex");
-    expect(stateText(request("a", "t", { state: "answered", done: true }))).toBe("Done");
-    expect(stateText(request("a", "t", { state: "question" }))).toBe("Claude Code asks");
-    expect(stateText(request("a", "t", { state: "not-taken" }))).toMatch(/^Not taken/);
+    expect(stateText(request("a", "t"), [])).toBe("Sent");
+    expect(stateText(request("a", "t", { state: "answered", done: true }), [])).toBe("Done");
+    expect(stateText(request("a", "t", { state: "question" }), [])).toBe("Claude Code asks");
+    expect(stateText(request("a", "t", { state: "not-taken" }), [])).toMatch(/^Not taken/);
+  });
+
+  it("says what the agent does on a message it took, or that it stopped", () => {
+    const taken = request("a", "2026-12-11T10:00:00Z", { state: "taken", takenBy: "Codex" });
+    expect(stateText(taken, [session("working")])).toBe("Codex is working on it");
+    const said = { ...taken, progress: { text: "Running the tests", at: "2026-12-11T10:01:00Z" } };
+    expect(stateText(said, [session("working")], () => "1 min ago")).toBe("Running the tests · 1 min ago");
+    // Back to waiting, gone, or another session working: its last line says nothing now
+    for (const sessions of [[session("waiting")], [], [session("working", 2)]]) {
+      expect(stateText(said, sessions)).toBe("Codex stopped before it answered");
+      expect(requestProgress(said, sessions)).toEqual({ stage: "stopped", agent: "Codex" });
+    }
+  });
+
+  it("has progress only until the answer", () => {
+    expect(requestProgress(request("a", "t"), [])?.stage).toBe("queued");
+    for (const state of ["answered", "question", "not-taken"] as const) expect(requestProgress(request("a", "t", { state }), [session("working")])).toBeNull();
   });
 
   it("says what a request is about", () => {
@@ -149,8 +168,8 @@ describe("where a request shows", () => {
 
     const commit = request("c", "2026-12-11T12:00:00Z", { kind: "commit", round: { repository: "/ws", branch: "main", head: null } });
     expect(lastCommitRequest([one, commit], "/ws/")?.id).toBe("c");
-    expect(commitRequestText(commit)).toBe("Asked Claude Code to commit · Sent");
-    expect(commitRequestText({ ...commit, committed: { sha: "abc1234def", subject: "feat: x", at: "t" } })).toBe(
+    expect(commitRequestText(commit, [])).toBe("Asked Claude Code to commit · Sent");
+    expect(commitRequestText({ ...commit, committed: { sha: "abc1234def", subject: "feat: x", at: "t" } }, [])).toBe(
       "Asked Claude Code to commit · Committed abc1234: feat: x",
     );
   });

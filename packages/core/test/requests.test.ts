@@ -8,6 +8,7 @@ import {
   findRequest,
   markRequestSeen,
   markTaken,
+  parseAgentRecord,
   parseRequest,
   readRequests,
   removeOrphans,
@@ -15,6 +16,7 @@ import {
   requestsFolder,
   requestView,
   setCommitted,
+  setProgress,
   writeRequest,
 } from "../src/requests";
 import type { NewRequest, RequestCache } from "../src/requests";
@@ -49,6 +51,42 @@ describe("request files", () => {
     expect(found?.agent?.answers.map((a) => a.text)).toEqual(["Done."]);
     // Another workspace's requests aren't this one's
     expect(await readRequests(dataDir, "/other")).toEqual([]);
+  });
+
+  it("keeps what the agent does now, until it answers or asks", async () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "folio-requests-"));
+    const agent = async () => (await readRequests(dataDir, "/ws"))[0]?.agent;
+    const said = (text: string) => ({ text, at: AT });
+    expect(await setProgress(dataDir, ID, "Claude Code", said("Reading"))).toBe(false); // no such request
+    await writeRequest(dataDir, request());
+    await setProgress(dataDir, ID, "Claude Code", said("Reading"));
+    expect(await setProgress(dataDir, ID, "Claude Code", said("Testing"))).toBe(true);
+    expect(await agent()).toMatchObject({ taken: AT, takenBy: "Claude Code", progress: { text: "Testing", at: AT } });
+    await answerRequest(dataDir, ID, reply("Which?", { kind: "question" }), false);
+    expect((await agent())?.progress).toBeUndefined();
+    expect(await setProgress(dataDir, ID, "Claude Code", said("More"))).toBe("answered");
+    expect((await agent())?.progress).toBeUndefined();
+  });
+
+  it("loses no answer written as progress is", async () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "folio-requests-"));
+    await writeRequest(dataDir, request());
+    await Promise.all([
+      setProgress(dataDir, ID, "Claude Code", { text: "Testing", at: AT }),
+      answerRequest(dataDir, ID, reply("Done."), true),
+      setProgress(dataDir, ID, "Claude Code", { text: "Late", at: AT }),
+    ]);
+    const [found] = await readRequests(dataDir, "/ws");
+    expect(found?.agent).toMatchObject({ done: true, answers: [{ text: "Done." }] });
+    expect(found?.agent?.progress).toBeUndefined();
+  });
+
+  it("drops malformed progress, and keeps the rest", () => {
+    const record = (progress: unknown) => parseAgentRecord({ version: 1, id: ID, taken: AT, answers: [], progress });
+    expect(record({ text: "Testing", at: AT })?.progress).toEqual({ text: "Testing", at: AT });
+    for (const bad of ["Testing", null, { text: "Testing" }, { text: "", at: AT }, { text: "x".repeat(201), at: AT }, { text: "Testing", at: "soon" }]) {
+      expect(record(bad)).toEqual({ version: 1, id: ID, taken: AT, answers: [] });
+    }
   });
 
   it("writes an agent's answer only beside a request the app wrote", async () => {

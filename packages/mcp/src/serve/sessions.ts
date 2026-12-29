@@ -17,6 +17,7 @@
  *   GET  /api/sessions/<pid>/wait            ?since&timeoutMs&client: the notes sent, a long-poll
  *   GET  /api/sessions/<pid>/wait-send       ?since&timeoutMs&client: that some were sent (folio-wait)
  *   POST /api/sessions/<pid>/replies         { noteId | messageId | path, text, …, client }
+ *   POST /api/sessions/<pid>/progress        { messageId, text, client }
  *   POST /api/sessions/<pid>/notes           { path, notes, client }
  *
  * The session's presence file in `~/.folio/agents/` is still written, by
@@ -28,7 +29,7 @@ import type http from "node:http";
 import path from "node:path";
 import { Folio, FolioError } from "../folio";
 import type { AgentEnv } from "../folio";
-import { addNotesInput, notesInput, replyInput } from "../schemas";
+import { addNotesInput, notesInput, progressInput, replyInput } from "../schemas";
 import type { z } from "zod";
 import { ApiError, fields } from "./api";
 import type { Workspaces } from "./workspaces";
@@ -38,6 +39,9 @@ export const MAX_WAIT_MS = 30 * 60_000;
 
 /** What the server answers for one of Folio's refusals: the agent is told, as it was by its own Folio. */
 export const REFUSED = 422;
+
+/** The error for a route this server doesn't have: the client may be newer. */
+export const NO_ROUTE = "Not found";
 
 interface Session {
   pid: number;
@@ -181,7 +185,8 @@ export class Sessions {
     const { client: _client, ...input } = request;
     if (method === "POST" && route === "/review-notes") return { result: await folio.reviewNotes(parsed(notesInput, input), from) };
     if (method === "POST" && route === "/replies") return { result: await folio.reply(parsed(replyInput, input), from) };
+    if (method === "POST" && route === "/progress") return { result: await folio.progress(parsed(progressInput, input), from) };
     if (method === "POST" && route === "/notes") return { result: await folio.addNotes(parsed(addNotesInput, input), from) };
-    throw new ApiError(404, "Not found");
+    throw new ApiError(404, NO_ROUTE);
   }
 }

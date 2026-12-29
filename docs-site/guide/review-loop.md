@@ -293,8 +293,12 @@ agent session, so you can use it with an agent in your own terminal.
   them all again. The bar also says when there's a new answer in another
   conversation.
 - **Where each one is.** **Sent**: the agent hasn't read it yet.
-  **Taken by Claude Code**: it's working on it. **Done**: it did what
-  you asked. **Not taken**: the loop ended before the agent read it.
+  **Claude Code is working on it**, with moving dots: it took the message.
+  On a longer task the agent says what it's doing instead, and when it said
+  so: "Running the desktop tests · 1 min ago". **Done**: it did what you
+  asked. **Claude Code stopped before it answered**: its loop ended, or it
+  went back to waiting. **Not taken**: the loop ended before the agent read
+  it.
 - **Committed.** After **Commit this round**, Folio watches the
   repository, and the message shows the commit ("Committed abc123:
   feat: …") when it comes, whether or not the agent answers.

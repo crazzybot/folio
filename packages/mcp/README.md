@@ -72,6 +72,9 @@ does quitting Folio or opening another workspace.
   With `messageId`, it answers a message you sent from Folio instead
   (**Send** or **Commit this round**): you read the answer in Folio's
   **Messages**.
+- `folio_progress`: while the agent works on a message you sent from Folio,
+  one short line on what it's doing now, shown under the message in
+  **Messages** until the answer. Up to 200 characters of plain text.
 - `folio_add_notes`: put the agent's questions on the passages they're
   about, as notes you answer in Folio. A `question` takes an answer in
   words, a `decision` 2 to 4 options you pick from, and a `comment` needs

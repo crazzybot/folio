@@ -65,6 +65,15 @@ export interface RequestRecord {
   images?: NoteImage[];
 }
 
+/** The longest line `folio_progress` takes, in characters. */
+export const PROGRESS_MAX = 200;
+
+/** What the agent said it's doing now, in one line of plain text (message-progress.md). */
+export interface RequestProgress {
+  text: string;
+  at: string;
+}
+
 /** `<id>.agent.json`: written by the MCP server only. */
 export interface RequestAgentRecord {
   version: number;
@@ -77,6 +86,8 @@ export interface RequestAgentRecord {
   answers: Reply[];
   /** The agent said it's done (`addressed: true`). */
   done?: boolean;
+  /** The latest line on what it's doing, until it answers. */
+  progress?: RequestProgress;
 }
 
 /**
@@ -93,6 +104,7 @@ export interface MessageRequest extends Omit<RequestRecord, "version"> {
   answers: Reply[];
   done: boolean;
   takenBy?: string;
+  progress?: RequestProgress;
 }
 
 /** The first 8 hex digits of a request's id: what the agent is given, as a note's. */

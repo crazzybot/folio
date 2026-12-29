@@ -8,6 +8,15 @@ turns them into the next release's section.
 
 ## [Unreleased]
 
+### Added
+
+- **What the agent is doing, in Messages.** While an agent works on a
+  message, dots move under it, as on a note, with a short line from the
+  agent on what it's doing now ("Running the desktop tests · 1 min ago").
+  If the agent stops without answering, the message says so. The agent's
+  line needs `@crazzybot/folio-mcp` 0.16.0 or later; the dots work with
+  any version.
+
 ## [0.24.0] — 2026-12-25
 
 ### Added
