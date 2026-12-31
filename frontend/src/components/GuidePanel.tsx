@@ -10,11 +10,14 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { fetchGuide, onWorkspaceChange, runGuide, skipGuide } from "../api";
-import { CHANGE_STEP, PROJECT_STEP, RUN_STEP, stepAt, type GuideState } from "../demo/guide";
+import { CHANGE_STEP, PROJECT_STEP, RUN_STEP, stepAt, type GuideMessage, type GuideState } from "../demo/guide";
 import { DOCS } from "../demo/links";
 import { useGuideRan } from "../readerPrefs";
+import { replyTime } from "../threads";
+import AgentProgressLine from "./AgentProgressLine";
 import styles from "./GuidePanel.module.css";
 import MessageText from "./MessageText";
+import messagesStyles from "./MessagesPanel.module.css";
 
 // The product site, one level up from the demo, as in DemoBanner
 const SITE = "../";
@@ -102,12 +105,12 @@ export default function GuidePanel({ narrow, open, onOpenChange, onOpenDocument 
     fetchGuide().then((state) => {
       if (state?.docId != null) onOpenDocument(state.docId, null);
     });
-  /** `anchorId`: the part of the spec the step changes. */
-  const run = async (anchorId: string | null) => {
-    if (narrow) onOpenChange(false);
+  /** `anchorId`: the part of the spec the step changes. `fromMessages`: the panel stays open, as the answer comes in it. */
+  const run = async (anchorId: string | null, fromMessages = false) => {
+    if (narrow && !fromMessages) onOpenChange(false);
     if (guide.docId !== null) {
       onOpenDocument(guide.docId, anchorId);
-      await runGuide();
+      await runGuide(fromMessages);
       return;
     }
     await runGuide();
@@ -138,7 +141,7 @@ export default function GuidePanel({ narrow, open, onOpenChange, onOpenDocument 
       <div id={bodyId} ref={bodyRef} className={styles.body} hidden={!open}>
         {at === 0 && <p className={styles.intro}>From an idea to an app that runs, in about five minutes. Leave whenever you like: your place is kept.</p>}
         <ol className={styles.steps}>
-          {steps.map(({ title, text, command, commands, yours }, i) => (
+          {steps.map(({ title, text, command, message, commands, yours }, i) => (
             <li key={title} className={i < at ? styles.done : i === at ? styles.current : styles.later} aria-current={i === at ? "step" : undefined}>
               <span className={styles.stepTitle}>
                 {title}
@@ -146,12 +149,28 @@ export default function GuidePanel({ narrow, open, onOpenChange, onOpenDocument 
               </span>
               {i === at && (
                 <div className={styles.step}>
+                  {/* The answer comes as the build ends, which is the next step */}
+                  {at === RUN_STEP && guide.message !== null && <Messages message={guide.message} />}
                   <MessageText text={text} />
-                  {command !== undefined && (
+                  {command !== undefined && guide.message === null && (
                     <Prompt running={running} action="Run" onRun={() => void run(at === 0 ? null : PLAN)}>
                       <code>{command}</code>
                     </Prompt>
                   )}
+                  {message !== undefined &&
+                    (guide.message !== null ? (
+                      <Messages message={guide.message} />
+                    ) : (
+                      !running && (
+                        <Messages>
+                          <p className={styles.draft}>{message}</p>
+                          <button type="button" className={styles.primary} onClick={() => void run(PLAN, true)}>
+                            Send
+                          </button>
+                          <span className={styles.simulated}>Simulated, with the message written for you</span>
+                        </Messages>
+                      )
+                    ))}
                   {at === CHANGE_STEP && (
                     <Prompt running={running} action="Send" onRun={() => void run(INPUT)}>
                       <q>{guide.note}</q>
@@ -225,6 +244,38 @@ function Prompt({ running, action, onRun, children }: { running: boolean; action
       </button>
       <span className={styles.simulated}>{running ? "Claude Code (demo) is on it" : "Simulated: no model runs in this demo"}</span>
     </div>
+  );
+}
+
+/** Messages as the app shows it, with the one message the step has: what was sent and its answer, or the message to send. */
+function Messages({ message, children }: { message?: GuideMessage; children?: React.ReactNode }): React.ReactElement {
+  return (
+    <section className={styles.messages} aria-label="Messages (simulated)">
+      <h3 className={styles.messagesTitle}>Messages</h3>
+      {message !== undefined && (
+        <>
+          <div className={`${messagesStyles.bubble} ${messagesStyles.mine}`}>
+            <div className={messagesStyles.byline}>
+              <span className={messagesStyles.author}>You</span>
+              <span>· {replyTime(message.at)}</span>
+            </div>
+            <MessageText text={message.text} />
+          </div>
+          {message.answer === null ? (
+            <AgentProgressLine stage="working" text={message.progress} />
+          ) : (
+            <div className={messagesStyles.bubble}>
+              <div className={messagesStyles.byline}>
+                <span className={messagesStyles.author}>Claude Code (demo)</span>
+                <span>· {replyTime(message.answer.at)}</span>
+              </div>
+              <MessageText text={message.answer.text} />
+            </div>
+          )}
+        </>
+      )}
+      {children !== undefined && <div className={styles.compose}>{children}</div>}
+    </section>
   );
 }
 

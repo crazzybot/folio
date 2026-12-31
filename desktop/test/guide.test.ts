@@ -81,7 +81,7 @@ describe("the demo guide's script", () => {
     stages: ["1-draft", "2-reviewed"],
     decision: { document: "docs/split.md", passage: "Undecided.", note: "Who?" },
     suggested: { document: "docs/split.md", passage: "Undecided", reply: "Yes." },
-    replies: { chosen: "a", skipped: "b", words: "c", accepted: "d", undecided: "e" },
+    replies: { chosen: "a", skipped: "b", words: "c", accepted: "d", undecided: "e", built: "f" },
     steps: [{ title: "Describe", text: "Do it", command: "/folio:draft", yours: "Same" }],
     change: { document: "docs/split.md", passage: "Undecided.", note: "Add a tip.", word: "tip", reply: "Added." },
   };

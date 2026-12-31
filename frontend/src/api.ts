@@ -360,9 +360,9 @@ export async function fetchGuide(): Promise<GuideState | null> {
   return (await demo?.guide()) ?? null;
 }
 
-/** The demo's guide: run its step's prompt, or skip the step. Resolves when the step's documents are there. */
-export async function runGuide(): Promise<void> {
-  await demo?.runGuide();
+/** The demo's guide: run its step's prompt (`fromMessages`: asked for in Messages), or skip the step. Resolves when the step's documents are there. */
+export async function runGuide(fromMessages = false): Promise<void> {
+  await demo?.runGuide(fromMessages);
 }
 
 export async function skipGuide(): Promise<void> {

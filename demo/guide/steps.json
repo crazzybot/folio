@@ -38,7 +38,8 @@
     "skipped": "You skipped this step, so I took the first option.",
     "words": "I'm simulated, so I can only act on one of the options. In the desktop app, your coding agent would take your own words.",
     "accepted": "The spec is accepted. I added a **Plan** to it: four tasks, in the order to build them.",
-    "undecided": "There's still a decision open on the spec: who pays the cents left over. Pick an option there, then send this again."
+    "undecided": "There's still a decision open on the spec: who pays the cents left over. Pick an option there, then send this again.",
+    "built": "Done. All four tasks of the **Plan** are ticked, and the odd cents go where you decided."
   },
   "steps": [
     {
@@ -55,13 +56,14 @@
     {
       "title": "Accept",
       "text": "The spec has your choice now. When it says what you want, click its status at the top, change it to **accepted** and send it. The agent then plans the work.",
-      "yours": "Accept the spec, then type `/folio:plan`."
+      "yours": "Accept the spec, then type `/folio:plan`, or ask in your own words in Folio's **Messages**: \"plan the work\"."
     },
     {
       "title": "Build",
-      "text": "The spec ends with a **Plan** now. Ask the agent to build it, and watch it tick the tasks.",
+      "text": "The spec ends with a **Plan** now. Ask the agent to build it, and watch it tick the tasks. Run the command, or ask for the same in **Messages**, in plain language.",
       "command": "/folio:implement",
-      "yours": "Type `/folio:implement`. Questions come back as notes on the spec."
+      "message": "Build it, one task at a time.",
+      "yours": "Type `/folio:implement`, or ask for it in **Messages**. Questions come back as notes on the spec."
     },
     {
       "title": "Run",

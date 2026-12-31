@@ -123,10 +123,10 @@ export function guideScript(dir, stages, findPassage) {
     const reviewed = stages[1]?.[docId]?.[i];
     if (reviewed === undefined || findPassage(reviewed.content, rule) === null) fail(`option ${i + 1}'s rule isn't in the second stage`);
   }
-  for (const key of ["chosen", "skipped", "words", "accepted", "undecided"]) if (!isText(replies?.[key])) fail(`it needs the reply "${key}"`);
+  for (const key of ["chosen", "skipped", "words", "accepted", "undecided", "built"]) if (!isText(replies?.[key])) fail(`it needs the reply "${key}"`);
   if (!Array.isArray(steps) || steps.length === 0) fail("it needs steps");
-  for (const { title, text, yours, command, commands = [] } of steps) {
-    if (!isText(title) || !isText(text) || !isText(yours) || (command !== undefined && !isText(command)) || !commands.every(isText)) fail("a step needs a title, a text and yours");
+  for (const { title, text, yours, command, message, commands = [] } of steps) {
+    if (!isText(title) || !isText(text) || !isText(yours) || (command !== undefined && !isText(command)) || (message !== undefined && !isText(message)) || !commands.every(isText)) fail("a step needs a title, a text and yours");
   }
   return {
     docId,

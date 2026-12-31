@@ -21,6 +21,8 @@ export interface GuideStep {
   text: string;
   /** The prompt its Run stands for; missing when the step is done in the document. */
   command?: string;
+  /** The same request in plain language, as sent from Messages. */
+  message?: string;
   /** What to type on the visitor's own project, to copy. */
   commands?: string[];
   /** The same step on the visitor's own project, in Markdown. */
@@ -38,8 +40,17 @@ export interface GuideScript {
   suggested: { passage: string; reply: string };
   /** The note the visitor sends once the app is built; one of their own with `word` in it counts too. */
   change: { passage: string; note: string; word: string; reply: string };
-  replies: Record<"chosen" | "skipped" | "words" | "accepted" | "undecided", string>;
+  replies: Record<"chosen" | "skipped" | "words" | "accepted" | "undecided" | "built", string>;
   steps: GuideStep[];
+}
+
+/** The step's request sent from Messages, and how the agent is getting on with it. */
+export interface GuideMessage {
+  text: string;
+  at: string;
+  /** What the agent is doing now, or its answer once it's done. */
+  progress: string;
+  answer: { text: string; at: string } | null;
 }
 
 /** Where the guide is, for its panel. */
@@ -53,6 +64,8 @@ export interface GuideState {
   docId: string | null;
   /** The agent is on the step's prompt. */
   running: boolean;
+  /** Sent from Messages instead of run as a command; null when it wasn't, and after a reload. */
+  message: GuideMessage | null;
   /** The app's address, with the option chosen. */
   app: string;
 }
@@ -88,6 +101,7 @@ export class DemoGuide {
   /** Which run is on; one that isn't the latest any more stops. */
   private latest = 0;
   private running = false;
+  private message: GuideMessage | null = null;
 
   constructor(
     private readonly script: GuideScript,
@@ -105,6 +119,7 @@ export class DemoGuide {
       note: change.note,
       docId: stage >= DRAFT ? docId : null,
       running: this.running,
+      message: this.message,
       cents: options[this.documents.choice() ?? 0]?.cents ?? "",
       tip: stage >= CHANGED,
     };
@@ -195,12 +210,18 @@ export class DemoGuide {
     await runAgent(roundId, this.work, this.marks, this.changed);
   }
 
-  /** Run the step's prompt: write the draft, build the plan a task at a time, or send the change's note. */
-  async run(): Promise<void> {
+  /**
+   * Run the step's prompt: write the draft, build the plan a task at a time,
+   * or send the change's note. `fromMessages`: the build was asked for in
+   * plain language, and is answered there.
+   */
+  async run(fromMessages = false): Promise<void> {
     const stage = this.documents.stagesApplied();
     if (this.running || (stage !== DRAFT - 1 && stage !== BUILT - 1 && stage !== CHANGED - 1)) return;
     const run = ++this.latest;
     this.running = true;
+    const text = this.script.steps[stage]?.message;
+    this.message = fromMessages && stage === BUILT - 1 && text !== undefined ? { text, at: new Date().toISOString(), progress: "Reading the plan", answer: null } : null;
     this.changed();
     if (stage === DRAFT - 1) {
       await wait(WRITE_MS);
@@ -210,13 +231,16 @@ export class DemoGuide {
       await this.sendChange();
       if (run !== this.latest) return;
     } else {
-      for (let open = Infinity; open > 0; ) {
+      for (let done = 1; ; done++) {
         await wait(TASK_MS);
         if (run !== this.latest) return;
-        open = this.documents.tick();
-        if (open > 0) this.changed();
+        const open = this.documents.tick();
+        if (open === 0) break;
+        if (this.message !== null) this.message = { ...this.message, progress: `Working on task ${done + 1} of ${done + open}` };
+        this.changed();
       }
       this.built();
+      if (this.message !== null) this.message = { ...this.message, answer: { text: this.script.replies.built, at: new Date().toISOString() } };
     }
     this.running = false;
     this.changed();
@@ -245,6 +269,7 @@ export class DemoGuide {
   stop(): void {
     this.latest++;
     this.running = false;
+    this.message = null;
     this.documents.untick();
   }
 }

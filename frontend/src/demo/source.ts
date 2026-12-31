@@ -60,8 +60,8 @@ export interface DemoSource extends DataSource {
   advance(stage: number, choice?: number): Promise<boolean>;
   /** Where the guide is; null in the sample repository. */
   guide(): Promise<GuideState | null>;
-  /** Run the prompt of the guide's step, or skip the step: resolves when its documents are there. */
-  runGuide(): Promise<void>;
+  /** Run the prompt of the guide's step, or skip the step: resolves when its documents are there. `fromMessages`: asked for in Messages. */
+  runGuide(fromMessages?: boolean): Promise<void>;
   skipGuide(): Promise<void>;
   /** The simulated agent, in a review loop on the whole workspace; null in a demo without one. */
   agent(): Promise<AgentSession | null>;
@@ -212,7 +212,7 @@ export function createDemoSource(base: string, browser: MarksStorage | null = br
       const state = (await load()).guide?.state();
       return state === undefined ? null : { ...state, app: `${base}app/index.html?cents=${encodeURIComponent(state.cents)}${state.tip ? "&tip" : ""}` };
     },
-    runGuide: async () => (await load()).guide?.run(),
+    runGuide: async (fromMessages) => (await load()).guide?.run(fromMessages),
     skipGuide: async () => (await load()).guide?.skip(),
     // Together, so the seeded round shows again as on a first visit
     reset: async () => {
