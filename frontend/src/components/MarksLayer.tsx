@@ -10,7 +10,7 @@ import { cellLabel, watchInlineNotes } from "../inlineNotes";
 import type { InlineNote, InlineNotesWatch } from "../inlineNotes";
 import { NOTE_ICON_LABELS } from "../noteIcons";
 import type { NoteIconKind } from "../noteIcons";
-import { agentNoteLabel, latestShown, noteText, agentProgress, type AgentProgress, answeredBy, openOptions, optionsBefore, pickedOption, isPrivate, lastSent, loopKind, pickedUpBy, stateOf, UNRESOLVE_TITLE, unplacedFirst } from "../sending";
+import { agentNoteLabel, latestShown, noteText, agentProgress, type AgentProgress, answeredBy, isCounted, openOptions, optionsBefore, pickedOption, isPrivate, lastSent, loopKind, pickedUpBy, shownInDocument, stateOf, UNRESOLVE_TITLE, unplacedFirst } from "../sending";
 import { clearMatches, showMatches } from "../searchHighlight";
 import { headingIdAtLine, passageOnLines } from "../sourceLines";
 import type { LineRange } from "../sourceLines";
@@ -226,6 +226,8 @@ interface MarksLayerProps {
   inlineNotes?: boolean;
   /** Show notes as cards in a column beside the text, in place of their margin icons (NotesColumn). */
   notesColumn?: boolean;
+  /** Show resolved notes too; else only the one whose thread is open. */
+  showResolved?: boolean;
   /** The latest request about the document, a card at the top of the notes column (request-answers.md). */
   requestCard?: HeadCard | null;
   highlights: readonly Highlight[];
@@ -292,6 +294,7 @@ export default function MarksLayer({
   source,
   inlineNotes = false,
   notesColumn = false,
+  showResolved = false,
   requestCard = null,
   highlights,
   bookmarks,
@@ -318,6 +321,16 @@ export default function MarksLayer({
   unplacedSlot = null,
   pinnedSlot = null,
 }: MarksLayerProps): React.ReactElement | null {
+  const [popover, setPopover] = useState<(Placement & { id: string }) | null>(null);
+  const popoverId = popover?.id ?? null;
+  // The note shown even when it's resolved: the open one, or one about to
+  // open, until the click that closes it is over (below)
+  const [kept, setKept] = useState<string | null>(null);
+  if (popoverId !== null && kept !== popoverId) setKept(popoverId);
+  const keptResolved = kept !== null && highlights.some((h) => h.id === kept && !isCounted(h)) ? kept : null;
+  /** What the document shows: every mark is still located, to open a hidden one. */
+  const shown = useMemo(() => shownInDocument(highlights, showResolved, keptResolved), [highlights, showResolved, keptResolved]);
+  const shownIds = useMemo(() => new Set(shown.map((h) => h.id)), [shown]);
   const located = useRef(new Map<string, Range>());
   // Highlights not found in the text, listed above it; the ref as just painted
   const [unplacedIds, setUnplacedIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -344,19 +357,18 @@ export default function MarksLayer({
   // The highlights at the same text as each one, its threads (passage-threads.md); the ref as just painted
   const [passages, setPassages] = useState<ReadonlyMap<string, readonly string[]>>(() => new Map());
   const passagesNow = useRef<ReadonlyMap<string, readonly string[]>>(new Map());
-  /** The threads on `id`'s passage: its highlights with a note, oldest first; `id` alone if none. */
+  /** The threads shown on `id`'s passage: its highlights with a note, oldest first; `id` alone if none. */
   const threadsOn = useCallback(
     (id: string): Highlight[] => {
       const ids = passagesNow.current.get(id) ?? [id];
-      const threads = ids.flatMap((x) => highlights.filter((h) => h.id === x && hasMarker(h)));
+      const threads = ids.flatMap((x) => shown.filter((h) => h.id === x && hasMarker(h)));
       return threads.length > 0 ? threads : highlights.filter((h) => h.id === id);
     },
-    [highlights],
+    [highlights, shown],
   );
   /** The thread `id`'s passage opens on, from the text or its margin icon. */
   const threadOn = useCallback((id: string): string => threadToOpen(threadsOn(id))?.id ?? id, [threadsOn]);
   const [toolbar, setToolbar] = useState<(Placement & Selected) | null>(null);
-  const [popover, setPopover] = useState<(Placement & { id: string }) | null>(null);
   // The note being written in the popover (null: not editing)
   const [draft, setDraft] = useState<string | null>(null);
   // A reply being written in the popover's thread
@@ -475,7 +487,7 @@ export default function MarksLayer({
       const range = model.range(span.start, span.end);
       located.current.set(highlight.id, range);
       spans.current.set(highlight.id, span);
-      for (const layer of layersOf(highlight)) byLayer.set(layer, [...(byLayer.get(layer) ?? []), range]);
+      if (shownIds.has(highlight.id)) for (const layer of layersOf(highlight)) byLayer.set(layer, [...(byLayer.get(layer) ?? []), range]);
       // Its section kept up to date, for when the passage goes (notes made
       // before sections were kept get one here)
       if (hasMarker(highlight)) {
@@ -490,7 +502,7 @@ export default function MarksLayer({
     paint(byLayer);
     report();
     return () => paint(new Map());
-  }, [articleRef, ready, renderKey, highlights, onPainted]);
+  }, [articleRef, ready, renderKey, highlights, shownIds, onPainted]);
 
   // ── The open popover, steady in the view ───────────────────────────────────
   /** Note the open popover's height in the view, for `holdPopover`. */
@@ -586,7 +598,7 @@ export default function MarksLayer({
     setColumnLeft(textRight - box.left + container.scrollLeft + NOTES_COLUMN_GAP);
     setCardSpots(
       notesColumn
-        ? highlights
+        ? shown
             .flatMap((h) => {
               if (h.note === null && h.id !== writing) return [];
               const at = sectionIds.get(h.id);
@@ -602,7 +614,7 @@ export default function MarksLayer({
     // Notes kept on a heading: level with it, one under another (the margin has room for one across)
     const onHeading = new Map<number, number>();
     setNoteSpots(
-      highlights.flatMap((h): (Spot & { id: string; detached: boolean; threads: readonly Highlight[] })[] => {
+      shown.flatMap((h): (Spot & { id: string; detached: boolean; threads: readonly Highlight[] })[] => {
         if (notesColumn && h.note !== null) return [];
         const at = sectionIds.get(h.id);
         const heading = at === undefined ? undefined : elements[at];
@@ -622,14 +634,14 @@ export default function MarksLayer({
     );
     setNotedHeadings([...onHeading.keys()].flatMap((at) => [elements[at] ?? []].flat()));
 
-    setNotedRanges(highlights.flatMap((h) => (h.note === null ? [] : [located.current.get(h.id) ?? []].flat())));
-    notedIds.current = new Set(highlights.flatMap((h) => (h.note === null ? [] : [h.id])));
+    setNotedRanges(shown.flatMap((h) => (h.note === null ? [] : [located.current.get(h.id) ?? []].flat())));
+    notedIds.current = new Set(shown.flatMap((h) => (h.note === null ? [] : [h.id])));
 
     const identities = headingIdentities(elements.map(headingOf));
     setHeadingSpots(
       elements.map((el, i) => ({ heading: identities[i] as BookmarkHeading, ...spot(el.getBoundingClientRect(), -HEADING_ICON_OFFSET) })),
     );
-  }, [articleRef, containerRef, ready, renderKey, highlights, layoutVersion, sectionIds, notesColumn, writing, paintVersion, threadOn, threadsOn, passages]);
+  }, [articleRef, containerRef, ready, renderKey, shown, layoutVersion, sectionIds, notesColumn, writing, paintVersion, threadOn, threadsOn, passages]);
 
   // Which heading the pointer is beside, for its bookmark button, and which
   // block, for the note button: anywhere in its row, including the margins
@@ -721,10 +733,10 @@ export default function MarksLayer({
     inlineOn.current = inlineNotes;
   }, [inlineNotes]);
   // Placed from the latest highlights, which painting has just located
-  const inlineHighlights = useRef(highlights);
+  const inlineHighlights = useRef(shown);
   useLayoutEffect(() => {
-    inlineHighlights.current = highlights;
-  }, [highlights]);
+    inlineHighlights.current = shown;
+  }, [shown]);
 
   const inlineWatch = useRef<{ watch: InlineNotesWatch; placed: readonly Highlight[] } | null>(null);
   useEffect(() => {
@@ -732,9 +744,9 @@ export default function MarksLayer({
     const container = containerRef.current;
     if (!ready || !inlineNotes || article === null || container === null) return;
     const notes = (): InlineNote[] => {
-      const shown = inlineHighlights.current;
-      if (inlineWatch.current !== null) inlineWatch.current.placed = shown;
-      return shown.flatMap((h) => {
+      const placed = inlineHighlights.current;
+      if (inlineWatch.current !== null) inlineWatch.current.placed = placed;
+      return placed.flatMap((h) => {
         const range = h.note === null ? undefined : located.current.get(h.id);
         return range === undefined || h.note === null
           ? []
@@ -762,11 +774,11 @@ export default function MarksLayer({
   useEffect(() => {
     const article = articleRef.current;
     const container = containerRef.current;
-    const shown = inlineWatch.current;
-    if (shown === null || shown.placed === highlights || article === null || container === null) return;
-    keepScrollAnchor(container, article, () => shown.watch.update());
+    const inline = inlineWatch.current;
+    if (inline === null || inline.placed === shown || article === null || container === null) return;
+    keepScrollAnchor(container, article, () => inline.watch.update());
     settlePopover();
-  }, [articleRef, containerRef, highlights, settlePopover]);
+  }, [articleRef, containerRef, shown, settlePopover]);
 
   // The hovered note's passage and inline note
   useEffect(() => {
@@ -849,6 +861,8 @@ export default function MarksLayer({
           }
           const chip = stripRef.current?.querySelector(`[data-highlight-id="${CSS.escape(id)}"]`);
           if (chip == null) {
+            // Resolved and hidden: listed until its thread is closed
+            if (!shownIds.has(id)) setKept(id);
             const highlight = highlights.find((h) => h.id === id);
             if (highlight !== undefined && !unplacedFirst(highlight)) setAllUnplaced(true);
             return;
@@ -861,7 +875,8 @@ export default function MarksLayer({
         handledFocus.current = nonce;
         scrollToRect(container, range.getBoundingClientRect());
         // Placed where the highlight is once scrolled
-        if (focus.open === true) openPopover(target.highlight, range.getBoundingClientRect());
+        // A hidden one always opens: there's nothing to see otherwise
+        if (focus.open === true || !shownIds.has(id)) openPopover(target.highlight, range.getBoundingClientRect());
         return;
       }
       handledFocus.current = nonce;
@@ -892,7 +907,7 @@ export default function MarksLayer({
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [articleRef, containerRef, ready, focus, renderKey, source, highlights, openPopover, unplacedIds, sectionIds, allUnplaced]);
+  }, [articleRef, containerRef, ready, focus, renderKey, source, highlights, openPopover, unplacedIds, sectionIds, allUnplaced, shownIds]);
   useEffect(
     () => () => {
       clearTimeout(passageTimer.current);
@@ -911,6 +926,7 @@ export default function MarksLayer({
     setToolbar(null);
     if (shownFor.docKey !== docKey) {
       setPopover(null);
+      setKept(null);
       setDraft(null);
       setUnplacedIds(new Set());
       setSectionIds(new Map());
@@ -923,7 +939,6 @@ export default function MarksLayer({
 
   // The open highlight's height in the view, kept as the view scrolls: a
   // reload changes the text before any effect could measure it
-  const popoverId = popover?.id ?? null;
   useEffect(() => {
     const container = containerRef.current;
     if (popoverId === null || container === null) {
@@ -1012,10 +1027,12 @@ export default function MarksLayer({
   }
 
 
-  /** The most recent highlight that shares text with `start`–`end`. */
-  const highlightAt = useCallback((start: number, end: number): string | undefined => {
-    return [...spans.current].reverse().find(([, s]) => s.start < end && s.end > start)?.[0];
-  }, []);
+  /** The most recent highlight shown that shares text with `start`–`end`: a hidden one doesn't stand in the way of a new one. */
+  const highlightAt = useCallback(
+    (start: number, end: number): string | undefined =>
+      [...spans.current].reverse().find(([id, s]) => shownIds.has(id) && s.start < end && s.end > start)?.[0],
+    [shownIds],
+  );
 
   // ── Selection → toolbar ────────────────────────────────────────────────────
   /** The selected text in the document as an anchor, with its range and text positions. */
@@ -1170,6 +1187,7 @@ export default function MarksLayer({
       // The most recent highlight wins where they overlap; on a passage with
       // several notes, the thread it opens on
       for (const [id, range] of [...located.current].reverse()) {
+        if (!shownIds.has(id)) continue;
         for (const rect of range.getClientRects()) {
           if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
             openPopover(threadOn(id), rect);
@@ -1180,7 +1198,7 @@ export default function MarksLayer({
     }
     article.addEventListener("click", onClick);
     return () => article.removeEventListener("click", onClick);
-  }, [articleRef, ready, renderKey, openPopover, threadOn]);
+  }, [articleRef, ready, renderKey, openPopover, threadOn, shownIds]);
 
   const current = popover === null ? undefined : highlights.find((h) => h.id === popover.id);
   // Replied to, or the agent's own: the note is part of the conversation, and stays as it was written
@@ -1400,6 +1418,42 @@ export default function MarksLayer({
     };
   }, [popover, draft, replying, pick, closePopover]);
 
+  // A resolved note hides once its thread is closed, but not while the click
+  // that closed it is still down: the text and the cards would move from
+  // under the pointer, and the click would miss what it was on
+  const pointerDown = useRef(false);
+  useEffect(() => {
+    const down = () => (pointerDown.current = true);
+    const up = () => (pointerDown.current = false);
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("pointerup", up, true);
+    document.addEventListener("pointercancel", up, true);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("pointerup", up, true);
+      document.removeEventListener("pointercancel", up, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (popoverId !== null) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // After the click, which comes right after the pointer goes up. The open
+    // note, if the click opened one, is kept again as it renders
+    const release = () => {
+      timer = setTimeout(() => setKept(null));
+    };
+    if (!pointerDown.current) release();
+    else {
+      document.addEventListener("pointerup", release, { once: true });
+      document.addEventListener("pointercancel", release, { once: true });
+    }
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("pointerup", release);
+      document.removeEventListener("pointercancel", release);
+    };
+  }, [popoverId]);
+
   // Opening a note's thread shows its new replies: they're seen from then on.
   // Once for each latest message: marking seen changes the marks, which can
   // give onSeen a new identity, and must not mark it again
@@ -1498,7 +1552,7 @@ export default function MarksLayer({
     );
   };
 
-  const unplaced = highlights.filter((h) => unplacedIds.has(h.id));
+  const unplaced = shown.filter((h) => unplacedIds.has(h.id));
   const unplacedShown = allUnplaced ? unplaced : unplaced.filter(unplacedFirst);
   const unplacedMore = unplaced.length - unplaced.filter(unplacedFirst).length;
 
@@ -1538,7 +1592,7 @@ export default function MarksLayer({
           className={styles.unplacedMore}
           onClick={() => setAllUnplaced((all) => !all)}
           aria-expanded={allUnplaced}
-          title="Resolved notes and highlights without a note"
+          title={showResolved ? "Resolved notes and highlights without a note" : "Highlights without a note"}
         >
           {allUnplaced ? "Show fewer" : unplacedShown.length === 0 ? `Show ${unplacedMore}` : `${unplacedMore} more`}
         </button>
@@ -2058,8 +2112,9 @@ export default function MarksLayer({
               onSend={sendTo !== null && onSaveAndSend !== undefined && !replying && picking === null ? sendSaved : undefined}
               onSetLoop={(changes) => {
                 onSetLoop(current.id, changes);
-                // Resolving, unresolving or marking not sent is done with the note, as on the document's note
-                if (changes.state !== undefined) closePopover();
+                // Resolving, unresolving or marking not sent is done with the note, as on the document's note.
+                // Not resolving while that hides the note: Unresolve stays at hand until it's closed
+                if (changes.state !== undefined && (changes.state !== "resolved" || showResolved)) closePopover();
               }}
             />
           )}

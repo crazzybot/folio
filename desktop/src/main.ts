@@ -1680,6 +1680,8 @@ function buildMenu(): Menu {
             { label: "Beside", click: withWindow((win) => win.webContents.send("find:command", "notes-beside")) },
             { label: "Icons", click: withWindow((win) => win.webContents.send("find:command", "notes-icons")) },
             { type: "separator" },
+            { label: "Show or Hide Resolved Notes", click: withWindow((win) => win.webContents.send("find:command", "notes-resolved")) },
+            { type: "separator" },
             {
               label: "Next Notes Mode",
               accelerator: "Alt+CmdOrCtrl+N",

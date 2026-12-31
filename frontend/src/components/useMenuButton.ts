@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type React from "react";
 
 /** A header menu's items: plain items, and options with a check. */
-const ITEMS = '[role="menuitem"]:not(:disabled), [role="menuitemradio"]';
+const ITEMS = '[role="menuitem"]:not(:disabled), [role="menuitemradio"], [role="menuitemcheckbox"]';
 
 /**
  * The WAI-ARIA menu button pattern, shared by the header's menus: the
