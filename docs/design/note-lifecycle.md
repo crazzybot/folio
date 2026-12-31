@@ -98,6 +98,33 @@ the **Status** select stays; changing it is an edit.
 - The demo's store (`frontend/src/demo/marks.ts`) follows the same rules.
 - The MCP server is unchanged: it never edits or resolves notes.
 
+## 5. Resolved notes in the document
+
+The document hides resolved notes: no paint, icon, inline note or card. The
+counts, the Marks view and the header's note on the document left them out
+already; in the text they only took attention from the notes that need it.
+
+- **Show Resolved Notes** in the notes menu (and View → Notes) shows them,
+  faded as before. Off by default, one choice for all documents
+  (`folio.showResolvedNotes`).
+- **The open one shows**, whatever the switch says: opened from the Marks
+  view, or just resolved: **Resolve** leaves it open while resolved notes are
+  hidden, so **Unresolve** is at hand (with the switch on, it closes it, as
+  before). It hides once its
+  thread is closed, after the click that closed it, or what the click was on
+  would move away.
+- **Still located** (`MarksLayer.tsx`): every highlight is found in the text
+  and keeps its section up to date; only what's shown is filtered
+  (`shownInDocument` in `sending.ts`).
+- **A hidden note doesn't take clicks or selections**: a new highlight can
+  be made on its text. On a passage with another note, the popover still
+  pages through all its threads.
+- **Not found in the text**: resolved ones aren't in the list above the
+  document either, unless opened from the Marks view.
+
+The cost: a passage discussed before doesn't show it, so the same point can
+be raised twice. The switch and the Marks view have the earlier thread.
+
 ## Alternatives
 
 - **Keep Reopen without a reply.** It made sense before threads: the note

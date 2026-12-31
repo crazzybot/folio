@@ -2,6 +2,7 @@ import React from "react";
 import { NOTE_PLACES } from "../readerPrefs";
 import type { NotePlace } from "../readerPrefs";
 import styles from "./Menu.module.css";
+import NoteStateIcon from "./NoteStateIcon";
 import { useMenuButton } from "./useMenuButton";
 
 interface NotesMenuProps {
@@ -9,6 +10,9 @@ interface NotesMenuProps {
   /** Beside is chosen, but the window is too narrow for the column. */
   notesShownInline?: boolean;
   onNotePlaceChange: (id: NotePlace["id"]) => void;
+  /** Resolved notes are shown in the document too. */
+  showResolved: boolean;
+  onShowResolvedChange: (on: boolean) => void;
   /** ⌥⌘N / Ctrl+Alt+N, named in the button's tooltip. */
   shortcut: string;
   /** Class for the trigger button, so it matches the header's other icon buttons. */
@@ -46,13 +50,15 @@ export function NotePlaceIcon({ place }: { place: NotePlace["id"] }): React.Reac
 
 /**
  * The header's notes button: the current mode's icon, opening the three
- * modes. A layout choice as much as the outline, so it sits beside its
+ * modes, and whether resolved notes are shown. A layout choice as much as the outline, so it sits beside its
  * button rather than in the display menu.
  */
 export default function NotesMenu({
   notePlace,
   notesShownInline = false,
   onNotePlaceChange,
+  showResolved,
+  onShowResolvedChange,
   shortcut,
   buttonClassName,
 }: NotesMenuProps): React.ReactElement {
@@ -102,6 +108,26 @@ export default function NotesMenu({
               </button>
             );
           })}
+          <div className={styles.separator} role="separator" />
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={showResolved}
+            tabIndex={-1}
+            className={styles.item}
+            onClick={() => {
+              onShowResolvedChange(!showResolved);
+              close(true);
+            }}
+          >
+            <span className={styles.icon}>
+              <NoteStateIcon kind="resolved" size={16} />
+            </span>
+            <span className={styles.label}>Show Resolved Notes</span>
+            <span className={styles.check} aria-hidden="true">
+              {showResolved ? "✓" : ""}
+            </span>
+          </button>
         </div>
       )}
     </div>

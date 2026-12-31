@@ -92,7 +92,7 @@ waiting (sent) or done (resolved) is quiet.
 | Answered | Note icon with lines of text | Full paint |
 | Question ([agent-questions.md](agent-questions.md)) | Solid note icon with a **?** cut out | Full paint |
 | Addressed | Note icon with a check | Full paint |
-| Resolved | Faded note icon | Lighter paint |
+| Resolved, hidden unless asked for ([note-lifecycle.md](note-lifecycle.md) §5) | Faded note icon | Lighter paint |
 
 - Shapes differ, so the states read without colour and in both themes.
 - The margin icon is 16px, in a 22px button; elsewhere 14px. Strokes are

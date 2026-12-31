@@ -38,6 +38,7 @@ import {
   useDocumentSort,
   nextNotePlace,
   useNotePlace,
+  useShowResolved,
   useOutlinePinned,
   useReadingWidth,
   useGuideOpen, useMarkSent,
@@ -489,6 +490,7 @@ function AppInner(): React.ReactElement {
   useCustomCss();
   const [outlinePinned, setOutlinePinned] = useOutlinePinned();
   const [notePlace, setNotePlace] = useNotePlace();
+  const [showResolved, setShowResolved] = useShowResolved();
   // Beside chosen, but the view too narrow for the column: notes are shown inline
   const [notesShownInline, setNotesShownInline] = useState(false);
   const [groupByFolder, setGroupByFolder] = useGroupByFolder();
@@ -1489,12 +1491,13 @@ function AppInner(): React.ReactElement {
       else if (command === "notes-inline") setNotePlace("inline");
       else if (command === "notes-beside") setNotePlace("beside");
       else if (command === "notes-icons") setNotePlace("icons");
+      else if (command === "notes-resolved") setShowResolved(!showResolved);
     });
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       unsubscribe?.();
     };
-  }, [notePlace, setNotePlace]);
+  }, [notePlace, setNotePlace, showResolved, setShowResolved]);
 
   // The agent panel (desktop): View → Toggle Agent Panel (⌘J / Ctrl+J) or the
   // status bar's button. A new session starts in the workspace, whatever
@@ -1718,6 +1721,8 @@ function AppInner(): React.ReactElement {
         notePlace={notePlace.id}
         notesShownInline={notesShownInline}
         onNotePlaceChange={setNotePlace}
+        showResolved={showResolved}
+        onShowResolvedChange={setShowResolved}
         shortcut={NOTES_SHORTCUT}
         buttonClassName={`${styles.iconBtn} ${styles.iconBtnArrow}`}
       />
@@ -2199,6 +2204,7 @@ function AppInner(): React.ReactElement {
               onSectionChange={setReadingSection}
               inlineNotes={notePlace.id === "inline"}
               notesBeside={notePlace.id === "beside"}
+              showResolved={showResolved}
               requestCard={shownRequestCard}
               onNotesShownInline={setNotesShownInline}
               {...(shownMarks === undefined ? {} : { highlights: shownMarks.highlights, bookmarks: shownMarks.bookmarks })}

@@ -246,6 +246,11 @@ export function useNotePlace(): [NotePlace, (id: NotePlace["id"]) => void] {
   return useStoredOption<NotePlace>(NOTE_PLACES, "folio.notePlace", NOTE_PLACES[1], NOTE_PLACE_RENAMED);
 }
 
+/** Whether the document shows resolved notes too (the notes menu); hidden by default. */
+export function useShowResolved(): [boolean, (on: boolean) => void] {
+  return useStoredFlag("folio.showResolvedNotes", false);
+}
+
 const NOTE_PLACE_RENAMED = { margin: "icons" } as const;
 
 /** The mode after `id`, for ⌥⌘N: Inline, Beside, Icons, and round again. */

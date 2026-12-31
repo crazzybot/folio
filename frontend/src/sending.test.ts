@@ -26,6 +26,7 @@ import {
   sendableNote,
   sendDocuments,
   sendGroups,
+  shownInDocument,
   shownStates,
   unplacedFirst,
   unsentCount,
@@ -133,6 +134,26 @@ describe("isCounted", () => {
     ]);
     expect([...countsByDoc(byDoc, isCounted)]).toEqual([["a.md", 1]]);
     expect([...countsByDoc(byDoc, (h) => !isCounted(h))]).toEqual([["a.md", 1], ["b.md", 1]]);
+  });
+});
+
+describe("shownInDocument", () => {
+  const open = highlight("open", 0, "Why?", { state: "addressed" });
+  const bare = highlight("bare", 2, null);
+  const done = highlight("done", 4, "Done", { state: "resolved" });
+  const other = highlight("other", 6, "Done too", { state: "resolved" });
+
+  it("leaves out resolved notes, but the one kept", () => {
+    expect(shownInDocument([open, done, bare, other], false, null)).toEqual([open, bare]);
+    expect(shownInDocument([open, done, bare, other], false, "done")).toEqual([open, done, bare]);
+    expect(shownInDocument([open, done, bare, other], true, null)).toEqual([open, done, bare, other]);
+  });
+
+  it("gives the same array when nothing is hidden, so nothing is painted again", () => {
+    const all = [open, bare];
+    expect(shownInDocument(all, false, null)).toBe(all);
+    const kept = [open, done];
+    expect(shownInDocument(kept, false, "done")).toBe(kept);
   });
 });
 

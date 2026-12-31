@@ -110,8 +110,10 @@ The bottom row of a note's popover says where the note is, with its icon:
 - **Addressed**: the agent says it changed the document for it.
   **Resolve** it, or **Reply** to say what's still missing: your reply
   goes with the next round.
-- **Resolved**: you closed it. **Unresolve** puts it back where it was,
-  **Addressed** for example. To take it up again, **Reply**.
+- **Resolved**: you closed it. It leaves the document when you close its
+  conversation: see [Resolved notes](#resolved-notes). Until then,
+  **Unresolve** puts it back where it was, **Addressed** for example. To
+  take it up again, **Reply**.
 
 **Reply** shows only when the agent spoke last. Until it answers, you edit
 your note or your latest reply instead.
@@ -122,6 +124,22 @@ is also under a note while you write it, so a new note can stay yours from
 the start. A highlight without a note is yours too,
 unless you click **Send to agent** in its popover. [Reviewing specs with a coding agent](./review-loop)
 explains the rounds.
+
+### Resolved notes
+
+The document shows only the notes you're not done with. A resolved note and
+its highlight are hidden, so the text shows what still needs you. If the
+passage has another note that isn't resolved, it stays highlighted for that
+one, and its popover still has the resolved conversation, under
+**‹ 1 of 2 ›**.
+
+- **See one again.** In the [Marks view](#the-marks-view), pick **Resolved**
+  in the filter and click the note. The document shows its passage with the
+  conversation open, and hides it again when you close it.
+- **See them all.** Turn on **Show Resolved Notes** in the notes menu of the
+  document bar. Resolved notes are then shown faded, in every document,
+  until you turn it off. In the desktop app, it's also under **View →
+  Notes**.
 
 ## A note on the whole document
 

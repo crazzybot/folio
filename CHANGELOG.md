@@ -17,6 +17,14 @@ turns them into the next release's section.
   line needs `@crazzybot/folio-mcp` 0.16.0 or later; the dots work with
   any version.
 
+### Changed
+
+- **Resolved notes leave the document.** A resolved note and its highlight
+  are hidden once you close the conversation, so the text shows only the
+  notes you're not done with. Click one in the **Marks** view to see it
+  again, or turn on **Show Resolved Notes** in the notes menu to see them
+  all.
+
 ## [0.24.0] — 2026-12-25
 
 ### Added

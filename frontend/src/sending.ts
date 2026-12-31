@@ -111,6 +111,16 @@ export function isCounted(h: Highlight): boolean {
   return stateOf(h) !== "resolved";
 }
 
+/**
+ * The highlights the document shows (docs/design/note-lifecycle.md §5): all
+ * of them, or all but the resolved ones, with `kept`, the one whose thread is
+ * open. The same array when none is hidden.
+ */
+export function shownInDocument(highlights: readonly Highlight[], showResolved: boolean, kept: string | null): readonly Highlight[] {
+  const shows = (h: Highlight) => showResolved || isCounted(h) || h.id === kept;
+  return highlights.every(shows) ? highlights : highlights.filter(shows);
+}
+
 /** How many of each document's highlights pass `test`; documents with none are absent. */
 export function countsByDoc(
   byDoc: ReadonlyMap<string, { highlights: readonly Highlight[] }>,

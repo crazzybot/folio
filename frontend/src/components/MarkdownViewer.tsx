@@ -153,6 +153,8 @@ interface MarkdownViewerProps {
    * `onNotesShownInline` tells.
    */
   notesBeside?: boolean;
+  /** Show resolved notes in the document too. */
+  showResolved?: boolean;
   /** The latest request about the document: a card at the top of the notes column (request-answers.md). */
   requestCard?: HeadCard | null;
   onNotesShownInline?: (inline: boolean) => void;
@@ -506,6 +508,7 @@ export default function MarkdownViewer({
   marksMenu,
   onSectionChange,
   inlineNotes = false,
+  showResolved = false,
   notesBeside = false,
   requestCard = null,
   onNotesShownInline,
@@ -1456,6 +1459,7 @@ export default function MarkdownViewer({
                 source={content}
                 inlineNotes={notesInline}
                 notesColumn={notesColumn}
+                showResolved={showResolved}
                 requestCard={requestCard}
                 highlights={highlights}
                 bookmarks={bookmarks}
