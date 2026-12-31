@@ -29,8 +29,8 @@ const script: GuideScript = {
   decision: { passage: "The first people pay one more", note: "Who pays?" },
   suggested: { passage: "No symbol.", reply: "It works anywhere." },
   change: { passage: "No symbol.", note: "Add a tip.", word: "tip", reply: "Tipped." },
-  replies: { chosen: "Chosen.", skipped: "Skipped.", words: "Pick one.", accepted: "Planned.", undecided: "Decide first." },
-  steps: ["Describe", "Review", "Accept", "Build", "Run", "Change", "Your project"].map((title) => ({ title, text: title, yours: title })),
+  replies: { chosen: "Chosen.", skipped: "Skipped.", words: "Pick one.", accepted: "Planned.", undecided: "Decide first.", built: "Built." },
+  steps: ["Describe", "Review", "Accept", "Build", "Run", "Change", "Your project"].map((title) => ({ title, text: title, yours: title, ...(title === "Build" ? { message: "Build it." } : {}) })),
 };
 const bundle: DemoBundle = {
   documents: [meta("readme", "README.md")],
@@ -235,6 +235,37 @@ describe("the guide's steps", () => {
     await source.reset();
     await vi.advanceTimersByTimeAsync(TASK_MS * 3);
     expect(await source.guide()).toMatchObject({ stage: 0, running: false });
+  });
+
+  it("answer a build asked for in Messages there, and end as the command does", async () => {
+    const source = open();
+    const message = async () => (await source.guide())?.message;
+    for (let i = 0; i < 3; i++) await source.skipGuide();
+    const run = source.runGuide(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await message()).toMatchObject({ text: "Build it.", progress: "Reading the plan", answer: null });
+    await vi.advanceTimersByTimeAsync(TASK_MS);
+    expect(await message()).toMatchObject({ progress: "Working on task 2 of 2", answer: null });
+    await vi.advanceTimersByTimeAsync(TASK_MS);
+    await run;
+    expect(await message()).toMatchObject({ answer: { text: "Built." } });
+    expect(await text(source)).toBe(built(rules[0] ?? ""));
+    await source.reset();
+    expect(await message()).toBeNull();
+  });
+
+  it("leave Messages empty when the build is run as a command, or skipped halfway", async () => {
+    const source = open();
+    for (let i = 0; i < 3; i++) await source.skipGuide();
+    void source.runGuide(true);
+    await vi.advanceTimersByTimeAsync(TASK_MS);
+    await source.skipGuide();
+    expect(await source.guide()).toMatchObject({ stage: 4, running: false, message: null });
+    const other = open();
+    for (let i = 0; i < 3; i++) await other.skipGuide();
+    void other.runGuide();
+    await vi.advanceTimersByTimeAsync(TASK_MS);
+    expect(await other.guide()).toMatchObject({ running: true, message: null });
   });
 
   it("start a build over after a reload, with the version read still there", async () => {
