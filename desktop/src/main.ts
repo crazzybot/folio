@@ -237,11 +237,18 @@ function openWorkspaceOnServer(): AppWorkspace {
 const TRASH = process.platform === "win32" ? "Recycle Bin" : "Trash";
 let changingStored = false;
 
+/**
+ * How long a server call may take. These routes do work, not a health check:
+ * listing stored data reads every file in ~/.folio, and a move copies folders,
+ * so the health check's two seconds run out on a large data folder.
+ */
+const SERVER_CALL_MS = 120_000;
+
 /** A route on the server's socket (Stored data, the sample, Compare With); rejects without a server. */
 async function serverCall<T>(method: string, route: string, body?: unknown): Promise<T> {
   const server = serverClient?.server ?? null;
   if (server === null) throw new Error("The Folio server isn't running");
-  const { status, body: answer } = await callSocket<T & { error?: string }>(server.socket, method, route, body);
+  const { status, body: answer } = await callSocket<T & { error?: string }>(server.socket, method, route, body, SERVER_CALL_MS);
   if (status >= 400) throw new Error(answer.error ?? `The Folio server answered ${status}`);
   return answer;
 }

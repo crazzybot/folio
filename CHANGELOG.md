@@ -25,6 +25,13 @@ turns them into the next release's section.
   again, or turn on **Show Resolved Notes** in the notes menu to see them
   all.
 
+### Fixed
+
+- **Stored data with a large data folder.** **Settings → Stored data** no
+  longer says "Folio couldn't read its data folder" when listing it takes
+  more than two seconds, and moving or removing a large folder no longer
+  gives up while Folio is still working on it.
+
 ## [0.24.0] — 2026-12-25
 
 ### Added
